@@ -1,0 +1,83 @@
+/* ── Solo-to-4v4 convergence chart ───────────────────────── */
+
+.sc-figure {
+  margin: 0;
+  width: 100%;
+}
+
+.sc-caption {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+
+.sc-title {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  color: #fff;
+}
+
+.sc-sub {
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  color: var(--grey-light);
+}
+
+.sc-svg {
+  display: block;
+  overflow: visible;
+}
+
+/* Axis ink stays text-coloured; the marks carry identity */
+.sc-axis {
+  font-family: var(--font-mono);
+  font-size: var(--text-xxxs);
+  fill: var(--grey-light);
+}
+
+.sc-axis-title {
+  font: var(--text-xxs) var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  fill: var(--grey-light);
+}
+
+.sc-rule {
+  font: var(--text-xxxs) var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  fill: var(--grey-light);
+}
+
+.sc-name {
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+}
+
+.sc-series {
+  cursor: pointer;
+}
+
+/* The cohort is context, so its label sits back from the named players */
+.sc-name--cohort {
+  font-family: var(--font-mono);
+  font-size: var(--text-xxxs);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  fill: var(--grey-light);
+}
+
+.sc-readout {
+  margin-top: var(--space-2);
+  min-height: 1.4em;
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  color: var(--grey-light);
+}
+
+.sc-readout strong {
+  color: var(--gold);
+  font-weight: normal;
+}
+

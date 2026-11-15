@@ -35,6 +35,7 @@ const MyStreamPage = lazy(() => import("./pages/MyStreamPage"));
 const ChatSearch = lazy(() => import("./pages/ChatSearch"));
 const Blog = lazy(() => import("./pages/Blog"));
 const BlogPost = lazy(() => import("./pages/BlogPost"));
+const SoloCrossover = lazy(() => import("./pages/SoloCrossover"));
 const Clips = lazy(pageImports.clips);
 const Replay = lazy(() => import("./pages/Replay"));
 const ReplayLab = lazy(() => import("./pages/ReplayLab"));
@@ -143,6 +144,7 @@ const Router = () => (
                 <Route path="/player" component={PlayerProfile} />
                 <Route path="/match/:matchId?" component={FinishedGamePage} />
                 <Route exact path="/blog" component={Blog} />
+                <Route path="/solo-crossover" component={SoloCrossover} />
                 <Route path="/blog/:slug" component={BlogPost} />
                 <Route path="/style" component={StyleReference} />
                 <Route path="/icons" component={IconDemo} />
