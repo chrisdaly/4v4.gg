@@ -7,7 +7,7 @@ import { chartColors } from "../../lib/design-tokens";
 import { raceIcons } from "../../lib/constants";
 import useAdmin from "../../lib/useAdmin";
 import usePlayerMeta from "../../lib/usePlayerMeta";
-import { getPlayerStatsBatch } from "../../lib/api";
+import { getPlayerLastSeason, getPlayerStats } from "../../lib/api";
 import { season as currentSeason } from "../../lib/params";
 import { ActivityTimeline } from "./InvestigateTab";
 import TransitionGlyph from "../../components/replay-lab/TransitionGlyph";
@@ -64,10 +64,12 @@ const pairKey = (pair) => `${pair.tagA}|${pair.tagB}`;
 const RACE_ICON = { Human: raceIcons.human, Orc: raceIcons.orc, "Night Elf": raceIcons.elf, Undead: raceIcons.undead, Random: raceIcons.random };
 
 /**
- * MMR from the latest of the last three seasons for players with none this
- * season, so a collapsed row still shows how strong the account is. Waits for
- * this season's stats to land, then asks only for the players still missing,
- * one season at a time. -> Map(tag -> {mmr, season})
+ * Last known 4v4 MMR for players with none this season, from whatever season
+ * they last played, so a collapsed row always shows how strong the account
+ * was (a smurf's main is often old and unranked now). Waits for this season's
+ * stats to land, then looks up only the players still missing, a few at a
+ * time, with the profile page's last-season lookup.
+ * -> Map(tag -> {mmr, season} | {none: true})
  */
 export function usePastMmr(tags, stats) {
   const [past, setPast] = useState(() => new Map());
@@ -75,37 +77,38 @@ export function usePastMmr(tags, stats) {
   const statsRef = useRef(stats);
   statsRef.current = stats;
   useEffect(() => {
+    let cancelled = false;
     const timer = setTimeout(async () => {
-      let missing = [...new Set(tags)].filter(t => !statsRef.current.has(t) && !asked.current.has(t));
-      missing.forEach(t => asked.current.add(t));
-      for (let s = currentSeason - 1; s >= currentSeason - 3 && missing.length; s--) {
-        const found = await getPlayerStatsBatch(missing, s).catch(() => new Map());
-        const hits = [...found].filter(([, v]) => v?.mmr != null);
-        if (hits.length) {
-          setPast(prev => {
-            const next = new Map(prev);
-            for (const [t, v] of hits) if (!next.has(t)) next.set(t, { mmr: v.mmr, season: s });
-            return next;
-          });
-        }
-        missing = missing.filter(t => !found.get(t)?.mmr);
-      }
+      const queue = [...new Set(tags)].filter(t => !statsRef.current.has(t) && !asked.current.has(t));
+      queue.forEach(t => asked.current.add(t));
+      const one = async (tag) => {
+        const last = await getPlayerLastSeason(tag);
+        const st = last && last !== currentSeason ? await getPlayerStats(tag, { seasonOverride: last }) : null;
+        const value = st?.mmr ? { mmr: st.mmr, season: last } : { none: true };
+        if (!cancelled) setPast(prev => new Map(prev).set(tag, value));
+      };
+      const workers = Array.from({ length: 4 }, async () => {
+        while (queue.length && !cancelled) await one(queue.shift()).catch(() => {});
+      });
+      await Promise.all(workers);
     }, 2500);
-    return () => clearTimeout(timer);
+    return () => { cancelled = true; clearTimeout(timer); };
   }, [tags]);
   return past;
 }
 
 /** One account in the collapsed row: avatar, name, country, MMR. MMR is this
- *  season's, else the latest of the last three seasons. */
+ *  season's, else the last season they played. */
 function Account({ tag, race, conn, meta, activity, pastMmr }) {
   const profile = meta.avatars.get(tag);
   const stats = meta.stats.get(tag);
   const country = conn?.country || profile?.country;
-  const past = pastMmr?.get(tag) || (activity?.mmr != null ? { mmr: activity.mmr, season: activity.season } : null);
+  const looked = pastMmr?.get(tag);
+  const past = looked?.mmr ? looked : (activity?.mmr != null ? { mmr: activity.mmr, season: activity.season } : null);
   const mmr = stats?.mmr != null
     ? `${Math.round(stats.mmr)} MMR`
-    : past ? `${Math.round(past.mmr)} MMR (S${past.season})` : "unranked recently";
+    : past ? `${Math.round(past.mmr)} MMR (S${past.season})`
+    : looked?.none ? "no 4v4 rank" : "…";
   return (
     <AccountBox>
       <Avatar src={profile?.profilePicUrl || RACE_ICON[race] || raceIcons.random} alt="" />
