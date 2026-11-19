@@ -99,7 +99,7 @@ export function usePastMmr(tags, stats) {
 
 /** One account in the collapsed row: avatar, name, country, MMR. MMR is this
  *  season's, else the last season they played. */
-function Account({ tag, race, conn, meta, activity, pastMmr }) {
+function Account({ tag, race, conn, meta, activity, pastMmr, mirror }) {
   const profile = meta.avatars.get(tag);
   const stats = meta.stats.get(tag);
   const country = conn?.country || profile?.country;
@@ -110,7 +110,7 @@ function Account({ tag, race, conn, meta, activity, pastMmr }) {
     : past ? `${Math.round(past.mmr)} MMR (S${past.season})`
     : looked?.none ? "no 4v4 rank" : "…";
   return (
-    <AccountBox>
+    <AccountBox $mirror={mirror}>
       <Avatar src={profile?.profilePicUrl || RACE_ICON[race] || raceIcons.random} alt="" />
       <div style={{ minWidth: 0 }}>
         <PlayerName as={Link} to={`/player/${encodeURIComponent(tag)}`} onClick={e => e.stopPropagation()}>
@@ -126,39 +126,63 @@ function Account({ tag, race, conn, meta, activity, pastMmr }) {
   );
 }
 
-/** Loads both accounts' fingerprints and season activity when a drawer opens.
- *  Cached per tag for the life of the page. */
-const detailCache = new Map();
-function useAccountDetail(tag, open) {
-  const [detail, setDetail] = useState(() => detailCache.get(tag) || null);
+// Every drawer request goes through one promise cache, so hovering a row can
+// start its requests and opening it reuses them. A failed request is dropped
+// from the cache so the next open retries it.
+const requests = new Map(); // url -> Promise
+const results = new Map();  // url -> resolved value, for a synchronous first render
+function load(url) {
+  if (!requests.has(url)) {
+    requests.set(url, fetch(url)
+      .then(r => (r.ok ? r.json() : null))
+      .catch(() => { requests.delete(url); return null; })
+      .then(v => { results.set(url, v); return v; }));
+  }
+  return requests.get(url);
+}
+
+/** Resolved value of a cached request: undefined while loading. */
+function useLoad(url, enabled = true) {
+  const [value, setValue] = useState(() => (results.has(url) ? results.get(url) : undefined));
   useEffect(() => {
-    if (!open || !tag || detailCache.has(tag)) return;
-    let cancelled = false;
-    const enc = encodeURIComponent(tag);
-    Promise.all([
-      fetch(`${RELAY_URL}/api/fingerprints/profile/${enc}`).then(r => (r.ok ? r.json() : null)).catch(() => null),
-      fetch(`${RELAY_URL}/api/fingerprints/activity/${enc}`).then(r => (r.ok ? r.json() : null)).catch(() => null),
-    ]).then(([profile, activity]) => {
-      const d = { profile, activity };
-      detailCache.set(tag, d);
-      if (!cancelled) setDetail(d);
-    });
-    return () => { cancelled = true; };
-  }, [tag, open]);
-  return detail;
+    if (!enabled || !url) return;
+    if (results.has(url)) { setValue(results.get(url)); return; }
+    let live = true;
+    setValue(undefined);
+    load(url).then(v => { if (live) setValue(v); });
+    return () => { live = false; };
+  }, [url, enabled]);
+  return value;
+}
+
+const enc = encodeURIComponent;
+const profileUrl = tag => `${RELAY_URL}/api/fingerprints/profile/${enc(tag)}`;
+const activityUrl = tag => `${RELAY_URL}/api/fingerprints/activity/${enc(tag)}`;
+const chatUrl = pair => `${RELAY_URL}/api/fingerprints/chat-compare?a=${enc(pair.tagA)}&b=${enc(pair.tagB)}`;
+const sharedUrl = pair => `${RELAY_URL}/api/fingerprints/shared-games?a=${enc(pair.tagA)}&b=${enc(pair.tagB)}`;
+
+/** Start everything a pair's drawer needs (on hover, or for the next row). */
+export function prefetchPair(pair) {
+  if (!pair) return;
+  for (const tag of [pair.tagA, pair.tagB]) { load(profileUrl(tag)); load(activityUrl(tag)); }
+  if (pair.chat?.indexed !== false) load(chatUrl(pair));
+  load(sharedUrl(pair));
+}
+
+/** One account's fingerprints and season activity; each undefined while loading. */
+function useAccountDetail(tag, open) {
+  return {
+    profile: useLoad(profileUrl(tag), open),
+    activity: useLoad(activityUrl(tag), open),
+  };
 }
 
 /** How the two accounts' lobby chat matches: shared distinctive words, each
  *  quoted from both accounts, then a few recent lines from each. */
 function ChatCompare({ pair, nameA, nameB }) {
-  const [data, setData] = useState(null);
-  useEffect(() => {
-    const qs = `a=${encodeURIComponent(pair.tagA)}&b=${encodeURIComponent(pair.tagB)}`;
-    fetch(`${RELAY_URL}/api/fingerprints/chat-compare?${qs}`)
-      .then(r => (r.ok ? r.json() : null)).then(setData).catch(() => setData({}));
-  }, [pair.tagA, pair.tagB]);
-  if (!data) return <DrawerNote>Loading lobby chat…</DrawerNote>;
-  if (!data.shared) return null;
+  const data = useLoad(chatUrl(pair));
+  if (data === undefined) return <DrawerNote>Loading lobby chat…</DrawerNote>;
+  if (!data?.shared) return null;
   // Each line quoted, with its stored English translation under it if any
   const cell = (lines) => (
     <div>
@@ -199,14 +223,9 @@ function ChatCompare({ pair, nameA, nameB }) {
 /** Did the two accounts ever play in the same 4v4 game? One person can't
  *  play both sides of one game, so a shared game points to two people. */
 function SharedGames({ pair }) {
-  const [data, setData] = useState(null);
-  useEffect(() => {
-    const qs = `a=${encodeURIComponent(pair.tagA)}&b=${encodeURIComponent(pair.tagB)}`;
-    fetch(`${RELAY_URL}/api/fingerprints/shared-games?${qs}`)
-      .then(r => (r.ok ? r.json() : {})).then(setData).catch(() => setData({}));
-  }, [pair.tagA, pair.tagB]);
-  if (!data) return <DrawerNote>Checking for games they played together…</DrawerNote>;
-  if (!data.games) return null;
+  const data = useLoad(sharedUrl(pair));
+  if (data === undefined) return <DrawerNote>Checking for games they played together…</DrawerNote>;
+  if (!data?.games) return null;
   const n = data.games.length;
   if (n === 0) {
     return (
@@ -236,10 +255,11 @@ function SharedGames({ pair }) {
 function PairDrawer({ pair, detailA, detailB }) {
   const nameA = pair.tagA.split("#")[0];
   const nameB = pair.tagB.split("#")[0];
-  const loaded = detailA && detailB;
+  // Each part shows as soon as its own data lands
+  const activityLoaded = detailA.activity !== undefined && detailB.activity !== undefined;
   const players = [
-    { tag: pair.tagA, name: nameA, isQuery: true, seasonActivity: detailA?.activity?.seasonActivity || [] },
-    { tag: pair.tagB, name: nameB, isQuery: false, seasonActivity: detailB?.activity?.seasonActivity || [] },
+    { tag: pair.tagA, name: nameA, isQuery: true, seasonActivity: detailA.activity?.seasonActivity || [] },
+    { tag: pair.tagB, name: nameB, isQuery: false, seasonActivity: detailB.activity?.seasonActivity || [] },
   ];
   return (
     <Drawer onClick={e => e.stopPropagation()}>
@@ -258,18 +278,17 @@ function PairDrawer({ pair, detailA, detailB }) {
       )}
 
 
-      {!loaded ? (
-        <DrawerNote>Loading fingerprints and season activity…</DrawerNote>
-      ) : (
-        <>
-          {players.some(p => p.seasonActivity.length > 0)
-            ? <ActivityTimeline players={players} matchProfiles={{}} />
-            : <DrawerNote>No ladder activity found for either account.</DrawerNote>}
-          <SharedGames pair={pair} />
+      {!activityLoaded
+        ? <DrawerNote>Loading season activity…</DrawerNote>
+        : players.some(p => p.seasonActivity.length > 0)
+          ? <ActivityTimeline players={players} matchProfiles={{}} />
+          : <DrawerNote>No ladder activity found for either account.</DrawerNote>}
+      <SharedGames pair={pair} />
+      <>
           <Glyphs>
             {[[nameA, detailA.profile], [nameB, detailB.profile]].map(([name, profile]) => (
               <GlyphCell key={name}>
-                {profile ? (
+                {profile === undefined ? <DrawerNote>Loading {name}'s playstyle…</DrawerNote> : profile ? (
                   <>
                   <TransitionGlyph
                     transitionPairs={profile.transitionPairs || []}
@@ -286,8 +305,7 @@ function PairDrawer({ pair, detailA, detailB }) {
               </GlyphCell>
             ))}
           </Glyphs>
-        </>
-      )}
+      </>
       {pair.chat?.indexed !== false && <ChatCompare pair={pair} nameA={nameA} nameB={nameB} />}
     </Drawer>
   );
@@ -311,11 +329,11 @@ export function PairRow({ pair, index, open, onToggle, meta, pastMmr, isAdmin, o
     }
   }, [open]);
   return (
-    <PairCard $open={open} ref={cardRef}>
+    <PairCard $open={open} ref={cardRef} onMouseEnter={() => prefetchPair(pair)}>
       <PairHead onClick={onToggle}>
         <PairRank $color={verdict.color}>{index + 1}</PairRank>
         <PairPlayers>
-          <Account tag={pair.tagA} race={pair.raceA} conn={pair.connectionA} meta={meta} pastMmr={pastMmr} activity={detailA?.activity} />
+          <Account mirror tag={pair.tagA} race={pair.raceA} conn={pair.connectionA} meta={meta} pastMmr={pastMmr} activity={detailA?.activity} />
           <Vs>vs</Vs>
           <Account tag={pair.tagB} race={pair.raceB} conn={pair.connectionB} meta={meta} pastMmr={pastMmr} activity={detailB?.activity} />
         </PairPlayers>
@@ -422,15 +440,25 @@ export default function SmurfsTab() {
     return <NoData>No suspect pairs found yet. More replays needed to build the similarity graph.</NoData>;
   }
 
-  const queue = suspects.pairs.filter(p => !p.label);
+  // Closest first by the shown whole %, and within the same %, pairs whose
+  // lobby chat can be compared go first: they have more evidence to judge by
+  const queue = suspects.pairs.filter(p => !p.label).sort((a, b) =>
+    Math.round(b.similarity * 100) - Math.round(a.similarity * 100)
+    || (b.chat?.indexed ? 1 : 0) - (a.chat?.indexed ? 1 : 0)
+    || b.similarity - a.similarity);
   const labelled = suspects.pairs.filter(p => p.label);
-  const row = (pair, i) => (
+  const row = (pair, i, list) => (
     <PairRow
       key={pairKey(pair)}
       pair={pair}
       index={i}
       open={openKey === pairKey(pair)}
-      onToggle={() => setOpenKey(openKey === pairKey(pair) ? null : pairKey(pair))}
+      onToggle={() => {
+        const opening = openKey !== pairKey(pair);
+        setOpenKey(opening ? pairKey(pair) : null);
+        // The next pair is the likely next click: start loading it now
+        if (opening) prefetchPair(list[i + 1]);
+      }}
       meta={meta}
       pastMmr={pastMmr}
       isAdmin={isAdmin}
@@ -742,12 +770,24 @@ const LabelError = styled.span`
   color: var(--red);
 `;
 
+// Account A is mirrored (avatar on the right) so both names sit next to "vs"
 const AccountBox = styled.div`
   flex: 1 1 0;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  ${p => p.$mirror && `
+    flex-direction: row-reverse;
+    text-align: right;
+    > div > div { justify-content: flex-end; }
+  `}
+
+  @media (max-width: 640px) {
+    flex-direction: row;
+    text-align: left;
+    > div > div { justify-content: flex-start; }
+  }
 `;
 
 const Avatar = styled.img`
