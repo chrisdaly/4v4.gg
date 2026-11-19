@@ -60,14 +60,14 @@ function readTags(req) {
  * Serve `tags` from `store`, fetch the misses through `fetchOne`, cache them
  * for `ttl` and hand back everything found.
  */
-async function collect(tags, store, ttl, fetchOne, label) {
+async function collect(tags, store, ttl, fetchOne, label, keyPrefix = '') {
   prune(store);
   const now = Date.now();
   const out = {};
   const misses = [];
 
   for (const tag of tags) {
-    const entry = store.get(tag.toLowerCase());
+    const entry = store.get(keyPrefix + tag.toLowerCase());
     if (entry && entry.expires > now) out[tag] = entry.data;
     else misses.push(tag);
   }
@@ -75,7 +75,7 @@ async function collect(tags, store, ttl, fetchOne, label) {
   await pool(misses, async (tag) => {
     try {
       const data = await fetchOne(tag);
-      store.set(tag.toLowerCase(), { data, expires: Date.now() + ttl });
+      store.set(keyPrefix + tag.toLowerCase(), { data, expires: Date.now() + ttl });
       out[tag] = data;
     } catch (err) {
       // A tag that fails is simply absent; the client falls back for it
@@ -176,7 +176,10 @@ router.get('/stats', async (req, res) => {
     statsCache,
     STATS_TTL,
     (tag) => fetchStats(tag, season),
-    'stats'
+    'stats',
+    // Per season: keyed by tag alone, a past-season request got this
+    // season's answer (null for anyone unranked now)
+    `${season}:`,
   );
   res.set('Cache-Control', 'public, max-age=60');
   res.json({ stats: out, cached: hits, skipped });
