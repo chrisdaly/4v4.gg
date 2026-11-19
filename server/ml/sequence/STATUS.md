@@ -39,4 +39,6 @@ W3C limits downloads per IP over a rolling 24 hours: 100/day for games up to 7 d
 3. **Sequence model on the site:** embed every player with a sequence on Modal, load the vectors into the relay, and show its verdict next to the whitened one in Identify.
 4. **Retrain in 2-4 weeks** once the backfill and v2 data have grown. Whichever scorer wins on the labels becomes the main verdict, and we then try combining the two.
 
+5. **In-game chat as side evidence.** `replay_chat` already holds every all-chat and ally-chat line from the 22,665 imported replays, with its mode. Join it to `replay_players` for tags and add it to the chat index next to lobby chat, marking the in-game lines. First measure how many accounts gain enough chat to compare. Like all chat, this stays out of the core models because it can be faked. Do it after the DB split (`server/DB_SPLIT_PLAN.md`).
+
 What we need from Chris: labels, especially "Different players". With none so far, we cannot measure false alarms on real suspects.
