@@ -1854,110 +1854,127 @@ export function computeBackfillPlan() {
   return { uncoveredCount: uncovered.length, selected, uncoverableTags: [...remaining] };
 }
 
-const backfillState = { phase: 'idle', startedAt: null, plan: null, error: null };
+// ── Sequence drip ──────────────────────────────────────
+// Re-downloads, one at a time, the replays that would give every
+// fingerprinted player an action sequence. W3C allows about 70 older-replay
+// downloads per IP per rolling 24h, shared with the importer's drip, so this
+// takes one every 30 minutes, waits an hour after a 429 instead of giving
+// up, and re-plans daily (in the worker) so covered players drop out.
+const DRIP_GAP_MS = Number(process.env.DRIP_GAP_MS) || 30 * 60 * 1000; // env only for tests
+const DRIP_RATE_LIMIT_WAIT_MS = Number(process.env.DRIP_WAIT_MS) || 60 * 60 * 1000;
+const DRIP_REPLAN_MS = 24 * 3600 * 1000;
+const DRIP_START_DELAY_MS = 30 * 60 * 1000; // let a restart's Litestream snapshot finish first
+const dripState = {
+  running: false, stopRequested: false, plannedAt: null, plan: null, queued: 0,
+  done: 0, failed: 0, rateLimited: 0, lastAt: null, lastResult: null, lastError: null,
+};
 
-// POST /api/fingerprints/backfill-sequences - Re-download replays to populate
-// missing full_action_sequence. Answers at once; progress at GET
-// /api/fingerprints/backfill-sequences.
-router.post('/backfill-sequences', requireApiKey, (req, res) => {
-  if (backfillState.phase === 'planning' || backfillState.phase === 'downloading') {
-    return res.status(409).json({ error: 'already running', ...backfillState });
+async function runSequenceDrip() {
+  if (dripState.running) return;
+  Object.assign(dripState, { running: true, stopRequested: false });
+  console.log('[Drip] sequence drip started');
+  let queue = [];
+  let plannedAt = 0;
+  try {
+    while (!dripState.stopRequested) {
+      if (queue.length === 0 || Date.now() - plannedAt > DRIP_REPLAN_MS) {
+        try {
+          const plan = await runInWorker('backfillPlan');
+          queue = plan.selected;
+          plannedAt = Date.now();
+          dripState.plannedAt = new Date(plannedAt).toISOString();
+          dripState.plan = { uncoveredPlayers: plan.uncoveredCount, replaysToDownload: plan.selected.length, notCoverable: plan.uncoverableTags.length };
+          console.log(`[Drip] plan: ${plan.uncoveredCount} players without sequences, ${plan.selected.length} replays to fetch`);
+        } catch (err) {
+          dripState.lastError = `plan: ${err.message}`;
+          await sleep(DRIP_RATE_LIMIT_WAIT_MS);
+          continue;
+        }
+        if (queue.length === 0) { await sleep(DRIP_REPLAN_MS); continue; }
+      }
+      dripState.queued = queue.length;
+      const result = await downloadForSequences(queue[0]);
+      dripState.lastAt = new Date().toISOString();
+      dripState.lastResult = result;
+      if (result === 'rate_limited') {
+        dripState.rateLimited++;
+        await sleep(DRIP_RATE_LIMIT_WAIT_MS);
+        continue;
+      }
+      queue.shift();
+      if (result === 'ok') {
+        dripState.done++;
+        if (dripState.done % 10 === 0) galleryAge = 0; // gallery picks up new sequences
+      } else dripState.failed++;
+      dripState.queued = queue.length;
+      await sleep(DRIP_GAP_MS);
+    }
+  } finally {
+    dripState.running = false;
+    console.log('[Drip] sequence drip stopped');
   }
-  Object.assign(backfillState, { phase: 'planning', startedAt: new Date().toISOString(), plan: null, error: null });
-  res.status(202).json(backfillState);
-  // Phase 1: re-download replays already in DB (set cover)
-  // Phase 2: search W3C API for a fresh replay for each uncoverable player
-  (async () => {
-    const plan = await runInWorker('backfillPlan');
-    backfillState.plan = {
-      uncoveredPlayers: plan.uncoveredCount,
-      replaysToDownload: plan.selected.length,
-      notCoverable: plan.uncoverableTags.length,
-    };
-    backfillState.phase = 'downloading';
-    await sequenceBackfill(plan.selected);
-    if (plan.uncoverableTags.length > 0) await backfillViaSearch(plan.uncoverableTags);
-    backfillState.phase = 'done';
-  })().catch(err => {
-    console.error('[Backfill]', err.message);
-    Object.assign(backfillState, { phase: 'failed', error: err.message });
-  });
+}
+
+/** Called at startup: the drip begins once the post-restart snapshot is done. */
+export function scheduleSequenceDrip() {
+  if (process.env.SEQUENCE_DRIP === 'off') return;
+  setTimeout(() => { runSequenceDrip().catch(err => console.error('[Drip]', err.message)); }, DRIP_START_DELAY_MS).unref?.();
+}
+
+// POST /api/fingerprints/backfill-sequences - start the drip now (it also
+// starts by itself 30 min after boot). ?stop=1 stops it after the current wait.
+router.post('/backfill-sequences', requireApiKey, (req, res) => {
+  if (req.query.stop) {
+    dripState.stopRequested = true;
+    return res.json(dripState);
+  }
+  if (!dripState.running) runSequenceDrip().catch(err => console.error('[Drip]', err.message));
+  res.status(202).json(dripState);
 });
 
-router.get('/backfill-sequences', requireApiKey, (req, res) => res.json(backfillState));
+router.get('/backfill-sequences', requireApiKey, (req, res) => res.json(dripState));
 
 const W3C_REPLAY_API = 'https://website-backend.w3champions.com/api/replays';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function sequenceBackfill(selected) {
-  let done = 0, failed = 0;
-  for (const match of selected) {
-    await sleep(3000);
-    try {
-      const res = await fetch(`${W3C_REPLAY_API}/${encodeURIComponent(match.w3cMatchId)}`);
-      if (res.status === 429) {
-        const retryAfter = parseInt(res.headers.get('Retry-After') || '0', 10);
-        console.log(`[Backfill] 429 rate limited - aborting (${done} done, ${failed} failed). Retry-After: ${retryAfter}s`);
-        galleryAge = 0; // mark stale, keep old data serving
-        return;
-      }
-      if (!res.ok) {
-        console.log(`[Backfill] ${match.w3cMatchId} HTTP ${res.status} - skipping`);
-        failed++;
-        continue;
-      }
-      const buf = Buffer.from(await res.arrayBuffer());
-      const tmpPath = join(REPLAY_DIR, `backfill-${Date.now()}.w3g`);
-      writeFileSync(tmpPath, buf);
-      try {
-        const parsed = await parseReplayFile(tmpPath);
-        for (const action of parsed.actions) {
-          updatePlayerActionData(match.replayId, action.playerId, action);
-        }
-        done++;
-        console.log(`[Backfill] ${match.w3cMatchId} - updated ${parsed.actions.length} players (${done}/${selected.length})`);
-      } finally {
-        try { unlinkSync(tmpPath); } catch {}
-      }
-    } catch (err) {
-      console.error(`[Backfill] ${match.w3cMatchId}:`, err.message);
-      failed++;
+/**
+ * Download one replay again and store its players' sequences at the current
+ * parser standard. -> 'ok' | 'rate_limited' | 'failed'
+ */
+async function downloadForSequences(match) {
+  try {
+    const res = await fetch(`${W3C_REPLAY_API}/${encodeURIComponent(match.w3cMatchId)}`, { signal: AbortSignal.timeout(60000) });
+    if (res.status === 429) {
+      console.log(`[Drip] ${match.w3cMatchId} 429, Retry-After ${res.headers.get('Retry-After') || '?'}s`);
+      return 'rate_limited';
     }
+    if (!res.ok) {
+      console.log(`[Drip] ${match.w3cMatchId} HTTP ${res.status}, skipping`);
+      return 'failed';
+    }
+    const tmpPath = join(REPLAY_DIR, `backfill-${Date.now()}.w3g`);
+    writeFileSync(tmpPath, Buffer.from(await res.arrayBuffer()));
+    try {
+      const parsed = await parseReplayFile(tmpPath);
+      for (const action of parsed.actions) updatePlayerActionData(match.replayId, action.playerId, action);
+      console.log(`[Drip] ${match.w3cMatchId} updated ${parsed.actions.length} players`);
+      return 'ok';
+    } finally {
+      try { unlinkSync(tmpPath); } catch { /* already gone */ }
+    }
+  } catch (err) {
+    console.error(`[Drip] ${match.w3cMatchId}:`, err.message);
+    return 'failed';
   }
-  // Expire gallery so it rebuilds with fresh sequence data
-  galleryAge = 0; // mark stale, keep old data serving
-  console.log(`[Backfill] Done - ${done} succeeded, ${failed} failed`);
 }
 
-// Phase 2: for players with no usable replay in DB, search W3C API for a fresh one.
-// Uses importPlayerMatches() which handles download → parse → fingerprint → embed.
-async function backfillViaSearch(battleTags) {
-  let done = 0, noReplay = 0, failed = 0;
-  console.log(`[Backfill-Search] Starting phase 2 - ${battleTags.length} players to search`);
-  for (const battleTag of battleTags) {
+/** Re-download a few replays now (Identify's on-demand fill); stops at a 429. */
+async function sequenceBackfill(selected) {
+  for (const match of selected) {
     await sleep(3000);
-    try {
-      const result = await importPlayerMatches(battleTag, 1);
-      if (result.rateLimited) {
-        console.log(`[Backfill-Search] 429 rate limited - aborting (${done} done, ${failed} failed)`);
-        galleryAge = 0; // mark stale, keep old data serving
-        return;
-      }
-      if (result.imported > 0) {
-        done++;
-        console.log(`[Backfill-Search] ${battleTag} - imported (${done}/${battleTags.length})`);
-      } else if (result.noReplay > 0 || result.discovered === 0) {
-        noReplay++;
-      } else {
-        failed++;
-      }
-    } catch (err) {
-      console.error(`[Backfill-Search] ${battleTag}:`, err.message);
-      failed++;
-    }
+    if (await downloadForSequences(match) === 'rate_limited') break;
   }
   galleryAge = 0; // mark stale, keep old data serving
-  console.log(`[Backfill-Search] Done - ${done} imported, ${noReplay} no replay, ${failed} failed`);
 }
 
 // Seeded LCG PRNG for deterministic PCA
@@ -2945,6 +2962,7 @@ router.patch('/validation/:id', requireApiKey, (req, res) => {
 });
 
 export async function warmCaches() {
+  scheduleSequenceDrip();
   // getParsedPlayers() and getCalibration() are synchronous better-sqlite3
   // calls that block the event loop for 30-40s when the DB is large - long
   // enough to fail the Fly.io health check and crash the machine.
