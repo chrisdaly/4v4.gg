@@ -34,8 +34,8 @@ W3C limits downloads per IP over a rolling 24 hours: 100/day for games up to 7 d
 
 ## Plan
 
-1. **Retrain on the mixed data** (scheduled for 19 Nov evening, after the re-parse): export, train and evaluate on Modal CPUs, then compare with the table above. Add the 19 new labels to the confirmed test set.
-2. **Drip the backfill:** the relay downloads one replay about every 30 minutes, waits after a 429 instead of stopping, and replans daily. It will take weeks.
+1. **Retrain on the mixed data** once the re-parse finishes (restarted 20 Nov at 20 s per game, about a day and a half): export, train and evaluate on Modal CPUs, then compare with the table above. Add the 19 new labels to the confirmed test set.
+2. **Drip the backfill** (live since 20 Nov): the relay downloads one replay every 30 minutes, waits an hour after a 429, and re-plans daily. Status at `GET /api/fingerprints/backfill-sequences`. It will take weeks.
 3. **Sequence model on the site:** embed every player with a sequence on Modal, load the vectors into the relay, and show its verdict next to the whitened one in Identify.
 4. **Retrain in 2-4 weeks** once the backfill and v2 data have grown. Whichever scorer wins on the labels becomes the main verdict, and we then try combining the two.
 
