@@ -2649,6 +2649,12 @@ export function setPairLabel(tagA, tagB, label) {
   const [a, b] = sortedPair(tagA, tagB);
   db.prepare('DELETE FROM pair_labels WHERE tag_a = ? AND tag_b = ?').run(a, b);
   db.prepare('DELETE FROM pair_unsure WHERE tag_a = ? AND tag_b = ?').run(a, b);
+  // A "same" from the suspects list also made a confirmed pair; undoing the
+  // "same" takes that back too, or it would keep implying the pair is one player
+  if (label !== 'same') {
+    db.prepare(`DELETE FROM validation_pairs WHERE notes = 'confirmed from the suspects list'
+      AND ((tag_main = ? AND tag_smurf = ?) OR (tag_main = ? AND tag_smurf = ?))`).run(a, b, b, a);
+  }
   if (label === null) return;
   if (label === 'unsure') {
     db.prepare('INSERT INTO pair_unsure (tag_a, tag_b) VALUES (?, ?)').run(a, b);
@@ -2669,6 +2675,20 @@ export function getPairLabels() {
   for (const r of db.prepare('SELECT tag_a, tag_b FROM pair_unsure').all()) out.set(`${r.tag_a}|${r.tag_b}`, 'unsure');
   for (const r of db.prepare('SELECT tag_a, tag_b, label FROM pair_labels').all()) out.set(`${r.tag_a}|${r.tag_b}`, r.label);
   return out;
+}
+
+/**
+ * Every explicit verdict as a list: pair labels, plus confirmed pairs added by
+ * hand (counted as 'same' unless the pair also has its own label).
+ * @returns {{tagA: string, tagB: string, label: 'same'|'different'|'unsure'}[]}
+ */
+export function getExplicitLabels() {
+  const labels = getPairLabels();
+  for (const v of getValidationPairs()) {
+    const key = pairLabelKey(v.tag_main, v.tag_smurf);
+    if (v.tag_main !== v.tag_smurf && !labels.has(key)) labels.set(key, 'same');
+  }
+  return [...labels].map(([key, label]) => { const [tagA, tagB] = key.split('|'); return { tagA, tagB, label }; });
 }
 
 export function pairLabelKey(tagA, tagB) {

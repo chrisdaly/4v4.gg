@@ -13,6 +13,8 @@ import { ActivityTimeline } from "./InvestigateTab";
 import TransitionGlyph from "../../components/replay-lab/TransitionGlyph";
 import { GroupRoster } from "../../components/replay-lab/PlaystyleReport";
 import QuoteBlock from "../../components/chat/QuoteBlock";
+// Shared with the relay so the page and the server infer labels the same way
+import { buildLabelGraph } from "../../../server/src/labelGraph.js";
 
 const RELAY_URL =
   import.meta.env.VITE_CHAT_RELAY_URL || "https://4v4gg-chat-relay.fly.dev";
@@ -60,6 +62,22 @@ function connectionLabel(conn) {
 }
 
 const pairKey = (pair) => `${pair.tagA}|${pair.tagB}`;
+const sortedKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+const shortName = tag => tag.split("#")[0];
+
+/** The collapsed row's note: your own label, or what your other labels imply */
+function labelNote(pair) {
+  const inf = pair.labelInferred;
+  if (inf?.conflict) return { text: "Your labels contradict each other here: recheck this group", color: "var(--red)" };
+  if (pair.label) return { text: { same: "You said: same player", different: "You said: different", unsure: "You said: not sure" }[pair.label], label: pair.label };
+  if (inf?.inferred && inf.label === "same") {
+    return { text: `Implied same player: ${inf.via.map(shortName).join(" = ")}`, label: "same" };
+  }
+  if (inf?.inferred && inf.label === "different") {
+    return { text: `Implied different: you said ${inf.via.map(shortName).join(" and ")} are different`, label: "different" };
+  }
+  return null;
+}
 
 const RACE_ICON = { Human: raceIcons.human, Orc: raceIcons.orc, "Night Elf": raceIcons.elf, Undead: raceIcons.undead, Random: raceIcons.random };
 
@@ -348,7 +366,9 @@ export function PairRow({ pair, index, open, onToggle, meta, pastMmr, isAdmin, o
         </PairScore>
         <Chevron $open={open}>▾</Chevron>
       </PairHead>
-      {pair.label && !open && <LabelledTag $label={pair.label}>{{ same: "You said: same player", different: "You said: different", unsure: "You said: not sure" }[pair.label]}</LabelledTag>}
+      {!open && labelNote(pair) && (
+        <LabelledTag $label={labelNote(pair).label} $color={labelNote(pair).color}>{labelNote(pair).text}</LabelledTag>
+      )}
       {open && <PairDrawer pair={pair} detailA={detailA} detailB={detailB} />}
       {open && footer}
       {open && isAdmin && onLabel && (
@@ -380,10 +400,24 @@ export default function SmurfsTab() {
   const { adminKey, isAdmin } = useAdmin();
   const [labelError, setLabelError] = useState(null);
 
-  const relabel = (pair, label) => setSuspects(s => ({
-    ...s,
-    pairs: s.pairs.map(p => (pairKey(p) === pairKey(pair) ? { ...p, label } : p)),
-  }));
+  // Explicit labels by sorted pair key; what they imply is worked out from
+  // these on every change, so a click updates related rows at once too
+  const [labels, setLabels] = useState(() => new Map());
+  const relabel = (pair, label) => setLabels(m => {
+    const next = new Map(m);
+    if (label) next.set(sortedKey(pair.tagA, pair.tagB), label);
+    else next.delete(sortedKey(pair.tagA, pair.tagB));
+    return next;
+  });
+  const graph = useMemo(
+    () => buildLabelGraph([...labels].map(([key, label]) => { const [tagA, tagB] = key.split("|"); return { tagA, tagB, label }; })),
+    [labels],
+  );
+  const pairs = useMemo(() => (suspects?.pairs || []).map(p => ({
+    ...p,
+    label: labels.get(sortedKey(p.tagA, p.tagB)) || null,
+    labelInferred: graph.lookup(p.tagA, p.tagB),
+  })), [suspects?.pairs, labels, graph]);
 
   // Your verdict on a pair: test cases for the end-to-end eval. Clicking the
   // current label again clears it. The row updates at once and moves out of
@@ -424,7 +458,11 @@ export default function SmurfsTab() {
   useEffect(() => {
     fetch(`${RELAY_URL}/api/fingerprints/suspects?limit=200`)
       .then(r => r.ok ? r.json() : null)
-      .then(data => { setSuspects(data); setLoading(false); })
+      .then(data => {
+        setSuspects(data);
+        setLabels(new Map((data?.labels || []).map(l => [sortedKey(l.tagA, l.tagB), l.label])));
+        setLoading(false);
+      })
       .catch(() => setLoading(false));
   }, []);
 
@@ -436,17 +474,19 @@ export default function SmurfsTab() {
     );
   }
 
-  if (!suspects?.pairs?.length) {
+  if (!pairs.length) {
     return <NoData>No suspect pairs found yet. More replays needed to build the similarity graph.</NoData>;
   }
 
   // Closest first by the shown whole %, and within the same %, pairs whose
   // lobby chat can be compared go first: they have more evidence to judge by
-  const queue = suspects.pairs.filter(p => !p.label).sort((a, b) =>
+  // Pairs settled by your labels, directly or by implication, leave the queue
+  const settled = p => p.label || p.labelInferred;
+  const queue = pairs.filter(p => !settled(p)).sort((a, b) =>
     Math.round(b.similarity * 100) - Math.round(a.similarity * 100)
     || (b.chat?.indexed ? 1 : 0) - (a.chat?.indexed ? 1 : 0)
     || b.similarity - a.similarity);
-  const labelled = suspects.pairs.filter(p => p.label);
+  const labelled = pairs.filter(settled);
   const row = (pair, i, list) => (
     <PairRow
       key={pairKey(pair)}
@@ -472,6 +512,11 @@ export default function SmurfsTab() {
       <StatsRow>
         <StatChip>{queue.length} <span>to review</span></StatChip>
         {labelled.length > 0 && <StatChip>{labelled.length} <span>labelled</span></StatChip>}
+        {graph.conflicts.length > 0 && (
+          <StatChip title={graph.conflicts.map(c => c.tags.map(shortName).join(", ")).join("; ")} style={{ color: "var(--red)" }}>
+            {graph.conflicts.length} <span>contradiction{graph.conflicts.length > 1 ? "s" : ""}</span>
+          </StatChip>
+        )}
         {suspects.totalPairs != null && (
           <StatChip>{suspects.totalPairs} <span>total pairs analyzed</span></StatChip>
         )}
@@ -614,7 +659,7 @@ const LabelledTag = styled.div`
   font: var(--text-xxxs) var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: ${p => (p.$label === "same" ? "var(--gold)" : "var(--grey-light)")};
+  color: ${p => p.$color || (p.$label === "same" ? "var(--gold)" : "var(--grey-light)")};
 `;
 
 const Drawer = styled.div`

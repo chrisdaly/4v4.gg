@@ -28,6 +28,8 @@ Country and chat are shown as side evidence only. They can be faked, so neither 
 | Players without an action sequence | 1,404 | 726 re-downloads would cover all but 80 |
 | Labelled pairs | 19, all "same" | `pair_labels` and `validation_pairs` in the relay DB |
 
+Labels are transitive (`server/src/labelGraph.js`): A = B and B = C implies A = C, and A = B with B != C implies A != C. `GET /api/fingerprints/pair-labels?expand=1` returns every pair the labels settle, implied ones marked `inferred`, and leaves out groups whose labels contradict. Build eval and training sets from that, not from the raw tables.
+
 Parser v2 (`PARSER_VERSION` in `server/src/replayParser.js`) adds order and ability ids, the unit type tabbed to, and gold/lumber sent to allies. Games parsed before v2 have none of these. OPERATIONS.md, under "Replay parser standard", says how to check coverage.
 
 W3C limits downloads per IP over a rolling 24 hours: 100/day for games up to 7 days old, 70/day for older games. The importer's drip takes up to 60 of those. We have no API token and want to stay self-sufficient.

@@ -55,8 +55,10 @@ import {
   sequenceHead,
   setPairLabel,
   getPairLabels,
+  getExplicitLabels,
   pairLabelKey,
 } from '../db.js';
+import { buildLabelGraph } from '../labelGraph.js';
 import { groupTransitionCounts } from '../groupTransitions.js';
 import { buildChatIndex, chatEvidence } from '../chatStyle.js';
 import {
@@ -2731,6 +2733,8 @@ router.get('/suspects', async (req, res) => {
   // Two accounts that have appeared in the same game are different people,
   // however alike they play, so they are not suspects.
   const labels = getPairLabels();
+  const explicitLabels = getExplicitLabels();
+  const graph = buildLabelGraph(explicitLabels);
   const pairs = [];
   for (const p of scoredPairs) {
     if (pairs.length >= limit) break;
@@ -2754,14 +2758,19 @@ router.get('/suspects', async (req, res) => {
       chat: p.chat,
       connectionA: p.connectionA,
       connectionB: p.connectionB,
-      // Chris's verdict on this pair, if given: 'same' or 'different'
+      // Chris's verdict on this pair, if given: 'same', 'different' or 'unsure'.
+      // labelInferred is what his other labels imply when this one has none.
       label: labels.get(pairLabelKey(pA.battleTag, pB.battleTag)) || null,
+      labelInferred: graph.lookup(pA.battleTag, pB.battleTag),
       breakdown: formatBreakdown(breakdown),
     });
   }
 
   res.json({
     pairs,
+    // Every explicit label, so the page can redo the inference on a click
+    labels: explicitLabels,
+    labelConflicts: graph.conflicts,
     playerCount: players.length,
     totalPairs: scoredPairs.length,
     calibration: cal ? { mean: r3(cal.mean), stddev: r3(cal.stddev) } : null,
@@ -2921,8 +2930,14 @@ router.post('/pair-label', requireApiKey, (req, res) => {
   res.json({ ok: true, label: label ?? null });
 });
 
-// GET /api/fingerprints/pair-labels - every labelled pair
+// GET /api/fingerprints/pair-labels - every labelled pair. ?expand=1 returns
+// every pair the labels settle instead, implied ones marked inferred (for
+// training and evals), plus any contradictions, which expand leaves out.
 router.get('/pair-labels', (req, res) => {
+  if (req.query.expand) {
+    const graph = buildLabelGraph(getExplicitLabels());
+    return res.json({ labels: graph.expand(), conflicts: graph.conflicts });
+  }
   res.json({ labels: [...getPairLabels()].map(([key, label]) => { const [tagA, tagB] = key.split('|'); return { tagA, tagB, label }; }) });
 });
 
