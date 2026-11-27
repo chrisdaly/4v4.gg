@@ -960,12 +960,16 @@ const ProfileCard = styled.div`
     border-color: var(--gold);
   }
 
+  /* minmax(0, 1fr), not 1fr: a bare 1fr track grows to the glyph SVG's
+     intrinsic width (~500px), and overflow: hidden above then clipped the
+     glyph and the report's right edge on a phone */
   @media (max-width: 900px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 
 const GlyphPanel = styled.div`
+  min-width: 0;
   border-right: 1px solid rgba(255, 255, 255, 0.04);
   padding: var(--space-6);
   display: flex;
@@ -981,6 +985,10 @@ const GlyphPanel = styled.div`
   @media (max-width: 900px) {
     border-right: none;
     border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  }
+
+  @media (max-width: 600px) {
+    padding: var(--space-3);
   }
 `;
 

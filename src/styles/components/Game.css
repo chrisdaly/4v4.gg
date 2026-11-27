@@ -1135,6 +1135,20 @@ th.team-header.winner {
     width: 56px !important;
   }
 
+  .gm-player {
+    position: relative;
+  }
+
+  /* Arranged-team bar from this avatar's right edge to the next one's
+     left edge: half a cell plus the 4px grid gap, less the two avatar
+     halves (56px) */
+  .gm-at-connector {
+    top: 26px;
+    left: calc(50% + 28px);
+    right: auto;
+    width: calc(100% + 4px - 56px);
+  }
+
   .gm-player-name {
     font-family: var(--font-display);
     font-size: var(--text-xxxs);

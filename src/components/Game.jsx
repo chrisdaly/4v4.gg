@@ -326,13 +326,16 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
     );
   };
 
-  const renderMobilePlayer = (player, teamClassName) => {
+  const renderMobilePlayer = (player, teamClassName, playerIndex) => {
     const { oldMmr } = player;
     const playerSession = sessionData?.[player.battleTag];
     const playerIsAT = isPlayerAT(player.battleTag);
+    // Same bar the desktop table draws between arranged-team partners
+    const showChain = hasATPartnerRight(playerIndex);
 
     return (
       <div key={player.battleTag} className={`gm-player ${teamClassName} ${playerIsAT ? "is-at" : ""} ${player.isMvp ? "is-mvp" : ""}`}>
+        {showChain && <div className="at-connector gm-at-connector" />}
         <div style={{ position: "relative", display: "inline-block" }}>
           {profilePics[player.battleTag] && (
             <img
@@ -705,7 +708,7 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
         </div>
 
         <div className="gm-players">
-          {playerData.slice(0, 4).map((player) => renderMobilePlayer(player, "team-0"))}
+          {playerData.slice(0, 4).map((player, i) => renderMobilePlayer(player, "team-0", i))}
         </div>
 
         <div className="gm-chart">
@@ -722,7 +725,7 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
         </div>
 
         <div className="gm-players">
-          {playerData.slice(4).map((player) => renderMobilePlayer(player, "team-1"))}
+          {playerData.slice(4).map((player, i) => renderMobilePlayer(player, "team-1", 4 + i))}
         </div>
         <div className={`gm-team-header ${team2Won ? "winner" : ""}`}>
           <span className="gm-team-label">TEAM 2</span>

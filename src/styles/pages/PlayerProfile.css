@@ -251,6 +251,15 @@
   box-shadow: var(--theme-shadow, none);
 }
 
+/* Phone: the themed frame is the edge; 24px inside it as well left the
+   playstyle glyph and the activity heatmap at about half the screen */
+@media (max-width: 640px) {
+  .playstyle-tab-content,
+  .activity-section {
+    padding: var(--space-2);
+  }
+}
+
 .activity-news-list {
   display: flex;
   flex-direction: column;
@@ -1054,6 +1063,16 @@
   border-left: 1px dashed rgba(248, 113, 113, 0.5);
   border-right: 1px dashed rgba(248, 113, 113, 0.5);
   z-index: 1;
+  /* Each gap measures itself, so a label shows only where it fits. Without
+     this, short gaps on a phone printed "aw aw away 3 week away 11 months"
+     over each other. The gap's title carries the label on hover/tap. */
+  container-type: inline-size;
+}
+
+@container (max-width: 96px) {
+  .aot-gap-label {
+    display: none;
+  }
 }
 
 .aot-gap-label {

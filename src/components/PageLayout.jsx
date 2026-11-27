@@ -12,8 +12,11 @@ const PageOuter = styled.div`
     backdrop-filter: blur(12px);
   `}
 
+  /* On a phone the themed frame already draws an edge, so the side gutter
+     drops to 8px; with 16px here, 16px of frame and 16px inside it, a
+     390px screen lost a fifth of its width to chrome */
   @media (max-width: 600px) {
-    padding: var(--space-8) var(--space-4) calc(var(--space-12) + var(--space-4));
+    padding: var(--space-8) var(--space-2) calc(var(--space-12) + var(--space-4));
   }
 `;
 
@@ -33,6 +36,10 @@ const ThemedBox = styled.div`
   backdrop-filter: var(--theme-blur, none);
   box-shadow: var(--theme-shadow, none);
   padding: var(--space-4);
+
+  @media (max-width: 600px) {
+    padding: var(--space-2);
+  }
   ${props => props.$fullHeight && `
     flex: 1;
     min-height: 0;

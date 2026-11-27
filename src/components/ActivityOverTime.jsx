@@ -47,7 +47,7 @@ export default function ActivityOverTime({ seasonActivity, maxWeeks = 104 }) {
     <div className="aot" data-activity-over-time={weeks.length}>
       <div className="aot-chart">
         {gaps.map((g) => (
-          <div key={g.from} className="aot-gap" style={{ left: `${pct(g.from)}%`, width: `${pct(g.to) - pct(g.from)}%` }} data-gap={g.weeks}>
+          <div key={g.from} className="aot-gap" style={{ left: `${pct(g.from)}%`, width: `${pct(g.to) - pct(g.from)}%` }} data-gap={g.weeks} title={gapLabel(g.weeks)}>
             <span className="aot-gap-label">{gapLabel(g.weeks)}</span>
           </div>
         ))}

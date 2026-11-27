@@ -8047,11 +8047,18 @@ a.neighbor-name:hover {
 
 /* Solo standing: present for about half the ladder, so it sits under the 4v4
    numbers rather than beside them, and reads as a secondary line */
+/* Wrap whole items, never inside one: on a phone the flex items shrank
+   and broke "top 1%" and "555 games" across lines into a jumble */
 .hd-solo-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-2);
+  column-gap: var(--space-2);
   font-size: var(--text-xs);
+}
+
+.hd-solo-row > span {
+  white-space: nowrap;
 }
 
 .hd-solo-label {
