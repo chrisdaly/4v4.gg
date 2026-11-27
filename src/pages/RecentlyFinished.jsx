@@ -28,7 +28,7 @@ const TIME_RANGES = [
 
 // Duration ranges in minutes
 const DURATION_RANGES = [
-  { label: "All", min: 0, max: Infinity },
+  { label: "Any length", min: 0, max: Infinity },
   { label: "< 10 min", min: 0, max: 10 },
   { label: "10-20 min", min: 10, max: 20 },
   { label: "20-30 min", min: 20, max: 30 },
@@ -37,7 +37,7 @@ const DURATION_RANGES = [
 
 // MMR ranges
 const MMR_RANGES = [
-  { label: "All", min: 0, max: Infinity },
+  { label: "Any MMR", min: 0, max: Infinity },
   { label: "< 1500", min: 0, max: 1500 },
   { label: "1500-1700", min: 1500, max: 1700 },
   { label: "1700-1900", min: 1700, max: 1900 },
@@ -209,7 +209,11 @@ const RecentlyFinished = () => {
                   </span>
                 </div>
               </PageHero>
-              <div className="page-controls">
+              {/* On a phone the labels drop and the four selects share a 2x2
+                  grid (Finished.css), so the first game is on the first screen.
+                  The "Any ..." option labels carry the meaning the labels did;
+                  a changed filter is outlined gold. */}
+              <div className="page-controls games-filters">
                 <FieldGroup>
                   <FieldLabel>Time Range</FieldLabel>
                   <Select
@@ -226,6 +230,7 @@ const RecentlyFinished = () => {
                 <FieldGroup>
                   <FieldLabel>Map</FieldLabel>
                   <Select
+                    className={mapFilter !== "all" ? "is-active" : ""}
                     value={mapFilter}
                     onChange={(e) => setMapFilter(e.target.value)}
                   >
@@ -240,6 +245,7 @@ const RecentlyFinished = () => {
                 <FieldGroup>
                   <FieldLabel>Duration</FieldLabel>
                   <Select
+                    className={durationFilter !== 0 ? "is-active" : ""}
                     value={durationFilter}
                     onChange={(e) => setDurationFilter(Number(e.target.value))}
                   >
@@ -253,6 +259,7 @@ const RecentlyFinished = () => {
                 <FieldGroup>
                   <FieldLabel>Avg MMR</FieldLabel>
                   <Select
+                    className={mmrFilter !== 0 ? "is-active" : ""}
                     value={mmrFilter}
                     onChange={(e) => setMmrFilter(Number(e.target.value))}
                   >

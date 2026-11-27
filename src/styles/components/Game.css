@@ -1151,6 +1151,43 @@ th.team-header.winner {
     color: var(--white);
   }
 
+  /* Heroes under each player: four players share ~360px, so three
+     portraits per player have to fit in ~80px */
+  .gm-heroes {
+    display: flex;
+    justify-content: center;
+    gap: 2px;
+    margin-top: 2px;
+  }
+
+  .gm-hero {
+    position: relative;
+    display: inline-block;
+  }
+
+  .gm-hero-pic {
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--grey-mid);
+    display: block;
+  }
+
+  .gm-hero-level {
+    position: absolute;
+    bottom: -3px;
+    right: -3px;
+    min-width: 12px;
+    padding: 0 2px;
+    background: var(--grey-dark);
+    border-radius: var(--radius-sm);
+    color: var(--white);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    line-height: 12px;
+    text-align: center;
+  }
+
   .gm-player-mmr .mmr-value {
     font-size: var(--text-xxs);
   }
@@ -1200,14 +1237,121 @@ th.team-header.winner {
     margin-top: 4px;
   }
 
+  .gm-stats-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+
   .gm-stats-title {
     font-family: var(--font-mono);
     font-size: var(--text-xxxs);
     text-transform: uppercase;
     letter-spacing: 0.1em;
     color: var(--grey-light);
-    text-align: center;
-    margin-bottom: 6px;
+  }
+
+  .gm-stats-toggle {
+    display: flex;
+    gap: 4px;
+  }
+
+  .gm-stats-toggle button {
+    background: none;
+    border: 1px solid var(--grey-mid);
+    border-radius: var(--radius-full);
+    color: var(--grey-light);
+    font: var(--text-xxxs) var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 3px 10px;
+    cursor: pointer;
+  }
+
+  .gm-stats-toggle button.on {
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  /* Per-player stats: label column then one column per player */
+  .gm-pt-team + .gm-pt-team {
+    margin-top: 12px;
+  }
+
+  .gm-pt-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    font-family: var(--font-mono);
+    font-size: var(--text-xxs);
+    align-items: center;
+  }
+
+  .gm-pt-head {
+    border-bottom: 1px solid var(--grey-mid);
+  }
+
+  .gm-pt-team-label {
+    font-family: var(--font-display);
+    font-size: var(--text-xxs);
+    color: var(--white);
+  }
+
+  .gm-pt-name {
+    font-family: var(--font-display);
+    font-size: var(--text-xxxs);
+    color: var(--gold);
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .gm-pt-label {
+    color: var(--grey-light);
+    font-size: var(--text-xxxs);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .gm-pt-value {
+    text-align: right;
+  }
+
+  .gm-pt-secondary .gm-pt-label {
+    text-transform: none;
+    letter-spacing: 0;
+    padding-left: 8px;
+  }
+
+  .gm-pt-secondary {
+    font-size: var(--text-xxxs);
+    opacity: 0.85;
+  }
+
+  .gm-player-name-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .gm-twitch-link {
+    flex: none;
+    display: flex;
+  }
+
+  .gm-twitch-link .twitch-icon {
+    width: 11px;
+    height: 11px;
   }
 
   .gm-stat-row {

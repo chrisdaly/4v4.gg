@@ -25,6 +25,9 @@ const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStrea
         <span className="rank-number">{rankNumber}</span>
       </div>
       <div className="col-player">
+        {/* Phones drop the Session column and squeeze the rank column, so
+            "in game" moves here as a dot (Ladder.css shows it ≤768px) */}
+        {isLive && <span className="ladder-live-dot" title="In game" />}
         <img src={raceIcon} alt="" className="player-race-icon" />
         <Link to={`/player/${encodedBattleTag}`} className="player-name-link">
           {name}
@@ -43,6 +46,12 @@ const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStrea
       </div>
       <div className="col-mmr">
         <span className="mmr-value">{mmr}</span>
+        {/* Today's swing, for phones where the Session column is hidden */}
+        {session?.mmrChange ? (
+          <span className={`mmr-session-chip ${session.mmrChange > 0 ? "positive" : "negative"}`}>
+            {session.mmrChange > 0 ? "+" : ""}{session.mmrChange}
+          </span>
+        ) : null}
       </div>
       <div className="col-record">
         <span className="wins">{wins}</span>

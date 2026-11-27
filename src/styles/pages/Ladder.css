@@ -304,6 +304,12 @@
   align-items: center;
 }
 
+/* Phone-only stand-ins for the hidden Session column (see LadderRow) */
+.ladder-live-dot,
+.mmr-session-chip {
+  display: none;
+}
+
 /* Responsive adjustments - tablet */
 @media (max-width: 1024px) {
   .ladder-header-row,
@@ -352,6 +358,46 @@
   .ladder-row .col-session,
   .ladder-row .col-form {
     display: none !important;
+  }
+
+  .col-rank .in-game-icon {
+    display: none;
+  }
+
+  .ladder-live-dot {
+    display: block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--red);
+    flex-shrink: 0;
+    animation: pulse 1.5s infinite;
+  }
+
+  .ladder-row .col-mmr {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 1px;
+  }
+
+  .mmr-session-chip {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--text-xxxs);
+    line-height: 1.2;
+    padding: 0 3px;
+    border-radius: var(--radius-sm);
+  }
+
+  .mmr-session-chip.positive {
+    color: var(--green);
+    background: var(--green-tint-subtle);
+  }
+
+  .mmr-session-chip.negative {
+    color: var(--red);
+    background: var(--red-tint-subtle);
   }
 
   .player-name-link {

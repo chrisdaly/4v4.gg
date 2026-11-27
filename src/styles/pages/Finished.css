@@ -125,4 +125,30 @@
   .page-controls select {
     width: 100%;
   }
+
+  /* /finished: a 2x2 grid of label-less selects instead of four full-width
+     labelled rows, which filled the whole first screen */
+  .page-controls.games-filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+  }
+
+  .games-filters label {
+    display: none;
+  }
+
+  .games-filters > div > div > button {
+    font-size: var(--text-xs);
+    padding: 6px 26px 6px var(--space-3);
+  }
+
+  .games-filters .clear-filters {
+    grid-column: 1 / -1;
+  }
+}
+
+.games-filters .is-active > button {
+  border-color: var(--gold);
+  color: var(--gold);
 }

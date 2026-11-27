@@ -231,6 +231,43 @@ const GameRow = ({ game, playerBattleTag, linkTo, striped = false, className = "
           {heroSlots(opponentHeroes, "theirs", true)}
         </div>
       )}
+
+      {/* Narrow screens drop the hero column (≤1024px) and both lineups
+          (≤768px). This second line brings back what they carried in less
+          room: your heroes, and on a phone the opponents' races. Hidden on
+          desktop, where the columns above already show it. */}
+      {(heroes.length > 0 || opponents.length > 0) && (
+        <div className="gr-col gr-compact">
+          <span className="gr-compact-heroes">
+            {heroes.map((h, i) => (
+              <span key={i} className="gr-compact-hero" title={`${h.name}${h.level ? ` · level ${h.level}` : ""}`}>
+                <img
+                  src={`/heroes/${h.icon}.jpeg`}
+                  alt={h.name}
+                  loading="lazy"
+                  onError={(e) => { e.target.style.visibility = "hidden"; }}
+                />
+                {h.level > 0 && <span className="gr-compact-lvl">{h.level}</span>}
+              </span>
+            ))}
+          </span>
+          {opponents.length > 0 && (
+            <span className="gr-compact-opp">
+              <span className="gr-vs">vs</span>
+              {soloOpponent && opponentHeroes.length > 0
+                ? opponentHeroes.map((h, i) => (
+                    <span key={i} className="gr-compact-hero" title={`${h.name}${h.level ? ` · level ${h.level}` : ""}`}>
+                      <img src={`/heroes/${h.icon}.jpeg`} alt={h.name} loading="lazy" onError={(e) => { e.target.style.visibility = "hidden"; }} />
+                      {h.level > 0 && <span className="gr-compact-lvl">{h.level}</span>}
+                    </span>
+                  ))
+                : opponents.slice(0, 4).map((p, i) => (
+                    <RaceIcon key={i} race={p.race} rndRace={p.rndRace} className="gr-race" />
+                  ))}
+            </span>
+          )}
+        </div>
+      )}
     </>
   );
 

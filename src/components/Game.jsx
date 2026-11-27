@@ -12,6 +12,7 @@ import FormDots from "./FormDots";
 
 const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountries, sessionData, liveStreamers = {}, compact, streamerTag, initialATGroups, showStats = true }) => {
   const [atGroups, setAtGroups] = useState(initialATGroups || {});
+  const [mobileStatsView, setMobileStatsView] = useState("team");
 
   // an ongoing match has no duration yet (formatDuration gives null for 0)
   const isLive = !metaData.gameLength;
@@ -353,20 +354,57 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
           )}
           <img src={raceMapping[player.race]} alt="" className="race-overlay" />
         </div>
-        <Link to={`/player/${player.battleTag.replace("#", "%23")}`} className="gm-player-name">
-          {player.name}
-        </Link>
+        <div className="gm-player-name-row">
+          <Link to={`/player/${player.battleTag.replace("#", "%23")}`} className="gm-player-name">
+            {player.name}
+          </Link>
+          {liveStreamers[player.battleTag] && (
+            <a
+              href={`https://twitch.tv/${liveStreamers[player.battleTag].twitchName}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="twitch-link gm-twitch-link"
+              title={liveStreamers[player.battleTag].title || "Live on Twitch"}
+            >
+              <FaTwitch className="twitch-icon" />
+            </a>
+          )}
+        </div>
         <div className="gm-player-mmr">
           {oldMmr && oldMmr > 0 ? (
-            <span className="mmr-value">{oldMmr}</span>
+            <span className="mmr-value">{oldMmr.toLocaleString("en-US")}</span>
           ) : (
             <span className="mmr-label-muted">-</span>
           )}
         </div>
         <FormDots form={playerSession?.form} size="small" />
+        {player.heroes?.length > 0 && (
+          <div className="gm-heroes">
+            {player.heroes.map((hero, i) => (
+              <span key={i} className="gm-hero" title={`${hero.name || ""}${hero.level ? ` · level ${hero.level}` : ""}`}>
+                <img src={`/heroes/${hero.icon}.jpeg`} alt={hero.name || ""} className="gm-hero-pic" />
+                {hero.level > 0 && <span className="gm-hero-level">{hero.level}</span>}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     );
   };
+
+  // The per-player table's label column is ~90px on a phone
+  const shortLabels = {
+    heroesKilled: "Hero kills",
+    expGained: "XP",
+    unitsProduced: "Units made",
+    unitsKilled: "Units killed",
+    largestArmy: "Max army",
+    goldCollected: "Gold mined",
+    goldUpkeepLost: "Upkeep lost",
+  };
+
+  // Short numbers so four columns fit a phone: 23,214 -> 23.2k
+  const shortNum = (v) => (v >= 10000 ? `${(v / 1000).toFixed(1)}k` : v.toLocaleString("en-US"));
 
   const renderMobileStats = () => {
     if (!playerData[0]?.unitScore) return null;
@@ -377,34 +415,100 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
       players.reduce((acc, p) => acc + (p[scoreType]?.[statName] || 0), 0);
 
     const statGroups = [
-      { type: "heroScore", stats: Object.keys(playerData[0].heroScore || {}) },
+      { type: "heroScore", stats: Object.keys(playerData[0].heroScore || {}).filter(k => !excludedKeys.includes(k)) },
       { type: "unitScore", stats: Object.keys(playerData[0].unitScore).filter(k => !excludedKeys.includes(k)) },
       { type: "resourceScore", stats: Object.keys(playerData[0].resourceScore || {}).filter(k => !excludedKeys.includes(k)) },
     ];
 
+    // One row per stat (plus the desktop's inline efficiency stats as rows
+    // of their own), coloured by percentile across all eight players so a
+    // phone shows who carried, not just which team won the totals
+    const playerRows = [];
+    statGroups.forEach(({ type, stats }) => {
+      stats.forEach((statName) => {
+        const scores = playerData.map((p) => p[type]?.[statName] || 0);
+        if (scores.every((v) => !v)) return;
+        let pcts = calculatePercentiles(scores);
+        if (statName === "goldUpkeepLost") pcts = pcts.map((d) => 100 - d);
+        playerRows.push({
+          key: `${type}-${statName}`,
+          label: shortLabels[statName] || keyDisplayNameMapping[statName] || statName,
+          values: scores.map(shortNum),
+          classes: pcts.map(getCellStyle),
+        });
+        const inline = inlineStats[statName];
+        if (inline && playerData[0].efficiencyScore && efficiencyPercentiles[inline.key]) {
+          playerRows.push({
+            key: `eff-${inline.key}`,
+            label: inline.label.replace("kills/1k gold", "kills/1k"),
+            secondary: true,
+            values: playerData.map((p) => inline.format(p.efficiencyScore[inline.key])),
+            classes: efficiencyPercentiles[inline.key].map(getCellStyle),
+          });
+        }
+      });
+    });
+
+    const renderTeamTable = (teamIndex) => {
+      const players = teamIndex === 0 ? team1 : team2;
+      const offset = teamIndex * 4;
+      return (
+        <div className="gm-pt-team">
+          <div className="gm-pt-row gm-pt-head">
+            <span className={`gm-pt-team-label team-${teamIndex}`}>Team {teamIndex + 1}</span>
+            {players.map((p) => (
+              <span key={p.battleTag} className="gm-pt-name">{p.name}</span>
+            ))}
+          </div>
+          {playerRows.map((row) => (
+            <div key={row.key} className={`gm-pt-row ${row.secondary ? "gm-pt-secondary" : ""}`}>
+              <span className="gm-pt-label">{row.label}</span>
+              {row.values.slice(offset, offset + 4).map((v, i) => (
+                <span key={i} className={`gm-pt-value ${row.classes[offset + i]}`}>{v}</span>
+              ))}
+            </div>
+          ))}
+        </div>
+      );
+    };
+
     return (
       <div className="gm-stats">
-        <div className="gm-stats-title">Match Stats</div>
-        {statGroups.map(({ type, stats }) =>
-          stats.map(statName => {
-            const t1 = sumTeam(team1, type, statName);
-            const t2 = sumTeam(team2, type, statName);
-            const label = keyDisplayNameMapping[statName] || statName;
-            const lowerIsBetter = statName === "goldUpkeepLost";
-            const t1Win = lowerIsBetter ? t1 <= t2 : t1 >= t2;
-            const t2Win = lowerIsBetter ? t2 <= t1 : t2 >= t1;
-            return (
-              <div key={`${type}-${statName}`} className="gm-stat-row">
-                <span className={`gm-stat-value ${t1Win ? "green-text" : "red-text"}`}>
-                  {t1.toLocaleString("en-US")}
-                </span>
-                <span className="gm-stat-label">{label}</span>
-                <span className={`gm-stat-value ${t2Win ? "green-text" : "red-text"}`}>
-                  {t2.toLocaleString("en-US")}
-                </span>
-              </div>
-            );
-          })
+        <div className="gm-stats-head">
+          <span className="gm-stats-title">Match Stats</span>
+          <div className="gm-stats-toggle" role="tablist" aria-label="Stats view">
+            <button type="button" role="tab" aria-selected={mobileStatsView === "team"} className={mobileStatsView === "team" ? "on" : ""} onClick={() => setMobileStatsView("team")}>Team</button>
+            <button type="button" role="tab" aria-selected={mobileStatsView === "players"} className={mobileStatsView === "players" ? "on" : ""} onClick={() => setMobileStatsView("players")}>Players</button>
+          </div>
+        </div>
+        {mobileStatsView === "players" ? (
+          <>
+            {renderTeamTable(0)}
+            {renderTeamTable(1)}
+          </>
+        ) : (
+          statGroups.map(({ type, stats }) =>
+            stats.map(statName => {
+              const t1 = sumTeam(team1, type, statName);
+              const t2 = sumTeam(team2, type, statName);
+              if (!t1 && !t2) return null;
+              const label = keyDisplayNameMapping[statName] || statName;
+              const lowerIsBetter = statName === "goldUpkeepLost";
+              const t1Win = lowerIsBetter ? t1 <= t2 : t1 >= t2;
+              const t2Win = lowerIsBetter ? t2 <= t1 : t2 >= t1;
+              return (
+                <div key={`${type}-${statName}`} className="gm-stat-row">
+                  <span className={`gm-stat-value ${t1Win ? "green-text" : "red-text"}`}>
+                    {t1.toLocaleString("en-US")}
+                  </span>
+                  <span className="gm-stat-label">{label}</span>
+                  <span className={`gm-stat-value ${t2Win ? "green-text" : "red-text"}`}>
+                    {t2.toLocaleString("en-US")}
+                  </span>
+                </div>
+              );
+            })
+          )
         )}
       </div>
     );
@@ -590,7 +694,7 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
           {team1Won && <ResultBadge $winner $size="sm" className="winner-badge">W</ResultBadge>}
           <span className="gm-team-label">TEAM 1</span>
           <span className="gm-team-mmr">
-            <span className="mmr-value">{team1AvgMmr}</span>
+            <span className="mmr-value">{team1AvgMmr.toLocaleString("en-US")}</span>
             <span className="mmr-label"> MMR</span>
           </span>
           <div className="gm-race-icons">
@@ -623,7 +727,7 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
         <div className={`gm-team-header ${team2Won ? "winner" : ""}`}>
           <span className="gm-team-label">TEAM 2</span>
           <span className="gm-team-mmr">
-            <span className="mmr-value">{team2AvgMmr}</span>
+            <span className="mmr-value">{team2AvgMmr.toLocaleString("en-US")}</span>
             <span className="mmr-label"> MMR</span>
           </span>
           {team2Won && <ResultBadge $winner $size="sm" className="winner-badge">W</ResultBadge>}
@@ -649,6 +753,11 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
               {isLive ? `${elapsedMins} mins` : metaData.gameLength}
               {isLive && <span className="live-dot"></span>}
             </span>
+            {metaData.startTime && metaData.gameLength && (
+              <span className="meta-time">
+                {new Date(metaData.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              </span>
+            )}
             {metaData.server && metaData.gameLength && <span className="meta-server">{metaData.server}</span>}
           </div>
           {metaData.matchId && metaData.gameLength && (
