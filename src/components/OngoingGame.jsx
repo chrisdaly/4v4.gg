@@ -9,7 +9,7 @@ const getCachedMatchPlayerData = (matchId) => {
   return cache.get(`matchPlayers:${matchId}`);
 };
 
-const OnGoingGame = ({ ongoingGameData, compact, streamerTag, onReady }) => {
+const OnGoingGame = ({ ongoingGameData, compact, streamerTag, onReady, mapInCenter }) => {
   const matchId = ongoingGameData?.id;
   const cachedData = matchId ? getCachedMatchPlayerData(matchId) : null;
 
@@ -91,7 +91,7 @@ const OnGoingGame = ({ ongoingGameData, compact, streamerTag, onReady }) => {
   }
 
   return (
-    <Game playerData={playerData} metaData={metaData} profilePics={profilePics} playerCountries={playerCountries} sessionData={sessionData} liveStreamers={liveStreamers} compact={compact} streamerTag={streamerTag} />
+    <Game playerData={playerData} metaData={metaData} profilePics={profilePics} playerCountries={playerCountries} sessionData={sessionData} liveStreamers={liveStreamers} compact={compact} streamerTag={streamerTag} mapInCenter={mapInCenter} />
   );
 };
 

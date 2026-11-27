@@ -15,7 +15,12 @@
      ============================================ */
 
   /* COLORS (10) */
-  --gold: #fcdb33;
+  --gold: #fcdb33; /* Brand, primary button, active tab. Not for player names */
+  --brass: #d8b25a; /* Section headings, quiet accents */
+  --parchment: #ece4d2; /* Player names in every list */
+  --ink: #0c0a07; /* Page base (warm near-black) */
+  --hairline: rgba(200, 170, 110, 0.14); /* Row dividers */
+  --hairline-strong: rgba(200, 170, 110, 0.3); /* Header rules, control borders */
   --green: #4ade80;
   --red: #f87171;
   --blue: #3b82f6;
@@ -253,7 +258,7 @@ h3 {
 body {
   --theme-bg-img: url("/frames/launcher/Static_Background.png");
   --theme-bg-overlay: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55));
-  background-color: black;
+  background-color: var(--ink);
   font-size: var(--text-sm);
 }
 

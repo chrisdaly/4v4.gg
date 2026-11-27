@@ -1,0 +1,145 @@
+/* One finished game on /finished. Flat rows separated by hairlines. */
+
+.finished-row {
+  display: grid;
+  grid-template-columns: 64px 170px minmax(0, 600px) minmax(72px, 1fr);
+  gap: var(--space-4);
+  align-items: center;
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--hairline);
+  text-decoration: none;
+  color: inherit;
+  transition: background var(--transition);
+}
+
+.finished-row:hover {
+  background: var(--gold-tint-subtle);
+}
+
+.finished-row:last-child {
+  border-bottom: none;
+}
+
+.fr-map {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.fr-meta,
+.fr-when {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fr-when {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.fr-map-name {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  color: var(--parchment);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fr-sub {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--grey-light);
+}
+
+.fr-delta {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--green);
+}
+
+.fr-teams {
+  min-width: 0;
+}
+
+/* Header line mirrors MiniTeamsRow: two flex columns around the 64px chart */
+.fr-heads {
+  display: flex;
+  gap: var(--space-3);
+  margin-bottom: 6px;
+}
+
+.fr-heads-mid {
+  width: 64px;
+  flex-shrink: 0;
+}
+
+.fr-team-head {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--grey-light);
+}
+
+.fr-team-head.right {
+  justify-content: flex-end;
+}
+
+.fr-team-head b {
+  color: var(--white);
+  font-size: var(--text-xs);
+  letter-spacing: 0;
+}
+
+.fr-team-head.lost {
+  opacity: 0.55;
+}
+
+.fr-win {
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--green);
+  background: var(--green-tint-strong);
+}
+
+@media (max-width: 760px) {
+  .finished-row {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .fr-map {
+    width: 48px;
+    height: 48px;
+  }
+  .fr-teams,
+  .fr-when {
+    grid-column: 1 / -1;
+  }
+  .fr-when {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+}
+
+/* The dot chart sizes to its parent; pin it to the height of four name rows
+   so a row stays compact (the svg would otherwise fall back to 150px). */
+.fr-teams .mini-chart-mid {
+  height: 84px;
+  align-self: center;
+}
+
+/* MiniTeamsRow drops its chart below 560px; drop the spacer with it */
+@media (max-width: 560px) {
+  .fr-heads-mid {
+    display: none;
+  }
+}

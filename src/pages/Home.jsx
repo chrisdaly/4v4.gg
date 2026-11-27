@@ -15,6 +15,7 @@ import LiveGamePanel from "../components/home/LiveGamePanel";
 import WhosHere from "../components/home/WhosHere";
 import StreamerCarousel from "../components/home/StreamerCarousel";
 import ReadsCarousel from "../components/home/ReadsCarousel";
+import RecentResults from "../components/home/RecentResults";
 
 /**
  * The homepage (design handoff "Homepage redesign"): the scoreboard header
@@ -299,6 +300,7 @@ const Home = () => {
             finished={finished}
             onSlideChange={onSlideChange}
           />
+          <RecentResults count={6} />
         </div>
         <aside className="hm-side">
           <WhosHere onlineUsers={onlineUsers} avatars={avatars} stats={stats} inGameTags={inGameTags} today={today} />

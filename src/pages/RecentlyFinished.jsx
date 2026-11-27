@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 
-import GameCard from "../components/game/GameCard";
+import FinishedRow from "../components/game/FinishedRow";
 import PeonLoader from "../components/PeonLoader";
 import { PageLayout, PageHero } from "../components/PageLayout";
 import { Select, Button, FieldGroup, FieldLabel } from "../components/ui";
@@ -197,23 +197,12 @@ const RecentlyFinished = () => {
           maxWidth="1200px"
           header={
             <>
-              <PageHero eyebrow="4v4.gg Games" title="Games" lg>
-                <div className="games-nav">
-                  <Link to="/live" className="games-nav-tab">Live</Link>
-                  <Link to="/finished" className="games-nav-tab active">Finished</Link>
-                </div>
-                <div className="page-stats">
-                  <span className="stat-item">
-                    {filteredMatches.length} games
-                    {totalPages > 1 && ` · Page ${currentPage} of ${totalPages}`}
-                  </span>
-                </div>
-              </PageHero>
               {/* On a phone the labels drop and the four selects share a 2x2
                   grid (Finished.css), so the first game is on the first screen.
                   The "Any ..." option labels carry the meaning the labels did;
                   a changed filter is outlined gold. */}
-              <div className="page-controls games-filters">
+              <PageHero title="Games" actions={
+              <div className="page-controls page-controls-inline games-filters">
                 <FieldGroup>
                   <FieldLabel>Time Range</FieldLabel>
                   <Select
@@ -276,13 +265,25 @@ const RecentlyFinished = () => {
                   </Button>
                 )}
               </div>
+              }>
+                <div className="games-nav">
+                  <Link to="/live" className="games-nav-tab">Live</Link>
+                  <Link to="/finished" className="games-nav-tab active">Finished</Link>
+                </div>
+                <div className="page-stats">
+                  <span className="stat-item">
+                    {filteredMatches.length} games
+                    {totalPages > 1 && ` · Page ${currentPage} of ${totalPages}`}
+                  </span>
+                </div>
+              </PageHero>
             </>
           }
         >
-          <div className="game-tiles reveal" style={{ "--delay": "0.05s" }}>
+          <div className="finished-list reveal" style={{ "--delay": "0.05s" }}>
             {paginatedMatches.length > 0 ? (
               paginatedMatches.map((d) => (
-                <GameCard key={d.match.id} game={d} />
+                <FinishedRow key={d.match.id} game={d} />
               ))
             ) : (
               <div className="no-results">

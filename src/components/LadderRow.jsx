@@ -7,7 +7,7 @@ import { raceMapping } from "../lib/constants";
 import { Dot } from "./ui";
 import MmrSparkline from "./MmrSparkline";
 
-const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStreaming, streamInfo, isLive, isEven }) => {
+const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStreaming, streamInfo, isLive }) => {
   const { name, mmr, wins, losses, winrate, race: playerRace } = rank.player || {};
   const battleTag = rank.playersInfo?.[0]?.battleTag || rank.player?.playerIds?.[0]?.battleTag || "";
   // Use detected race from sparkline data (most accurate), then player.race, then calculatedRace
@@ -19,7 +19,7 @@ const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStrea
   const encodedBattleTag = battleTag.replace("#", "%23");
 
   return (
-    <div className={`ladder-row ${isLive ? "is-live" : ""} ${isEven ? "even" : "odd"}`}>
+    <div className={`ladder-row ${isLive ? "is-live" : ""} ${rank.rankNumber <= 3 ? "podium" : ""}`}>
       <div className="col-rank">
         {isLive && <GiCrossedSwords className="in-game-icon" />}
         <span className="rank-number">{rankNumber}</span>
@@ -59,8 +59,9 @@ const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStrea
         <span className="losses">{losses}</span>
       </div>
       <div className="col-winrate">
-        <span className={winratePercent >= 50 ? "winrate-positive" : "winrate-negative"}>
+        <span className="winrate-value">
           {winratePercent.toFixed(1)}%
+          <span className="winrate-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, winratePercent)}%` }} /></span>
         </span>
       </div>
       <div className="col-session">

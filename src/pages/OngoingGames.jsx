@@ -179,7 +179,7 @@ const OngoingGames = () => {
   if (isLoading) {
     return (
       <PageLayout bare header={
-        <PageHero eyebrow="4v4.gg Games" title="Games" lg>
+        <PageHero title="Games">
           {gamesNav}
         </PageHero>
       }>
@@ -193,7 +193,7 @@ const OngoingGames = () => {
   if (!hasGames && ongoingGameData) {
     return (
       <PageLayout bare header={
-        <PageHero eyebrow="4v4.gg Games" title="Games" lg>
+        <PageHero title="Games">
           {gamesNav}
         </PageHero>
       }>
@@ -217,7 +217,7 @@ const OngoingGames = () => {
   }
 
   const liveHeader = (
-    <PageHero eyebrow="4v4.gg Games" title="Games" lg>
+    <PageHero title="Games">
       {gamesNav}
       <div className="page-stats">
         <span className="stat-item live-stat">
@@ -238,7 +238,7 @@ const OngoingGames = () => {
         </div>
       )}
       <div style={showLoader ? { position: 'absolute', left: '-9999px', visibility: 'hidden' } : undefined}>
-        <PageLayout bare header={liveHeader}>
+        <PageLayout flat header={liveHeader}>
           <div className="games">
             {ongoingGameData.map((d) => (
               <div
@@ -249,7 +249,7 @@ const OngoingGames = () => {
                   history.push(`/match/${d.id}`);
                 }}
               >
-                <OngoingGame ongoingGameData={d} onReady={handleGameReady} />
+                <OngoingGame ongoingGameData={d} onReady={handleGameReady} mapInCenter />
               </div>
             ))}
             {exitingList.map(({ data, winnerTeamIndex, fading }) => {

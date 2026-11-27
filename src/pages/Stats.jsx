@@ -986,16 +986,12 @@ const Stats = () => {
 
   return (
     <PageLayout
-      maxWidth="1400px"
+      flat
       header={
-        <>
-          <PageHero
-            eyebrow="4v4.gg Stats"
-            title="Statistics"
-            lead="Who plays 4v4 this season: leagues, races, countries, the MMR curve and the map pool."
-            lg
-          />
-          <div className="stats-controls">
+        <PageHero
+          title="Statistics"
+          lead="Who plays 4v4 this season: leagues, races, countries, the MMR curve and the map pool."
+          actions={
             <Select
               id="season-select"
               value={selectedSeason || ""}
@@ -1007,8 +1003,8 @@ const Stats = () => {
                 </option>
               ))}
             </Select>
-          </div>
-        </>
+          }
+        />
       }
     >
       <div className="stats-grid">
@@ -1035,7 +1031,7 @@ const Stats = () => {
         />
       </div>
 
-      <div className="stats-grid two-col" style={{ marginTop: 'var(--space-4)' }}>
+      <div className="stats-grid two-col" style={{ marginTop: 'var(--space-12)' }}>
         <MmrDistribution
           mmrData={mmrData}
           isLoading={!mmrData}
@@ -1047,7 +1043,7 @@ const Stats = () => {
         />
       </div>
 
-      <div className="stats-grid two-col" style={{ marginTop: 'var(--space-4)' }}>
+      <div className="stats-grid two-col" style={{ marginTop: 'var(--space-12)' }}>
         <PopularHours
           hoursData={hoursData}
           isLoading={isLoadingStats}
@@ -1058,7 +1054,7 @@ const Stats = () => {
         />
       </div>
 
-      <div className="stats-grid two-col" style={{ marginTop: 'var(--space-4)' }}>
+      <div className="stats-grid two-col" style={{ marginTop: 'var(--space-12)' }}>
         <ChatActivity />
       </div>
     </PageLayout>

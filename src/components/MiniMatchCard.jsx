@@ -58,7 +58,7 @@ const RaceImg = styled.img`
 const PlayerNameLink = styled(Link)`
   font-family: var(--font-display);
   font-size: var(--text-xs);
-  color: var(--gold);
+  color: var(--parchment);
   text-decoration: none;
   white-space: nowrap;
   overflow: hidden;
@@ -138,7 +138,7 @@ export default function MiniTeamsRow({ teamA, teamB, dimLosers = false, showChar
     <TeamsRow>
       {renderTeamCol(teamA)}
       {hasChart && (
-        <ChartMid>
+        <ChartMid className="mini-chart-mid">
           <MmrComparison
             data={{
               teamOneMmrs: (teamA.players || []).map((p) => p.mmr || 0),

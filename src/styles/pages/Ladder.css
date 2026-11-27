@@ -15,7 +15,11 @@
   align-items: center;
   justify-content: flex-start;
   gap: var(--space-4);
-  margin-bottom: var(--space-6);
+}
+
+.ladder-title-icon {
+  width: 36px;
+  height: 36px;
 }
 
 .ladder-selectors {
@@ -69,10 +73,10 @@
   grid-template-columns: 48px 1.5fr 0.7fr 0.9fr 0.6fr 1fr 0.8fr;
   column-gap: 12px;
   padding: 10px 16px;
-  border-bottom: 1px solid rgba(252, 219, 51, 0.25);
+  border-bottom: 1px solid var(--hairline-strong);
   color: var(--grey-light);
   font-family: var(--font-mono);
-  font-size: var(--text-xxxs);
+  font-size: var(--text-xxs);
   text-transform: uppercase;
   letter-spacing: 0.1em;
   align-items: center;
@@ -119,15 +123,11 @@
   display: grid;
   grid-template-columns: 48px 1.5fr 0.7fr 0.9fr 0.6fr 1fr 0.8fr;
   column-gap: 12px;
-  padding: 10px 16px;
+  padding: 6px 16px;
   align-items: center;
-  min-height: 48px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+  min-height: 46px;
+  border-bottom: 1px solid var(--hairline);
   transition: background 0.2s;
-}
-
-.ladder-row.odd {
-  background: var(--surface-1);
 }
 
 .ladder-row:hover {
@@ -136,6 +136,12 @@
 
 .ladder-row:last-child {
   border-bottom: none;
+}
+
+/* Podium: top three ranks in brass */
+.ladder-row.podium .rank-number {
+  color: var(--brass);
+  font-weight: bold;
 }
 
 /* Column styles */
@@ -174,7 +180,7 @@
 }
 
 .player-name-link {
-  color: var(--gold);
+  color: var(--parchment);
   font-family: var(--font-display);
   font-size: var(--text-base);
   text-decoration: none;
@@ -182,7 +188,7 @@
 }
 
 .player-name-link:hover {
-  color: var(--white);
+  color: var(--gold);
 }
 
 .col-mmr {
@@ -205,12 +211,9 @@
   font-size: var(--text-sm);
 }
 
-.col-record .wins {
-  color: var(--green);
-}
-
+.col-record .wins,
 .col-record .losses {
-  color: var(--red);
+  color: var(--text-body);
 }
 
 .col-record .record-separator {
@@ -227,12 +230,28 @@
   font-size: var(--text-sm);
 }
 
-.winrate-positive {
-  color: var(--green);
+/* Win rate is neutral: 49.9% is not a loss. The bar carries the size. */
+.winrate-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-body);
 }
 
-.winrate-negative {
-  color: var(--red);
+.winrate-bar {
+  position: relative;
+  width: 48px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.winrate-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--grey-light);
+  border-radius: 2px;
 }
 
 .col-session {

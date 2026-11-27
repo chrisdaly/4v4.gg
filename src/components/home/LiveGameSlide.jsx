@@ -7,7 +7,9 @@ import OngoingGame from "../OngoingGame";
  * Game.jsx the /live page renders, so the two never drift: same team
  * headers, portraits, names, MMR lines, form dots, arranged-team
  * connectors, MMR chart and map footer. Only the cell width flexes, for
- * the narrower column (see .hm-slide in Home.css).
+ * the narrower column (see .hm-slide in Home.css), and the map sits beside
+ * the MMR chart instead of in a footer row, so the card is only as tall as
+ * the players (mapInCenter).
  *
  * Clicking anywhere but a link opens the match, as on /live.
  *
@@ -28,7 +30,7 @@ export default function LiveGameSlide({ match, active = false }) {
         if (matchId) history.push(`/match/${matchId}`);
       }}
     >
-      <OngoingGame ongoingGameData={match} />
+      <OngoingGame ongoingGameData={match} mapInCenter />
     </div>
   );
 }

@@ -9,7 +9,6 @@
 .stats-controls {
   display: flex;
   gap: var(--space-4);
-  max-width: 1400px;
   margin: 0 auto var(--space-6);
 }
 
@@ -17,8 +16,7 @@
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-4);
-  max-width: 1400px;
+  gap: var(--space-12) var(--space-8);
   margin: 0 auto;
 }
 
@@ -44,26 +42,24 @@
 /* Secondary card: the page's themed frame comes from PageLayout, so the
    cards inside it take the plain grey border rather than a second theme
    border */
+/* Sections, not boxes: the page container is the only frame */
 .stats-card {
-  background: var(--surface-1);
-  border: var(--border-thin) solid var(--grey-mid);
-  border-radius: var(--radius-md);
-  padding: var(--space-4);
+  min-width: 0;
 }
 
 .stats-card-header {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  margin-bottom: var(--space-4);
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--grey-mid);
+  margin-bottom: var(--space-1);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--hairline-strong);
 }
 
 .stats-card-title {
   font-family: var(--font-display);
-  font-size: var(--text-lg);
-  color: var(--gold);
+  font-size: 21px;
+  color: var(--parchment);
   margin: 0;
 }
 
@@ -111,17 +107,29 @@
 .stats-bars {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
 }
 
+/* Label and numbers on one line; the bar is a 2px rule under the row,
+   scaled to the largest value in the section, so the numbers lead. */
 .stats-row {
+  position: relative;
   display: grid;
-  grid-template-columns: 160px 1fr 120px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-4);
-  padding: var(--space-3);
-  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--hairline);
   transition: background-color var(--transition);
+}
+
+.stats-row .stats-bar-container {
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: -1px;
+  height: 2px;
+  background: none;
+  border-radius: 0;
 }
 
 .stats-row.clickable {
@@ -135,7 +143,6 @@
 /* Selected state - gold tint pattern */
 .stats-row.clickable.selected {
   background: var(--gold-tint);
-  outline: 1px solid var(--gold);
 }
 
 .stats-row.clickable.selected .stats-item-name {

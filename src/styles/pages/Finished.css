@@ -36,21 +36,23 @@
 
 .games-nav-tab {
   font-family: var(--font-display);
-  font-size: var(--text-lg);
-  color: var(--grey-mid);
+  font-size: var(--text-sm);
+  color: var(--grey-light);
   text-decoration: none;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
   transition: all var(--transition);
-  letter-spacing: 0.5px;
 }
 
 .games-nav-tab:hover {
-  color: var(--grey-light);
+  color: var(--parchment);
 }
 
 .games-nav-tab.active {
-  color: var(--gold);
+  color: var(--parchment);
+  border-color: var(--hairline-strong);
+  background: var(--surface-2);
 }
 
 .page-stats {
@@ -67,7 +69,7 @@
 .page-controls {
   display: flex;
   align-items: flex-end;
-  gap: var(--space-4);
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 

@@ -10,7 +10,12 @@
  */
 
 export const colors = {
-  gold: { value: '#fcdb33', css: '--gold', usage: 'Brand, player names, accents' },
+  gold: { value: '#fcdb33', css: '--gold', usage: 'Brand, primary button, active tab. Not for player names' },
+  brass: { value: '#d8b25a', css: '--brass', usage: 'Section headings, quiet accents' },
+  parchment: { value: '#ece4d2', css: '--parchment', usage: 'Player names in every list' },
+  ink: { value: '#0c0a07', css: '--ink', usage: 'Page base (warm near-black)' },
+  hairline: { value: 'rgba(200, 170, 110, 0.14)', css: '--hairline', usage: 'Row dividers' },
+  hairlineStrong: { value: 'rgba(200, 170, 110, 0.3)', css: '--hairline-strong', usage: 'Header rules, control borders' },
   green: { value: '#4ade80', css: '--green', usage: 'Wins, positive' },
   red: { value: '#f87171', css: '--red', usage: 'Losses, negative' },
   blue: { value: '#3b82f6', css: '--blue', usage: 'Links, info' },
@@ -150,8 +155,8 @@ export const quote = {
 // Usage patterns - common combinations
 export const patterns = {
   playerName: {
-    description: 'Player names',
-    css: 'font-family: var(--font-display); color: var(--gold)',
+    description: 'Player names (every list, no gold exceptions)',
+    css: 'font-family: var(--font-display); color: var(--parchment)',
   },
   statsMmr: {
     description: 'Stats/MMR values',

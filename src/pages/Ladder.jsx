@@ -379,30 +379,8 @@ const Ladder = () => {
   const ladderHeader = (
     <>
       <PageHero
-        eyebrow="4v4.gg Ladder"
-        title={searchResults !== null ? "Search Results" : currentLeague?.name}
-        lg
-      >
-        <div className="page-stats">
-          {searchResults !== null ? (
-            <span className="stat-item">{searchResults.length} players found</span>
-          ) : (
-            <>
-              <span className="stat-item">{rankings.length} players</span>
-              {divisionCount > 1 && (
-                <span className="stat-item">Division {currentDivision.division} of {divisionCount}</span>
-              )}
-              {inGameCount > 0 && (
-                <span className="stat-item in-game">
-                  <span className="live-dot" />
-                  {inGameCount} in game
-                </span>
-              )}
-            </>
-          )}
-        </div>
-      </PageHero>
-      <div className="ladder-controls-row">
+        title={searchResults !== null ? "Search Results" : (<>{currentLeague?.icon && <img src={currentLeague.icon} alt="" className="ladder-title-icon" />}{currentLeague?.name}</>)}
+        actions={<div className="ladder-controls-row">
         <div className="ladder-search">
           <PlayerSearch
             placeholder="Search all leagues"
@@ -442,7 +420,27 @@ const Ladder = () => {
             </Select>
           </div>
         </div>
-      </div>
+      </div>}
+      >
+        <div className="page-stats">
+          {searchResults !== null ? (
+            <span className="stat-item">{searchResults.length} players found</span>
+          ) : (
+            <>
+              <span className="stat-item">{rankings.length} players</span>
+              {divisionCount > 1 && (
+                <span className="stat-item">Division {currentDivision.division} of {divisionCount}</span>
+              )}
+              {inGameCount > 0 && (
+                <span className="stat-item in-game">
+                  <span className="live-dot" />
+                  {inGameCount} in game
+                </span>
+              )}
+            </>
+          )}
+        </div>
+      </PageHero>
     </>
   );
 
@@ -471,7 +469,7 @@ const Ladder = () => {
                   : "No players in this league"}
               </div>
             ) : (
-              sortedRankings.map((rank, index) => {
+              sortedRankings.map((rank) => {
                 const battleTag = rank.playersInfo?.[0]?.battleTag || rank.player?.playerIds?.[0]?.battleTag;
                 const isLive = battleTag && ongoingPlayers.has(battleTag.toLowerCase());
                 const twitchName = twitchLinks[battleTag];
@@ -489,7 +487,6 @@ const Ladder = () => {
                     isStreaming={isStreaming}
                     streamInfo={streamInfo}
                     isLive={isLive}
-                    isEven={index % 2 === 0}
                   />
                 );
               })

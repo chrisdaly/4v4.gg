@@ -10,7 +10,7 @@ import { raceMapping } from "../lib/constants";
 import { getMapImageUrl, geometricMean } from "../lib/formatters";
 import FormDots from "./FormDots";
 
-const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountries, sessionData, liveStreamers = {}, compact, streamerTag, initialATGroups, showStats = true }) => {
+const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountries, sessionData, liveStreamers = {}, compact, streamerTag, initialATGroups, showStats = true, mapInCenter = false }) => {
   const [atGroups, setAtGroups] = useState(initialATGroups || {});
   const [mobileStatsView, setMobileStatsView] = useState("team");
 
@@ -554,7 +554,7 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
           <img src="/frames/w3c-logos/small-logo.png" alt="W3Champions" className="game-w3c-logo" />
         </a>
       )}
-      <table className={`game-table ${compact ? "compactTable" : ""}`}>
+      <table className={`game-table ${compact ? "compactTable" : ""} ${mapInCenter ? "map-in-center" : ""}`}>
         <thead>
           <tr>
             <th colSpan={4} className={`team-0 team-header ${team1Won ? "winner" : ""}`}>
@@ -574,7 +574,24 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
               </div>
             </th>
             <th className="th-center" style={{ position: "relative" }}>
-              <h2>VS</h2>
+              {mapInCenter ? (
+                <div className="center-map">
+                  <img
+                    src={getMapImageUrl(metaData.mapId)}
+                    alt=""
+                    className="center-map-img"
+                    onError={(e) => { e.target.style.display = "none"; }}
+                  />
+                  <span className="meta-map-name">{metaData.mapName}</span>
+                  <span className="meta-details">
+                    {isLive ? `${elapsedMins} mins` : metaData.gameLength}
+                    {isLive && <span className="live-dot"></span>}
+                    {metaData.server && <span className="meta-server"> · {metaData.server}</span>}
+                  </span>
+                </div>
+              ) : (
+                <h2>VS</h2>
+              )}
             </th>
             <th colSpan={4} className={`team-1 team-header ${team2Won ? "winner" : ""}`}>
               <div>
@@ -645,7 +662,7 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
               )}
             </>
           )}
-          <tr className="meta">
+          {!mapInCenter && <tr className="meta">
             <td colSpan={9}>
               <div className="meta-bar">
                 <div className="meta-map-centered">
@@ -684,7 +701,7 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
                 )}
               </div>
             </td>
-          </tr>
+          </tr>}
         </tbody>
       </table>
 
