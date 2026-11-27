@@ -657,6 +657,9 @@ export const getMatchMvps = async (matchIds) => {
   }
 };
 
+// Waits before each retry of a failed /many request
+export const PROFILE_BATCH_RETRY_MS = [1000, 3000];
+
 export const getPlayerProfilesBatch = async (battleTags) => {
   const results = new Map();
   const missing = [];
@@ -675,12 +678,23 @@ export const getPlayerProfilesBatch = async (battleTags) => {
   for (let i = 0; i < missing.length; i += CHUNK) {
     const chunk = missing.slice(i, i + CHUNK);
     let profiles = [];
-    try {
-      const tags = chunk.map(encodeURIComponent).join(',');
-      const res = await fetch(`${API_BASE}/personal-settings/${tags}/many`);
-      if (res.ok) profiles = await res.json();
-    } catch {
-      // fall through - missing players get null profiles below
+    // A failed request (network error, 429 when the home page fires a burst)
+    // would leave every uncached player without a portrait, and the match
+    // cards cache that result and never ask again. So retry it a couple of
+    // times before giving up. A 200 that omits a player is not a failure:
+    // that player just has no profile.
+    const tags = chunk.map(encodeURIComponent).join(',');
+    for (let attempt = 0; attempt < PROFILE_BATCH_RETRY_MS.length + 1; attempt++) {
+      if (attempt > 0) await new Promise((r) => setTimeout(r, PROFILE_BATCH_RETRY_MS[attempt - 1]));
+      try {
+        const res = await fetch(`${API_BASE}/personal-settings/${tags}/many`);
+        if (res.ok) {
+          profiles = await res.json();
+          break;
+        }
+      } catch {
+        // retry; after the last attempt missing players get null profiles below
+      }
     }
 
     const byTag = new Map(profiles.map(p => [p.id?.toLowerCase(), p]));
