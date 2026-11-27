@@ -158,6 +158,7 @@ Set with `fly secrets set NAME=value -a 4v4gg-chat-relay`; the machine restarts,
 
 | Secret | Default | What it does |
 |---|---|---|
+| `DIGEST_ENABLED` | off | News digest generator: a model call every 2h for today's daily, a midnight finalize, and the weekly issue at 01:00 UTC Monday. Turned off Nov 2026: auto weeklies broke the editorial rules (slur quotes, jokes as news), so issues are hand-built via `/api/admin/weekly-stats` and `/story-candidates`. `ANTHROPIC_API_KEY` stays set because chat translation and the feedback scanner use it. |
 | `BLURB_ENABLED` | off | Match blurbs. On, every request to `/api/chat/match-blurb/:id` that has no stored row runs a Sonnet call over a fact sheet, and a second one once post-game reactions land. Off, stored blurbs still serve and nothing reaches the model. Turned off Oct 2026: the chat was asking for one per finished game, 234 a day, about $100 a month, for cards mostly nobody opened. The frontend now only asks from `/match/:id`, so leaving this on costs roughly what people actually read. |
 | `BOT_ENABLED` | off | The `!command` bot in the 4v4 room. |
 | `ANNOUNCE_ENABLED` | off | GAME START / GAME OVER tickers posted into the room (needs a bot account + JWT). |

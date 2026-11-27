@@ -8,6 +8,10 @@ const config = {
   // Match blurbs: a Sonnet call per finished game, ~230 games a day. Off
   // until the generation is worth what it costs; cached blurbs still serve.
   BLURB_ENABLED: process.env.BLURB_ENABLED === 'true',
+  // Daily/weekly news digests: the 2h daily refresh, midnight finalize and
+  // the Monday 01:00 UTC weekly. Off: weeklies are hand-built through the
+  // admin endpoints instead (auto issues broke the editorial rules).
+  DIGEST_ENABLED: process.env.DIGEST_ENABLED === 'true',
   ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || '',
   TWITCH_CLIENT_ID: process.env.TWITCH_CLIENT_ID || '',
   TWITCH_CLIENT_SECRET: process.env.TWITCH_CLIENT_SECRET || '',

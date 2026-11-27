@@ -3747,6 +3747,10 @@ async function finalizeLastWeek() {
 }
 
 export function startScheduler() {
+  if (!config.DIGEST_ENABLED) {
+    console.log('[Scheduler] DIGEST_ENABLED off, skipping digest scheduler');
+    return;
+  }
   if (!config.ANTHROPIC_API_KEY) {
     console.log('[Scheduler] No API key, skipping digest scheduler');
     return;
