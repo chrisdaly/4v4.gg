@@ -1425,3 +1425,15 @@ th.team-header.winner {
   font-size: var(--text-xxs);
   white-space: nowrap;
 }
+
+/* Summary cards (/live, /finished, home): the chart only needs the height of
+   the portraits row, and the card needs no bottom margin inside its link */
+@media (min-width: 641px) {
+  .game-table.map-in-center .mmr-chart-container {
+    height: 140px;
+  }
+}
+
+.game-clickable .Game {
+  margin-bottom: 0;
+}

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useHistory } from "react-router-dom";
 
-import FinishedRow from "../components/game/FinishedRow";
+import FinishedGame from "../components/FinishedGame";
 import PeonLoader from "../components/PeonLoader";
 import { PageLayout, PageHero } from "../components/PageLayout";
 import { Select, Button, FieldGroup, FieldLabel } from "../components/ui";
@@ -51,6 +51,7 @@ const getInitialCachedData = (timeRangeIndex) => {
 };
 
 const RecentlyFinished = () => {
+  const history = useHistory();
   // Initialize state from cache synchronously (no loading flash on navigation)
   const initialCached = getInitialCachedData(0);
   const [finishedGameData, setFinishedGameData] = useState(initialCached?.sortedMatches || null);
@@ -65,7 +66,7 @@ const RecentlyFinished = () => {
 
   // Pagination - more games per page with compact table view
   const [currentPage, setCurrentPage] = useState(1);
-  const GAMES_PER_PAGE = 20;
+  const GAMES_PER_PAGE = 10;
   const latestReq = useRef(0);
 
   useEffect(() => {
@@ -194,6 +195,7 @@ const RecentlyFinished = () => {
         </div>
       ) : matchesData ? (
         <PageLayout
+          flat
           maxWidth="1200px"
           header={
             <>
@@ -280,10 +282,19 @@ const RecentlyFinished = () => {
             </>
           }
         >
-          <div className="finished-list reveal" style={{ "--delay": "0.05s" }}>
+          <div className="games reveal" style={{ "--delay": "0.05s" }}>
             {paginatedMatches.length > 0 ? (
               paginatedMatches.map((d) => (
-                <FinishedRow key={d.match.id} game={d} />
+                <div
+                  key={d.match.id}
+                  className="game-clickable"
+                  onClick={(e) => {
+                    if (e.target.closest("a")) return;
+                    history.push(`/match/${d.match.id}`);
+                  }}
+                >
+                  <FinishedGame data={d} summary />
+                </div>
               ))
             ) : (
               <div className="no-results">

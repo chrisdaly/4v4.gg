@@ -22,8 +22,12 @@ const getCachedMatchPlayerData = (matchId) => {
  * (portraits, MMR chart, the stat table) without the page furniture the
  * panel has nowhere to put - the admin link, the note footer (the panel's
  * bar carries the note) and the replay playstyles.
+ *
+ * `summary` is /finished: the /live card (portraits, map between the teams,
+ * MMR chart) without the stat table, and no page loader while portraits load.
  */
-const FinishedGame = ({ data, compact = false, embed = false }) => {
+const FinishedGame = ({ data, compact = false, embed: embedProp = false, summary = false }) => {
+  const embed = embedProp || summary;
   const matchId = data?.match?.id;
   const cachedData = matchId ? getCachedMatchPlayerData(matchId) : null;
 
@@ -137,7 +141,7 @@ const FinishedGame = ({ data, compact = false, embed = false }) => {
 
   return (
     <>
-      {isLoading ? (
+      {isLoading && !summary ? (
         <div className="page-loader">
           <PeonLoader />
         </div>
@@ -150,7 +154,7 @@ const FinishedGame = ({ data, compact = false, embed = false }) => {
               </BlurbLabLink>
             </MatchActions>
           )}
-          <Game playerData={playerData} metaData={metaData} profilePics={profilePics} playerCountries={playerCountries} sessionData={sessionData} compact={compact} showStats={!embed} />
+          <Game playerData={playerData} metaData={metaData} profilePics={profilePics} playerCountries={playerCountries} sessionData={sessionData} compact={compact} showStats={!embed} mapInCenter={summary} summary={summary} />
           {metaData?.note && !compact && !embed && (
             <NoteFooter>
               {(() => {

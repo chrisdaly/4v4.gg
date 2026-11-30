@@ -10,7 +10,7 @@ import { raceMapping } from "../lib/constants";
 import { getMapImageUrl, geometricMean } from "../lib/formatters";
 import FormDots from "./FormDots";
 
-const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountries, sessionData, liveStreamers = {}, compact, streamerTag, initialATGroups, showStats = true, mapInCenter = false }) => {
+const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountries, sessionData, liveStreamers = {}, compact, streamerTag, initialATGroups, showStats = true, mapInCenter = false, summary = false }) => {
   const [atGroups, setAtGroups] = useState(initialATGroups || {});
   const [mobileStatsView, setMobileStatsView] = useState("team");
 
@@ -639,7 +639,7 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
           </tr>
         </thead>
 
-        <tbody>
+        {!summary && <tbody>
           {!playerData[0].unitScore ? (
             <></>
           ) : (
@@ -702,7 +702,7 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
               </div>
             </td>
           </tr>}
-        </tbody>
+        </tbody>}
       </table>
 
       {/* Mobile layout - stacked, no horizontal scroll */}
