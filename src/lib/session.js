@@ -112,3 +112,41 @@ export const describeSession = (start, end, now = new Date()) => {
   }
   return { day, time: `${clock(s)}-${clock(e)}` };
 };
+
+// The ladder shows a player's session as live numbers only while it is
+// recent; older ones collapse to "how long since they played".
+export const SESSION_FRESH_HOURS = 24;
+// Past this, the ladder dims the row: the player is sitting on their rating.
+export const IDLE_DAYS = 7;
+
+const HOUR_MS = 60 * 60 * 1000;
+
+export const hoursSince = (iso, now = Date.now()) =>
+  iso ? (now - new Date(iso).getTime()) / HOUR_MS : null;
+
+/** A session with no endTime (an old cache entry) is treated as recent. */
+export const isSessionFresh = (session, now = Date.now()) => {
+  if (!session) return false;
+  const h = hoursSince(session.endTime, now);
+  return h == null || h < SESSION_FRESH_HOURS;
+};
+
+export const isIdle = (session, now = Date.now()) => {
+  const h = hoursSince(session?.endTime, now);
+  return h != null && h >= IDLE_DAYS * 24;
+};
+
+/** "5h ago", "3d ago", "2w ago", then a date: "12 Oct". */
+export const formatAgo = (iso, now = Date.now()) => {
+  const h = hoursSince(iso, now);
+  if (h == null) return "";
+  if (h < 1) return "<1h ago";
+  if (h < 24) return `${Math.floor(h)}h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 14) return `${d}d ago`;
+  if (d < 56) return `${Math.floor(d / 7)}w ago`;
+  const date = new Date(iso);
+  const opts = { day: "numeric", month: "short" };
+  if (date.getFullYear() !== new Date(now).getFullYear()) opts.year = "numeric";
+  return date.toLocaleDateString("en-GB", opts);
+};

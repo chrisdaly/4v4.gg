@@ -6,6 +6,7 @@ import { PageLayout, PageHero } from "../components/PageLayout";
 import { Select, PlayerSearch } from "../components/ui";
 import { gateway } from "../lib/params";
 import { fetchPlayerSessionData } from "../lib/utils";
+import { isSessionFresh, hoursSince } from "../lib/session";
 import { getPlayerProfile, getPlayerTimelineMerged, getLadder, getLadderCached, getLeagueDivisions } from "../lib/api";
 import { cache } from "../lib/cache";
 import useSeasons from "../lib/useSeasons";
@@ -108,7 +109,7 @@ const Ladder = () => {
 
     let cancelled = false;
     const isCancelled = () => cancelled;
-    const playerDataCacheKey = `ladderPlayerData:${selectedLeague}:${selectedSeason}`;
+    const playerDataCacheKey = `ladderPlayerData:v2:${selectedLeague}:${selectedSeason}`;
 
     const fetchLadderData = async () => {
       // Check cache first for instant display
@@ -351,10 +352,19 @@ const Ladder = () => {
         aVal = a.player?.race ?? a.playersInfo?.[0]?.calculatedRace ?? 99;
         bVal = b.player?.race ?? b.playersInfo?.[0]?.calculatedRace ?? 99;
         break;
-      case "momentum":
+      case "momentum": {
+        // Recent sessions first in either direction, ranked by swing; then
+        // everyone else by how recently they last played.
+        const aS = sessionData[a.playersInfo?.[0]?.battleTag];
+        const bS = sessionData[b.playersInfo?.[0]?.battleTag];
+        const aFresh = isSessionFresh(aS);
+        const bFresh = isSessionFresh(bS);
+        if (aFresh !== bFresh) return aFresh ? -1 : 1;
+        if (!aFresh) return (hoursSince(aS?.endTime) ?? Infinity) - (hoursSince(bS?.endTime) ?? Infinity);
         aVal = getMomentum(a);
         bVal = getMomentum(b);
         break;
+      }
       case "live":
         aVal = isPlayerLive(a);
         bVal = isPlayerLive(b);

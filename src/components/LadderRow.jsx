@@ -6,6 +6,7 @@ import { FaTwitch } from "react-icons/fa";
 import { raceMapping } from "../lib/constants";
 import { Dot } from "./ui";
 import MmrSparkline from "./MmrSparkline";
+import { isSessionFresh, isIdle, formatAgo } from "../lib/session";
 
 const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStreaming, streamInfo, isLive }) => {
   const { name, mmr, wins, losses, winrate, race: playerRace } = rank.player || {};
@@ -17,9 +18,13 @@ const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStrea
 
   const winratePercent = winrate ? Math.round(winrate * 10000) / 100 : 0;
   const encodedBattleTag = battleTag.replace("#", "%23");
+  // Only a recent session gets live numbers; an old one becomes "3d ago",
+  // and a week without a game dims the row (sitting on their rating).
+  const fresh = isSessionFresh(session);
+  const idle = !isLive && isIdle(session);
 
   return (
-    <div className={`ladder-row ${isLive ? "is-live" : ""} ${rank.rankNumber <= 3 ? "podium" : ""}`}>
+    <div className={`ladder-row ${isLive ? "is-live" : ""} ${rank.rankNumber <= 3 ? "podium" : ""} ${idle ? "is-idle" : ""}`}>
       <div className="col-rank">
         {isLive && <GiCrossedSwords className="in-game-icon" />}
         <span className="rank-number">{rankNumber}</span>
@@ -47,7 +52,7 @@ const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStrea
       <div className="col-mmr">
         <span className="mmr-value">{mmr}</span>
         {/* Today's swing, for phones where the Session column is hidden */}
-        {session?.mmrChange ? (
+        {fresh && session?.mmrChange ? (
           <span className={`mmr-session-chip ${session.mmrChange > 0 ? "positive" : "negative"}`}>
             {session.mmrChange > 0 ? "+" : ""}{session.mmrChange}
           </span>
@@ -65,7 +70,7 @@ const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStrea
         </span>
       </div>
       <div className="col-session">
-        {session ? (
+        {session && fresh ? (
           <div className="session-inline-row">
             <span className="session-record">
               <span className="wins">{session.wins}</span>
@@ -83,6 +88,10 @@ const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStrea
               </div>
             )}
           </div>
+        ) : session ? (
+          <span className="session-ago" title={`Last game ${new Date(session.endTime).toLocaleString("en-GB")}`}>
+            {formatAgo(session.endTime)}
+          </span>
         ) : (
           <span className="col-empty">-</span>
         )}

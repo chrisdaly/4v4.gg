@@ -289,6 +289,21 @@
   color: var(--red);
 }
 
+/* Last session older than a day: just how long ago */
+.col-session .session-ago {
+  font-size: var(--text-xs);
+  color: var(--grey-light);
+}
+
+/* No game for a week: the player is sitting on their rating */
+.ladder-row.is-idle {
+  opacity: 0.5;
+}
+
+.ladder-row.is-idle:hover {
+  opacity: 1;
+}
+
 /* No session today / not enough games for a sparkline: a visible dash,
    so the right half of the table does not read as blank */
 .col-session .col-empty,

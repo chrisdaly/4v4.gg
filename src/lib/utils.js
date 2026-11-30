@@ -275,6 +275,7 @@ export const fetchPlayerSessionData = async (battleTag, raceOverride) => {
         mmrChange: sessionGames[0].currentMmr - sessionGames[sessionGames.length - 1].oldMmr,
         startMmr: sessionGames[sessionGames.length - 1].oldMmr,
         currentMmr: sessionGames[0].currentMmr,
+        endTime: sessionGames[0].endTime,
       };
     }
 
