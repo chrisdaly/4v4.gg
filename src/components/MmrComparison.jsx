@@ -58,8 +58,10 @@ const MmrComparison = React.memo(({ data, variant, compact, hideLabels, hideVs, 
     const teamOneData = teamOneMmrs
       .map((mmr, i) => ({
         mmr,
-        atGroupId: teamOneAT[i] || 0,
-        atGroupSize: teamOneGroupSizes[teamOneAT[i]] || 0,
+        // A "group" of one on this team is drawn as a solo dot: AT players
+        // are only ever drawn by their combined circle, so a lone one vanished.
+        atGroupId: (teamOneGroupSizes[teamOneAT[i]] || 0) >= 2 ? teamOneAT[i] : 0,
+        atGroupSize: (teamOneGroupSizes[teamOneAT[i]] || 0) >= 2 ? teamOneGroupSizes[teamOneAT[i]] : 0,
         index: i,
         team: 1
       }))
@@ -67,8 +69,10 @@ const MmrComparison = React.memo(({ data, variant, compact, hideLabels, hideVs, 
     const teamTwoData = teamTwoMmrs
       .map((mmr, i) => ({
         mmr,
-        atGroupId: teamTwoAT[i] || 0,
-        atGroupSize: teamTwoGroupSizes[teamTwoAT[i]] || 0,
+        // A "group" of one on this team is drawn as a solo dot: AT players
+        // are only ever drawn by their combined circle, so a lone one vanished.
+        atGroupId: (teamTwoGroupSizes[teamTwoAT[i]] || 0) >= 2 ? teamTwoAT[i] : 0,
+        atGroupSize: (teamTwoGroupSizes[teamTwoAT[i]] || 0) >= 2 ? teamTwoGroupSizes[teamTwoAT[i]] : 0,
         index: i,
         team: 2
       }))

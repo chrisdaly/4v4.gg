@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { MmrComparison } from "./MmrComparison";
 import { CountryFlag } from "./ui";
 import { raceMapping } from "../lib/constants";
+import { buildATGroupIdMap } from "../lib/utils";
 
 // Phase: 0 = MMR, 1 = country flag, 2 = session form
 const PHASE_MMR = 0;
@@ -42,29 +43,10 @@ const MatchOverlay = ({ matchData, atGroups = {}, sessionData = {}, countries = 
     };
   }, [phase, sessionData, countries, mmrDuration, flagDuration, sessionDuration]);
 
-  // Get AT group ID (0 for solo, 1+ for AT groups)
-  // Returns the same ID for all members of the same AT group
-  const getATGroupId = React.useMemo(() => {
-    const cache = {};
-    let nextGroupId = 1;
-
-    Object.values(atGroups).forEach(group => {
-      if (!Array.isArray(group) || group.length === 0) return;
-      // Check if any member already has an ID
-      const existingId = group.find(tag => cache[tag.toLowerCase()]);
-      if (existingId) {
-        // Use existing ID for all members
-        const id = cache[existingId.toLowerCase()];
-        group.forEach(tag => { cache[tag.toLowerCase()] = id; });
-      } else {
-        // Assign new ID to all members
-        const id = nextGroupId++;
-        group.forEach(tag => { cache[tag.toLowerCase()] = id; });
-      }
-    });
-
-    return (battleTag) => cache[battleTag?.toLowerCase()] || 0;
-  }, [atGroups]);
+  // atGroups is detectArrangedTeams output: lowercased tag -> its OTHER
+  // partners (never itself). Convert to one shared group ID per team.
+  const atIdMap = React.useMemo(() => buildATGroupIdMap(atGroups), [atGroups]);
+  const getATGroupId = (battleTag) => atIdMap[battleTag?.toLowerCase()] || 0;
 
   if (!matchData?.teams || matchData.teams.length < 2) return null;
 
@@ -103,20 +85,11 @@ const MatchOverlay = ({ matchData, atGroups = {}, sessionData = {}, countries = 
   const team1Mmr = Math.round(team1.reduce((sum, p) => sum + (p.currentMmr || p.oldMmr || 0), 0) / team1.length);
   const team2Mmr = Math.round(team2.reduce((sum, p) => sum + (p.currentMmr || p.oldMmr || 0), 0) / team2.length);
 
-  // Check if player is in an AT group
-  const isAT = (battleTag) => {
-    for (const group of Object.values(atGroups)) {
-      if (group.includes(battleTag)) return true;
-    }
-    return false;
-  };
+  const isAT = (battleTag) => getATGroupId(battleTag) > 0;
 
-  // Check if two adjacent players are AT partners
   const areATPartners = (p1, p2) => {
-    for (const group of Object.values(atGroups)) {
-      if (group.includes(p1.battleTag) && group.includes(p2.battleTag)) return true;
-    }
-    return false;
+    const id = getATGroupId(p1.battleTag);
+    return id > 0 && id === getATGroupId(p2.battleTag);
   };
 
   // Render session form dots (wins/losses from current session, capped at 5)
