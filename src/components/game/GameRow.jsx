@@ -233,7 +233,6 @@ const GameRow = ({ game, playerBattleTag, linkTo, striped = false, className = "
                 teamTwoAT,
               }}
               variant="micro"
-              localScale
             />
           </div>
         )}

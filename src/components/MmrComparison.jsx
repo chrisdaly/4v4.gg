@@ -45,13 +45,20 @@ const MmrComparison = React.memo(({ data, variant, compact, hideLabels, hideVs, 
       if (!svgRef.current) return;
 
     // Calculate group sizes from group IDs
-    const calcGroupSizes = (atArray) => {
+    // Only ranked players count: an unranked partner has no dot, so counting
+    // them left a "pair" with one member, which drew nothing at all.
+    const isRanked = (mmr) => mmr && mmr > 0;
+    const calcGroupSizes = (atArray, mmrs) => {
       const counts = {};
-      atArray.forEach(id => { if (id > 0) counts[id] = (counts[id] || 0) + 1; });
+      atArray.forEach((id, i) => { if (id > 0 && isRanked(mmrs[i])) counts[id] = (counts[id] || 0) + 1; });
       return counts;
     };
-    const teamOneGroupSizes = calcGroupSizes(teamOneAT);
-    const teamTwoGroupSizes = calcGroupSizes(teamTwoAT);
+    const teamOneGroupSizes = calcGroupSizes(teamOneAT, teamOneMmrs);
+    const teamTwoGroupSizes = calcGroupSizes(teamTwoAT, teamTwoMmrs);
+    // Unranked players (no MMR yet) get hollow dots along the bottom, so a
+    // 4v4 always shows four a side instead of silently dropping them.
+    const teamOneUnranked = teamOneMmrs.filter(m => !isRanked(m)).length;
+    const teamTwoUnranked = teamTwoMmrs.filter(m => !isRanked(m)).length;
 
     // Create data with AT group info, filter out unranked players
     // atGroupId = the group ID (0 = solo), atGroupSize = calculated size of that group
@@ -545,6 +552,29 @@ const MmrComparison = React.memo(({ data, variant, compact, hideLabels, hideVs, 
           .text(d.mmr);
       });
     }
+
+    // Hollow dots for unranked players, along the bottom, spreading outward
+    const drawUnranked = (count, baseX, isTeamOne) => {
+      const color = isTeamOne ? teamOneColor : teamTwoColor;
+      const dir = isTeamOne ? -1 : 1;
+      const y = innerHeight - dotRadius;
+      for (let i = 0; i < count; i++) {
+        const x = Math.max(dotRadius + 2, Math.min(innerWidth - dotRadius - 2, baseX + dir * i * beeswarmStep * 1.25));
+        svg.append("circle")
+          .attr("class", "dot-unranked")
+          .attr("cx", x)
+          .attr("cy", y)
+          .attr("r", dotRadius - 0.5)
+          .style("fill", "none")
+          .style("stroke", color)
+          .style("stroke-width", 1)
+          .style("stroke-dasharray", "2 1.5")
+          .style("opacity", 0.75)
+          .append("title").text("Unranked");
+      }
+    };
+    drawUnranked(teamOneUnranked, teamOneX, true);
+    drawUnranked(teamTwoUnranked, teamTwoX, false);
 
     // Center line
     const middleLine = innerWidth / 2 + margin.left;
