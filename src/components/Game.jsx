@@ -88,6 +88,8 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
     return partners.some(p => p.toLowerCase() === next.battleTag.toLowerCase());
   };
 
+  const hasATPartnerLeft = (playerIndex) => playerIndex > 0 && hasATPartnerRight(playerIndex - 1);
+
   // Determine player relationship to streamer (for stream overlay coloring)
   const getPlayerRelation = (battleTag, playerIndex) => {
     if (!streamerTag) return null;
@@ -248,11 +250,20 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
     const playerSession = sessionData?.[player.battleTag];
     const sessionDelta = playerSession?.mmrChange || 0;
     const playerIsAT = isPlayerAT(player.battleTag);
-    const showChain = hasATPartnerRight(playerIndex);
+    // An arranged team's cells sit side by side (they share an MMR), and each
+    // draws its piece of one team-colour bracket over the portraits (cell tops
+    // always line up; the bottoms move with each player's session dots): the
+    // run's first and last cells turn its ends down.
+    const atRight = hasATPartnerRight(playerIndex);
+    const atLeft = hasATPartnerLeft(playerIndex);
+    const atSegClass = atRight || atLeft
+      ? `at-bracket-seg ${teamClassName}${atLeft ? "" : " at-bracket-start"}${atRight ? "" : " at-bracket-end"}`
+      : null;
     const playerRelation = getPlayerRelation(player.battleTag, playerIndex);
 
     return (
       <th key={player.battleTag} style={{ position: 'relative', overflow: 'visible' }} className={`player-cell ${playerRelation ? `at-${playerRelation}` : ""} ${playerIsAT ? "is-at" : ""}`}>
+        {atSegClass && <div className={atSegClass} title="Arranged team" />}
         <div
           className={`playerDiv ${teamClassName} ${compact ? "compact" : ""} ${playerRelation ? `at-${playerRelation}` : ""} ${playerIsAT ? "is-at" : ""} ${streamerTag && player.battleTag?.toLowerCase() === streamerTag.toLowerCase() ? "streamer-highlight" : ""}`}
         >
@@ -320,8 +331,6 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
             <FormDots form={playerSession?.form} size="small" />
           </div>
         </div>
-        {/* AT connector line - positioned at cell level */}
-        {showChain && <div className="at-connector" />}
       </th>
     );
   };

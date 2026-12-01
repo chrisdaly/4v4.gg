@@ -85,7 +85,6 @@ const MatchOverlay = ({ matchData, atGroups = {}, sessionData = {}, countries = 
   const team1Mmr = Math.round(team1.reduce((sum, p) => sum + (p.currentMmr || p.oldMmr || 0), 0) / team1.length);
   const team2Mmr = Math.round(team2.reduce((sum, p) => sum + (p.currentMmr || p.oldMmr || 0), 0) / team2.length);
 
-  const isAT = (battleTag) => getATGroupId(battleTag) > 0;
 
   // Render session form dots (wins/losses from current session, capped at 5)
   const renderSessionDots = (battleTag) => {
@@ -239,7 +238,7 @@ const MatchOverlay = ({ matchData, atGroups = {}, sessionData = {}, countries = 
             className={`moas-avatar${avatarUrl ? "" : " moas-avatar-race"}`}
             onError={e => { e.target.src = raceMapping[player.race]; }}
           />
-          <span className={`moas-name${isAT(player.battleTag) ? " is-at" : ""}`}>{player.name}</span>
+          <span className="moas-name">{player.name}</span>
           <div className={`moas-stat${fading ? " fading" : ""}`}>{renderStat(player)}</div>
         </div>
       );
@@ -249,10 +248,10 @@ const MatchOverlay = ({ matchData, atGroups = {}, sessionData = {}, countries = 
       <div className={`moas-outer${slideOut ? " slide-out" : ""}`}>
         <div className={`moas-panel match-style-${matchStyle}`}>
           <div className="moas-avg moas-avg-blue">{team1Mmr} avg</div>
-          {team1Sorted.map(p => renderSideCard(p))}
+          {withATBrackets(team1Sorted, renderSideCard, "moas-at-group")}
         </div>
         <div className={`moas-panel moas-panel-right match-style-${matchStyle}`}>
-          {team2Sorted.map(p => renderSideCard(p))}
+          {withATBrackets(team2Sorted, renderSideCard, "moas-at-group")}
           <div className="moas-avg moas-avg-red">{team2Mmr} avg</div>
         </div>
       </div>
@@ -270,7 +269,7 @@ const MatchOverlay = ({ matchData, atGroups = {}, sessionData = {}, countries = 
             className={`moatb-avatar${avatarUrl ? "" : " moatb-avatar-race"}`}
             onError={e => { e.target.src = raceMapping[player.race]; }}
           />
-          <span className={`moatb-name${isAT(player.battleTag) ? " is-at" : ""}`}>{player.name}</span>
+          <span className="moatb-name">{player.name}</span>
           <div className={`moatb-stat${fading ? " fading" : ""}`}>{renderStat(player)}</div>
         </div>
       );
@@ -279,7 +278,7 @@ const MatchOverlay = ({ matchData, atGroups = {}, sessionData = {}, countries = 
     return (
       <div className={`minimal-overlay moatb-container match-style-${matchStyle}${slideOut ? " slide-out" : ""}`}>
         <div className="moatb-team moatb-team-1">
-          {team1.map(p => renderCompactCard(p))}
+          {withATBrackets(team1, renderCompactCard, "moatb-at-group")}
         </div>
         <div className="moatb-center">
           <span className="moatb-avg moatb-avg-blue">{team1Mmr}</span>
@@ -287,7 +286,7 @@ const MatchOverlay = ({ matchData, atGroups = {}, sessionData = {}, countries = 
           <span className="moatb-avg moatb-avg-red">{team2Mmr}</span>
         </div>
         <div className="moatb-team moatb-team-2">
-          {team2.map(p => renderCompactCard(p))}
+          {withATBrackets(team2, renderCompactCard, "moatb-at-group")}
         </div>
       </div>
     );

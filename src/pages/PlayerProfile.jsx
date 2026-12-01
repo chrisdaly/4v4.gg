@@ -4,6 +4,7 @@ import { CountryFlag, Select, Button, PlayerSearch, Delta, PageNav, Skeleton, Sk
 import { findPlayerInOngoingMatches } from "../lib/utils";
 import { getPlayerProfile, getPlayerTimelineMerged, getPlayerProfilesBatch, getPlayerMatches, getMatchMvps, getPlayerGameModeStatsRaw, pickModeRow, toModeStats, searchLadder, getLadder, getLeagueDivisions } from "../lib/api";
 import { cache } from "../lib/cache";
+import { gameAvgMmr } from "../lib/formatters";
 import { matchIdleGapMs, SESSION_GAP_MINUTES, groupIntoSessions } from "../lib/session";
 import useSeasons from "../lib/useSeasons";
 import useOngoingMatches from "../lib/useOngoingMatches";
@@ -174,6 +175,10 @@ const PlayerProfile = () => {
   // W3C's own count for the current filter. The header's `totalMatches` comes
   // from 4v4 ladder stats, so it cannot answer for 1v1 or for every mode.
   const [historyCount, setHistoryCount] = useState(null);
+  // Sort by game average MMR: null (newest first), "desc" or "asc". Sorting
+  // needs the whole season, so it loads every page of the current mode once.
+  const [mmrSort, setMmrSort] = useState(null);
+  const [sortPool, setSortPool] = useState(null);
   // Last game in ANY mode. Half the 4v4 ladder also plays 1v1, and reading
   // "last seen" off 4v4 alone calls those players dead while they are on daily.
   const [lastPlayedAnyMode, setLastPlayedAnyMode] = useState(null);
@@ -270,6 +275,45 @@ const PlayerProfile = () => {
     fetchedModeRef.current = GAME_MODE.FOUR_V_FOUR;
     setHistoryCount(null);
   }, [battleTag]);
+
+  // A sorted view belongs to one player, season and mode
+  useEffect(() => {
+    setMmrSort(null);
+    setSortPool(null);
+  }, [battleTag, selectedSeason, historyMode]);
+
+  useEffect(() => {
+    if (!mmrSort || sortPool || selectedSeason === null) return;
+    let cancelled = false;
+    (async () => {
+      const first = await getPlayerMatches(battleTag, STATS_PAGE_SIZE, 0, selectedSeason, historyMode);
+      const all = [...first.matches];
+      const total = Math.min(first.count || all.length, STATS_MAX);
+      if (total > STATS_PAGE_SIZE) {
+        const pages = await Promise.all(
+          Array.from({ length: Math.ceil((total - STATS_PAGE_SIZE) / STATS_PAGE_SIZE) }, (_, i) =>
+            getPlayerMatches(battleTag, STATS_PAGE_SIZE, (i + 1) * STATS_PAGE_SIZE, selectedSeason, historyMode)
+          )
+        );
+        for (const page of pages) all.push(...page.matches);
+      }
+      if (!cancelled) setSortPool(all);
+    })();
+    return () => { cancelled = true; };
+  }, [mmrSort, sortPool, battleTag, selectedSeason, historyMode]);
+
+  const sortedMatches = useMemo(() => {
+    if (!mmrSort || !sortPool) return null;
+    const dir = mmrSort === "asc" ? 1 : -1;
+    return [...sortPool].sort((a, b) => dir * ((gameAvgMmr(a) ?? 0) - (gameAvgMmr(b) ?? 0)));
+  }, [mmrSort, sortPool]);
+
+  // Newest first -> highest game MMR -> lowest -> back to newest
+  const cycleMmrSort = () => {
+    setMmrSort((s) => (s === null ? "desc" : s === "desc" ? "asc" : null));
+    updateState({ currentPage: 0 });
+    setPlayerFilter("");
+  };
 
   // Refetch page one when the mode filter changes. The initial load already
   // fetched 4v4, so the ref keeps this from firing on first paint.
@@ -899,6 +943,12 @@ const PlayerProfile = () => {
   };
 
   const handlePageChange = async (newPage) => {
+    if (sortedMatches) {
+      // The sorted season is already in memory; the filter stays applied
+      updateState({ currentPage: newPage });
+      window.scrollTo({ top: document.querySelector('.match-history-section')?.offsetTop - 100 || 0, behavior: 'smooth' });
+      return;
+    }
     setPlayerFilter("");
     updateState({ currentPage: newPage });
     await fetchMatches(newPage);
@@ -928,20 +978,29 @@ const PlayerProfile = () => {
   // Filter matches by player name (allies + opponents) - must be before early return to preserve hook order
   const filteredMatches = useMemo(() => {
     const q = playerFilter.trim().toLowerCase();
-    if (!q) return matches;
-    return matches.filter((match) => {
+    // Sorted, the table pages through the whole season locally
+    const source = sortedMatches || matches;
+    if (!q) return source;
+    return source.filter((match) => {
       const allPlayers = (match.teams || []).flatMap((t) => t.players || []);
       return allPlayers.some(
         (p) => p.battleTag?.toLowerCase() !== battleTagLower && p.name?.toLowerCase().includes(q)
       );
     });
-  }, [matches, playerFilter, battleTagLower]);
+  }, [matches, sortedMatches, playerFilter, battleTagLower]);
+
+  // Sorted: this page's slice of the whole sorted season. Otherwise the
+  // server already sent just this page.
+  const pageMatches = sortedMatches
+    ? filteredMatches.slice(currentPage * GAMES_PER_PAGE, (currentPage + 1) * GAMES_PER_PAGE)
+    : filteredMatches;
 
   // The page as sittings, for the dividers between them. A player filter
-  // leaves holes in the timeline, so a filtered table is a flat list.
+  // leaves holes in the timeline, and a sorted table is not in time order,
+  // so either is a flat list.
   const sessions = useMemo(
-    () => (playerFilter.trim() ? null : groupIntoSessions(filteredMatches, battleTag)),
-    [filteredMatches, playerFilter, battleTag]
+    () => (playerFilter.trim() || sortedMatches ? null : groupIntoSessions(filteredMatches, battleTag)),
+    [filteredMatches, playerFilter, battleTag, sortedMatches]
   );
 
   // Calculate derived stats
@@ -994,7 +1053,8 @@ const PlayerProfile = () => {
   const hasOtherModes = Boolean(playerData?.solo?.games || playerData?.twos?.games);
   const historyTotal =
     historyMode === GAME_MODE.FOUR_V_FOUR ? totalMatches : historyCount ?? 0;
-  const totalPages = Math.ceil(historyTotal / GAMES_PER_PAGE);
+  // Sorted, the pages come from the (possibly filtered) season in memory
+  const totalPages = Math.ceil((sortedMatches ? filteredMatches.length : historyTotal) / GAMES_PER_PAGE);
 
   // Storyline: the header tags and the issues that feature this player
   const newestFirst = [...seasonLite].sort((a, b) => new Date(b.endTime) - new Date(a.endTime));
@@ -1191,7 +1251,9 @@ const PlayerProfile = () => {
                     onClear={() => setPlayerFilter("")}
                   />
                   <span className="match-count">
-                    {playerFilter ? `${filteredMatches.length} / ${matches.length}` : `${historyTotal} games`}
+                    {playerFilter
+                      ? `${filteredMatches.length} / ${(sortedMatches || matches).length}`
+                      : `${historyTotal} games`}
                   </span>
                 </div>
               </div>
@@ -1201,12 +1263,28 @@ const PlayerProfile = () => {
                   <div className="mh-col map">Map</div>
                   <div className="mh-col heroes">Heroes</div>
                   <div className="mh-col team">{isSoloHistory ? "You" : "Your team"}</div>
-                  <div className="mh-col avg">Avg</div>
+                  {isSoloHistory ? (
+                    <div className="mh-col avg">MMR</div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="mh-col avg mh-sort"
+                      data-sort={mmrSort || undefined}
+                      onClick={cycleMmrSort}
+                      title="Sort by game average MMR across the season"
+                    >
+                      Game MMR
+                      <span className="mh-sort-arrow" aria-hidden="true">
+                        {mmrSort === "desc" ? "▼" : mmrSort === "asc" ? "▲" : "↕"}
+                      </span>
+                      {mmrSort && !sortedMatches && <span className="mh-sort-loading">loading</span>}
+                    </button>
+                  )}
                   <div className="mh-col opponents">{isSoloHistory ? "Opponent" : "Opponents"}</div>
                   {/* The mirrored hero column only exists on a 1v1 table */}
                   {isSoloHistory && <div className="mh-col heroes">Heroes</div>}
                 </div>
-                {(sessions || [{ matches: filteredMatches }]).map((session, si) => {
+                {(sessions || [{ matches: pageMatches }]).map((session, si) => {
                   // A sitting cut by the page edge may continue on the page
                   // before or after, so its record is withheld rather than
                   // shown as a fragment

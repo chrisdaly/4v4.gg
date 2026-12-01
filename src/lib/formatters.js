@@ -104,6 +104,12 @@ export const formatElapsedTime = (startTime) => {
  * @param {number[]} arr - Array of numbers
  * @returns {number} Geometric mean (rounded)
  */
+/** Mean starting MMR of everyone in the match with a rating; null if nobody has one. */
+export const gameAvgMmr = (match) => {
+  const rated = (match?.teams || []).flatMap((t) => t.players || []).filter((p) => p.oldMmr > 0);
+  return rated.length ? Math.round(rated.reduce((sum, p) => sum + p.oldMmr, 0) / rated.length) : null;
+};
+
 export const geometricMean = (arr) => {
   const filtered = arr.filter((v) => v && v > 0);
   if (filtered.length === 0) return 0;

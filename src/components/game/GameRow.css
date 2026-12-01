@@ -255,42 +255,47 @@
   padding-left: 7px;
 }
 
-/* ── Arranged teams: one bar spanning the grouped lines ── */
+/* ── Arranged teams: one team-colour bracket spanning the grouped lines,
+   the same mark the OBS overlay hangs under a group. Yours is blue and
+   theirs red, matching the dot chart in the middle. ── */
 
 .gr-p--at::after {
   content: "";
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 3px;
-  background: var(--at-purple);
-  box-shadow: 0 0 6px rgba(139, 92, 246, 0.7);
+  width: 4px;
+  border: 0 solid var(--team-blue);
+}
+
+.gr-side--theirs .gr-p--at::after {
+  border-color: var(--team-red);
 }
 
 .gr-side--mine .gr-p--at::after {
   right: 0;
+  border-right-width: 2px;
 }
 
 .gr-side--theirs .gr-p--at::after {
   left: 0;
+  border-left-width: 2px;
 }
 
-/* Bridge the gap between lines so the group reads as one bar, and round
-   only its two ends */
+/* Bridge the gap between lines so the group reads as one bracket, and turn
+   its two ends in towards the names */
 .gr-p--at:not(.gr-p--at-end)::after {
   bottom: -2px;
 }
 
 .gr-p--at-start::after {
-  border-radius: 2px 2px 0 0;
+  top: 3px;
+  border-top-width: 2px;
 }
 
 .gr-p--at-end::after {
-  border-radius: 0 0 2px 2px;
-}
-
-.gr-p--at-start.gr-p--at-end::after {
-  border-radius: 2px;
+  bottom: 3px;
+  border-bottom-width: 2px;
 }
 
 .gr-p--self {
@@ -367,6 +372,22 @@
   padding: var(--space-1) 0;
   border-left: 1px solid var(--surface-3);
   border-right: 1px solid var(--surface-3);
+}
+
+.gr-col.gr-mid.gr-mid--chart {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gr-mmr-chart {
+  width: 100%;
+  height: 96px;
+}
+
+.gr-avgs {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
 }
 
 .gr-avg {

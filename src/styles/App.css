@@ -421,14 +421,6 @@ circle.dot {
   stroke-opacity: 0.8;
 }
 
-circle.dot.at-dot {
-  stroke: var(--at-purple);
-  fill: var(--at-purple);
-  r: 6;
-  stroke-width: 2px;
-  stroke-opacity: 1;
-}
-
 /* MmrComparison chart team colors */
 .dot.dot-team-one {
   fill: #4da6ff;
@@ -4598,11 +4590,6 @@ a.neighbor-name-sm:hover {
   text-align: center;
 }
 
-.mo-name.is-at {
-  border-bottom: 2px solid #9b59b6;
-  padding-bottom: 2px;
-}
-
 /* Team side borders */
 .mo-team.team-blue {
   border-left: 3px solid var(--blue);
@@ -4620,22 +4607,13 @@ a.neighbor-name-sm:hover {
   color: var(--white);
 }
 
-/* AT connector line */
-.mo-at-line {
-  position: absolute;
-  right: -8px;
-  top: 40%;
-  width: 16px;
-  height: 3px;
-  background: #9b59b6;
-  border-radius: var(--radius-sm);
-  z-index: 5;
-}
-
-/* Arranged team: a team-colour bracket under the run of grouped players
-   (MatchOverlay withATBrackets), in the horizontal and avatar layouts */
+/* Arranged team: a team-colour bracket on the run of grouped players
+   (MatchOverlay withATBrackets). Under the group in the row layouts
+   (horizontal, avatar, top-bar), down its inner edge in "sides". */
 .mo-at-group,
-.moa-at-group {
+.moa-at-group,
+.moatb-at-group,
+.moas-at-group {
   display: flex;
   position: relative;
 }
@@ -4644,14 +4622,60 @@ a.neighbor-name-sm:hover {
   gap: 8px;
 }
 
+.moatb-at-group {
+  gap: 4px;
+}
+
+.moas-at-group {
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
 .mo-team.team-blue .mo-at-group,
-.moa-team-1 .moa-at-group {
+.moa-team-1 .moa-at-group,
+.moatb-team-1 .moatb-at-group,
+.moas-panel:not(.moas-panel-right) .moas-at-group {
   color: var(--team-blue);
 }
 
 .mo-team.team-red .mo-at-group,
-.moa-team-2 .moa-at-group {
+.moa-team-2 .moa-at-group,
+.moatb-team-2 .moatb-at-group,
+.moas-panel-right .moas-at-group {
   color: var(--team-red);
+}
+
+.moatb-at-group .at-bracket {
+  left: 18px;
+  right: 18px;
+  bottom: -6px;
+}
+
+/* Sides: the panels are columns, so the bracket runs down the edge that
+   faces the game, its ends turned in towards the players */
+.moas-at-group .at-bracket {
+  top: 16px;
+  bottom: 16px;
+  left: auto;
+  right: -8px;
+  width: 6px;
+  height: auto;
+  border: 2px solid currentColor;
+  border-left: none;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+.moas-panel-right .moas-at-group .at-bracket {
+  right: auto;
+  left: -8px;
+  border: 2px solid currentColor;
+  border-right: none;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+
+.moas-at-group .at-bracket span {
+  display: none;
 }
 
 /* App.css has a global "* { color }", so the bracket must inherit explicitly */
@@ -4934,10 +4958,6 @@ a.neighbor-name-sm:hover {
   border: none;
   margin: 0;
   text-shadow: none;
-}
-
-.mo-vertical .mo-at-line {
-  display: none;
 }
 
 .mo-vertical .mo-flag-inline {
@@ -5864,11 +5884,6 @@ a.neighbor-name-sm:hover {
   margin-top: 5px;
 }
 
-.moa-name.is-at {
-  border-bottom: 2px solid #9b59b6;
-  padding-bottom: 1px;
-}
-
 .moa-stat {
   height: 20px;
   display: flex;
@@ -5995,11 +6010,6 @@ a.neighbor-name-sm:hover {
   line-height: 1.1;
 }
 
-.moas-name.is-at {
-  border-bottom: 2px solid #9b59b6;
-  padding-bottom: 1px;
-}
-
 .moas-stat {
   height: 16px;
   display: flex;
@@ -6078,10 +6088,6 @@ a.neighbor-name-sm:hover {
   max-width: 54px;
   text-align: center;
   line-height: 1.1;
-}
-
-.moatb-name.is-at {
-  border-bottom: 2px solid #9b59b6;
 }
 
 .moatb-stat {
@@ -6194,23 +6200,37 @@ a.neighbor-name-sm:hover {
   text-align: center;
 }
 
-/* AT connector - simple yellow/gold dash between player names */
-.at-connector {
+/* Arranged team on the match card (Game.jsx): each grouped cell draws its
+   piece of one team-colour bracket across the top of the player row, so
+   the pieces join into a single bracket over the group's portraits. The
+   same mark as the OBS overlay's .at-bracket, flipped: cell tops always
+   line up, while bottoms move with each player's session dots. */
+.at-bracket-seg {
   position: absolute;
-  right: -14px;
-  top: 58%;
-  width: 28px;
-  height: 3px;
-  z-index: 10;
-  background: var(--at-color, var(--gold));
-  border-radius: var(--radius-sm);
+  left: 0;
+  right: 0;
+  top: -6px;
+  height: 7px;
+  border: 0 solid var(--team-blue);
+  border-top-width: 2px;
+  pointer-events: none;
+  z-index: 1;
 }
 
-#StreamOverlay.stream-style-minimal-bar .at-connector {
-  top: 40%;
-  right: -8px;
-  width: 16px;
-  height: 2px;
+.at-bracket-seg.team-1 {
+  border-color: var(--team-red);
+}
+
+.at-bracket-seg.at-bracket-start {
+  left: 18px;
+  border-left-width: 2px;
+  border-top-left-radius: var(--radius-md);
+}
+
+.at-bracket-seg.at-bracket-end {
+  right: 18px;
+  border-right-width: 2px;
+  border-top-right-radius: var(--radius-md);
 }
 
 #StreamOverlay.stream-style-minimal-bar h2 {

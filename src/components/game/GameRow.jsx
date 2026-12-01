@@ -3,8 +3,9 @@ import { Link, useHistory } from "react-router-dom";
 import "./GameRow.css";
 
 import { RaceIcon } from "../ui";
+import { MmrComparison } from "../MmrComparison";
 import useATGroupIds from "../../lib/useATGroupIds";
-import { getMapImageUrl, formatDuration, formatTimeAgo } from "../../lib/formatters";
+import { getMapImageUrl, formatDuration, formatTimeAgo, gameAvgMmr } from "../../lib/formatters";
 import { GAME_MODE, GAME_MODE_LABEL } from "../../lib/params";
 
 const HERO_SLOTS = 3;
@@ -18,8 +19,8 @@ const HERO_SLOTS = 3;
  * where they sat in their own lineup. The two lineups mirror about the centre
  * divider: yours right-aligned into it, theirs left-aligned out of it, in the
  * same font and colour. The profile player is the one gold line; every MMR
- * is on hover. Arranged teams get a purple bar down the divider side of
- * their lines, the same purple the match page uses.
+ * is on hover. Arranged teams get a team-colour bracket down the divider
+ * side of their lines, the same mark the match card and overlay use.
  *
  * @param {Object} game - Match data object
  * @param {string} playerBattleTag - The profile player: their MMR, result and gold slot
@@ -98,6 +99,13 @@ const GameRow = ({ game, playerBattleTag, linkTo, striped = false, className = "
   };
   const myAvg = teamAvg(teamMembers);
   const theirAvg = teamAvg(opponents);
+
+  // Team-vs-team dot chart above the averages, for team modes only: with one
+  // player a side it is two dots and says nothing the numbers do not.
+  const showChart = teamMembers.length > 1 && opponents.length > 1;
+  // The chart zooms to this lobby's own MMR range: on the site-wide 700-2700
+  // scale a 200-point lobby is a flat line in a row this short.
+  const gameAvg = gameAvgMmr(match);
 
   const matchId = match.id || game.id;
   const href = linkTo || (matchId ? `/match/${matchId}` : null);
@@ -214,10 +222,32 @@ const GameRow = ({ game, playerBattleTag, linkTo, striped = false, className = "
         {teamMembers.slice(0, 4).map((p, i) => chip(p, i, true))}
       </div>
 
-      <div className="gr-col gr-mid">
-        <span className="gr-avg gr-avg--mine" title="Your team's average MMR">{myAvg ?? "–"}</span>
-        <span className="gr-vs">vs</span>
-        <span className="gr-avg gr-avg--theirs" title="Opponents' average MMR">{theirAvg ?? "–"}</span>
+      <div className={`gr-col gr-mid${showChart ? " gr-mid--chart" : ""}`}>
+        {showChart && (
+          <div className="gr-mmr-chart">
+            <MmrComparison
+              data={{
+                teamOneMmrs: teamMembers.map((p) => p.oldMmr || 0),
+                teamTwoMmrs: opponents.map((p) => p.oldMmr || 0),
+                teamOneAT,
+                teamTwoAT,
+              }}
+              variant="micro"
+              localScale
+            />
+          </div>
+        )}
+        {showChart ? (
+          <span className="gr-avg" title={`Game average MMR · your team ${myAvg ?? "?"} vs ${theirAvg ?? "?"}`}>
+            {gameAvg ?? "–"}
+          </span>
+        ) : (
+          <span className="gr-avgs">
+            <span className="gr-avg gr-avg--mine" title="Your MMR">{myAvg ?? "–"}</span>
+            <span className="gr-vs">vs</span>
+            <span className="gr-avg gr-avg--theirs" title="Opponent's MMR">{theirAvg ?? "–"}</span>
+          </span>
+        )}
       </div>
 
       <div className="gr-col gr-side gr-side--theirs" data-team="opponent">

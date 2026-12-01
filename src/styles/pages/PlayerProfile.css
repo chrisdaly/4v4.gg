@@ -457,6 +457,44 @@
   text-align: center;
 }
 
+/* Game MMR header: a button that cycles newest -> highest -> lowest */
+.mh-sort {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mh-sort:hover,
+.mh-sort[data-sort] {
+  color: var(--gold);
+}
+
+.mh-sort:focus-visible {
+  outline: 1px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.mh-sort-arrow {
+  font-size: 9px;
+  opacity: 0.8;
+}
+
+.mh-sort-loading {
+  color: var(--grey-light);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
 /* The hero slots drop out of the row at 1024, so their label goes too */
 @media (max-width: 1024px) {
   .mh-col.heroes {
