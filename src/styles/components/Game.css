@@ -1392,9 +1392,20 @@ th.team-header.winner {
   white-space: nowrap;
 }
 
-.center-map .meta-details {
+/* Game time under the dot chart, the live dot leading */
+.center-time {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   font-size: var(--text-xxs);
   white-space: nowrap;
+}
+
+.center-time .live-dot {
+  width: 7px;
+  height: 7px;
+  margin: 0;
 }
 
 /* Summary cards (/live, /finished, home): the chart only needs the height of

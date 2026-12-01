@@ -15,8 +15,7 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
   const [mobileStatsView, setMobileStatsView] = useState("team");
 
   // an ongoing match has no duration yet (formatDuration gives null for 0)
-  const isLive = !metaData.gameLength;
-  const [elapsedMins, setElapsedMins] = useState(() =>
+  const isLive = !metaData.gameLength;  const [elapsedMins, setElapsedMins] = useState(() =>
     isLive && metaData.startTime ? calculateElapsedTime(metaData.startTime) : null
   );
   useEffect(() => {
@@ -584,7 +583,9 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
             </th>
             <th className="th-center" style={{ position: "relative" }}>
               {mapInCenter ? (
-                <div className="center-map">
+                // Only the map up here; time sits under the chart. The server
+                // is on hover: useful, not worth a line on every card.
+                <div className="center-map" title={metaData.server || undefined}>
                   <img
                     src={getMapImageUrl(metaData.mapId)}
                     alt=""
@@ -592,11 +593,6 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
                     onError={(e) => { e.target.style.display = "none"; }}
                   />
                   <span className="meta-map-name">{metaData.mapName}</span>
-                  <span className="meta-details">
-                    {isLive ? `${elapsedMins} mins` : metaData.gameLength}
-                    {isLive && <span className="live-dot"></span>}
-                    {metaData.server && <span className="meta-server"> · {metaData.server}</span>}
-                  </span>
                 </div>
               ) : (
                 <h2>VS</h2>
@@ -640,6 +636,12 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
                           compact={compact}
                         />
                       </div>
+                      {mapInCenter && (
+                        <span className="meta-details center-time">
+                          {isLive && <span className="live-dot"></span>}
+                          {isLive ? `${elapsedMins} min` : metaData.gameLength}
+                        </span>
+                      )}
                     </th>
                   )}
                 </React.Fragment>
