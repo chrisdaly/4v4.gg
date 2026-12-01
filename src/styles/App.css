@@ -6209,8 +6209,8 @@ a.neighbor-name-sm:hover {
   position: absolute;
   left: 0;
   right: 0;
-  top: -6px;
-  height: 7px;
+  top: 2px; /* clear of the team header's race icons and random badges */
+  height: 5px;
   border: 0 solid var(--team-blue);
   border-top-width: 2px;
   pointer-events: none;
@@ -6221,14 +6221,16 @@ a.neighbor-name-sm:hover {
   border-color: var(--team-red);
 }
 
+/* The ends drop just outside the first and last portraits (~70px wide,
+   centred in the cell), not out at the cell edges */
 .at-bracket-seg.at-bracket-start {
-  left: 18px;
+  left: calc(50% - 40px);
   border-left-width: 2px;
   border-top-left-radius: var(--radius-md);
 }
 
 .at-bracket-seg.at-bracket-end {
-  right: 18px;
+  right: calc(50% - 40px);
   border-right-width: 2px;
   border-top-right-radius: var(--radius-md);
 }
