@@ -906,7 +906,7 @@ h2.team-name {
 }
 
 .mmr-label-muted {
-  color: var(--grey-dark);
+  color: var(--grey-light);
   font-style: italic;
   font-size: var(--text-xxs);
 }

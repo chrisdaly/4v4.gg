@@ -564,12 +564,11 @@ const MmrComparison = React.memo(({ data, variant, compact, hideLabels, hideVs, 
           .attr("class", "dot-unranked")
           .attr("cx", x)
           .attr("cy", y)
-          .attr("r", dotRadius - 0.5)
-          .style("fill", "none")
+          .attr("r", dotRadius - 0.75)
+          .style("fill", color)
+          .style("fill-opacity", 0.18)
           .style("stroke", color)
-          .style("stroke-width", 1)
-          .style("stroke-dasharray", "2 1.5")
-          .style("opacity", 0.75)
+          .style("stroke-width", 1.5)
           .append("title").text("Unranked");
       }
     };
