@@ -4632,6 +4632,54 @@ a.neighbor-name-sm:hover {
   z-index: 5;
 }
 
+/* Arranged team: a team-colour bracket under the run of grouped players
+   (MatchOverlay withATBrackets), in the horizontal and avatar layouts */
+.mo-at-group,
+.moa-at-group {
+  display: flex;
+  position: relative;
+}
+
+.moa-at-group {
+  gap: 8px;
+}
+
+.mo-team.team-blue .mo-at-group,
+.moa-team-1 .moa-at-group {
+  color: var(--team-blue);
+}
+
+.mo-team.team-red .mo-at-group,
+.moa-team-2 .moa-at-group {
+  color: var(--team-red);
+}
+
+/* App.css has a global "* { color }", so the bracket must inherit explicitly */
+.at-bracket {
+  color: inherit;
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: -8px; /* hangs below the row so grouped players stay level with solos */
+  height: 7px;
+  border: 2px solid currentColor;
+  border-top: none;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
+.at-bracket span {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-50%);
+  padding: 0 4px;
+  font: 600 10px var(--font-mono);
+  letter-spacing: 0.1em;
+  line-height: 1;
+  color: inherit;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+
 /* Chart wrapper with side labels */
 .mo-chart-wrapper {
   display: flex;

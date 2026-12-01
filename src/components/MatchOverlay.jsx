@@ -87,11 +87,6 @@ const MatchOverlay = ({ matchData, atGroups = {}, sessionData = {}, countries = 
 
   const isAT = (battleTag) => getATGroupId(battleTag) > 0;
 
-  const areATPartners = (p1, p2) => {
-    const id = getATGroupId(p1.battleTag);
-    return id > 0 && id === getATGroupId(p2.battleTag);
-  };
-
   // Render session form dots (wins/losses from current session, capped at 5)
   const renderSessionDots = (battleTag) => {
     const session = sessionData[battleTag];
@@ -125,23 +120,40 @@ const MatchOverlay = ({ matchData, atGroups = {}, sessionData = {}, countries = 
     return <span className="mo-mmr">{mmr ? mmr.toLocaleString() : "-"}</span>;
   };
 
-  const renderPlayer = (player, index, team, isStreamerTeam) => {
-    const nextPlayer = team[index + 1];
-    const showConnector = nextPlayer && areATPartners(player, nextPlayer);
-
-    return (
-      <div key={player.battleTag} className="mo-player">
-        <img src={raceMapping[player.race]} alt="" className="mo-race" />
-        <span className={`mo-name ${isAT(player.battleTag) ? "is-at" : ""}`}>
-          {player.name}
-        </span>
-        <div className={`mo-stat ${fading ? 'fading' : ''}`}>
-          {renderStat(player)}
-        </div>
-        {showConnector && <div className="mo-at-line" />}
-      </div>
-    );
+  // Wrap each run of arranged teammates in a group with a team-colour
+  // bracket under it. Teams are sorted by MMR and an arranged team shares
+  // one MMR, so its members always sit next to each other.
+  const withATBrackets = (team, renderOne, groupClass) => {
+    const out = [];
+    let i = 0;
+    while (i < team.length) {
+      const id = getATGroupId(team[i].battleTag);
+      let j = i + 1;
+      while (id > 0 && j < team.length && getATGroupId(team[j].battleTag) === id) j++;
+      if (j - i >= 2) {
+        out.push(
+          <div key={`at-${team[i].battleTag}`} className={groupClass}>
+            {team.slice(i, j).map(renderOne)}
+            <span className="at-bracket" aria-hidden="true"><span>AT</span></span>
+          </div>
+        );
+      } else {
+        out.push(renderOne(team[i]));
+      }
+      i = j;
+    }
+    return out;
   };
+
+  const renderPlayer = (player) => (
+    <div key={player.battleTag} className="mo-player">
+      <img src={raceMapping[player.race]} alt="" className="mo-race" />
+      <span className="mo-name">{player.name}</span>
+      <div className={`mo-stat ${fading ? 'fading' : ''}`}>
+        {renderStat(player)}
+      </div>
+    </div>
+  );
 
   if (layout === "vertical") {
     // Sort teams by MMR descending (highest at top)
@@ -344,7 +356,7 @@ const MatchOverlay = ({ matchData, atGroups = {}, sessionData = {}, countries = 
               <img src={raceMapping[player.race]} alt="" className="moa-race-badge" />
             )}
           </div>
-          <span className={`moa-name${isAT(player.battleTag) ? " is-at" : ""}`}>{player.name}</span>
+          <span className="moa-name">{player.name}</span>
           <div className={`moa-stat${fading ? " fading" : ""}`}>
             {renderStat(player)}
           </div>
@@ -355,7 +367,7 @@ const MatchOverlay = ({ matchData, atGroups = {}, sessionData = {}, countries = 
     return (
       <div className={`minimal-overlay moa-container match-style-${matchStyle}${hudIntegrated ? " hud-integrated" : ""}${slideOut ? " slide-out" : ""}`}>
         <div className="moa-team moa-team-1">
-          {team1.map(p => renderAvatarCard(p))}
+          {withATBrackets(team1, renderAvatarCard, "moa-at-group")}
         </div>
         <div className="moa-center">
           <div className="moa-chart">
@@ -372,7 +384,7 @@ const MatchOverlay = ({ matchData, atGroups = {}, sessionData = {}, countries = 
           </div>
         </div>
         <div className="moa-team moa-team-2">
-          {team2.map(p => renderAvatarCard(p))}
+          {withATBrackets(team2, renderAvatarCard, "moa-at-group")}
         </div>
       </div>
     );
@@ -383,7 +395,7 @@ const MatchOverlay = ({ matchData, atGroups = {}, sessionData = {}, countries = 
       {/* Single row: Team1 | Chart | Team2 */}
       <div className="mo-players-row">
         <div className="mo-team mo-team-1 team-blue">
-          {team1.map((p, i) => renderPlayer(p, i, team1, true))}
+          {withATBrackets(team1, renderPlayer, "mo-at-group")}
         </div>
 
         <div className="mo-center">
@@ -401,7 +413,7 @@ const MatchOverlay = ({ matchData, atGroups = {}, sessionData = {}, countries = 
         </div>
 
         <div className="mo-team mo-team-2 team-red">
-          {team2.map((p, i) => renderPlayer(p, i, team2, false))}
+          {withATBrackets(team2, renderPlayer, "mo-at-group")}
         </div>
       </div>
     </div>
