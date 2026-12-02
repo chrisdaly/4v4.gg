@@ -1,5 +1,6 @@
 import React from "react";
 import { Button } from "./ui";
+import { isChunkLoadError, reloadForStaleChunk } from "../lib/staleChunk";
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -13,6 +14,7 @@ class ErrorBoundary extends React.Component {
 
   componentDidCatch(error, errorInfo) {
     console.error("ErrorBoundary caught:", error, errorInfo);
+    if (isChunkLoadError(error)) reloadForStaleChunk();
   }
 
   render() {
@@ -46,7 +48,11 @@ class ErrorBoundary extends React.Component {
             {this.state.error?.message || "An unexpected error occurred."}
           </div>
           <div style={{ display: "flex", gap: "var(--space-4)", marginTop: "var(--space-4)" }}>
-            <Button $secondary onClick={() => this.setState({ hasError: false, error: null })}>
+            <Button $secondary onClick={() => {
+              // React.lazy caches a failed import, so only a reload retries it.
+              if (isChunkLoadError(this.state.error)) window.location.reload();
+              else this.setState({ hasError: false, error: null });
+            }}>
               Try again
             </Button>
             <Button $ghost onClick={() => { window.location.href = "/"; }}>
