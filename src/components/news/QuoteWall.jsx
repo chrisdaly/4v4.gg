@@ -77,14 +77,27 @@ export const TheChat = ({ context, speaker }) => (
   </div>
 );
 
+/** A picked exchange: two or more speakers, printed as a short script. */
+const Exchange = ({ lines }) => (
+  <div className="qw-exchange" data-quote-exchange>
+    {lines.map((l, i) => (
+      <div key={i} className="qw-ex-line">
+        <Speaker q={l} />
+        <blockquote className="qw-text">{l.text}</blockquote>
+      </div>
+    ))}
+  </div>
+);
+
 const QuoteCard = ({ q, lead }) => {
   const [open, setOpen] = useState(false);
   const hasChat = (q.context || []).length > 1;
+  const isExchange = (q.lines || []).length > 1;
   return (
     <figure className={lead ? "qw-card qw-card--lead" : "qw-card"} data-quote={q.id}>
-      <blockquote className="qw-text">{q.text}</blockquote>
+      {isExchange ? <Exchange lines={q.lines} /> : <blockquote className="qw-text">{q.text}</blockquote>}
       <figcaption className="qw-cap">
-        <Speaker q={q} />
+        {!isExchange && <Speaker q={q} />}
         <When at={q.at} />
         {hasChat && (
           <button type="button" className="qw-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>

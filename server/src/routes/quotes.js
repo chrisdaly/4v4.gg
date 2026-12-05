@@ -31,7 +31,14 @@ router.post('/pick', requireApiKey, (req, res) => {
         text: String(c.text || ''), isQuote: !!c.isQuote,
       }))
     : [];
-  pickQuote({ ...q, context });
+  // An exchange: the printed lines, each with its speaker. Edited for
+  // spelling and punctuation only; the context keeps what was really said.
+  const lines = Array.isArray(q.lines)
+    ? q.lines.slice(0, 6)
+        .map((l) => ({ name: String(l.name || ''), tag: l.tag ? String(l.tag) : null, text: String(l.text || '') }))
+        .filter((l) => l.name && l.text)
+    : [];
+  pickQuote({ ...q, context, lines });
   res.json({ ok: true });
 });
 

@@ -502,6 +502,7 @@ export function initDb() {
       text       TEXT NOT NULL,
       laughs     INTEGER NOT NULL DEFAULT 0,
       context    TEXT NOT NULL DEFAULT '[]',
+      lines      TEXT NOT NULL DEFAULT '[]',
       featured   INTEGER NOT NULL DEFAULT 0,
       picked_at  TEXT NOT NULL DEFAULT (datetime('now'))
     )
@@ -2865,11 +2866,11 @@ export function removeFromPriorityQueue(battleTag) {
 // ── Picked quotes (/news) ───────────────────────────────────────
 
 function pickedQuoteRow(r) {
-  let context = [];
-  try { context = JSON.parse(r.context || '[]'); } catch { /* keep [] */ }
+  const parse = (s) => { try { return JSON.parse(s || '[]'); } catch { return []; } };
   return {
     id: r.quote_id, weekStart: r.week_start, at: r.said_at, name: r.name, tag: r.tag,
-    text: r.text, laughs: r.laughs, context, featured: !!r.featured, pickedAt: r.picked_at,
+    text: r.text, laughs: r.laughs, context: parse(r.context), lines: parse(r.lines),
+    featured: !!r.featured, pickedAt: r.picked_at,
   };
 }
 
@@ -2883,12 +2884,14 @@ export function listPickedQuotes(limit = 60) {
 
 export function pickQuote(q) {
   db.prepare(`
-    INSERT INTO picked_quotes (quote_id, week_start, said_at, name, tag, text, laughs, context)
-    VALUES (@id, @weekStart, @at, @name, @tag, @text, @laughs, @context)
-    ON CONFLICT(quote_id) DO UPDATE SET context = excluded.context, laughs = excluded.laughs
+    INSERT INTO picked_quotes (quote_id, week_start, said_at, name, tag, text, laughs, context, lines)
+    VALUES (@id, @weekStart, @at, @name, @tag, @text, @laughs, @context, @lines)
+    ON CONFLICT(quote_id) DO UPDATE SET
+      text = excluded.text, context = excluded.context, lines = excluded.lines, laughs = excluded.laughs
   `).run({
     id: q.id, weekStart: q.weekStart, at: q.at, name: q.name, text: q.text,
     tag: q.tag || null, laughs: q.laughs || 0, context: JSON.stringify(q.context || []),
+    lines: JSON.stringify(q.lines || []),
   });
 }
 

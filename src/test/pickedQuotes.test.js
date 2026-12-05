@@ -53,6 +53,16 @@ describe('picked quotes store', () => {
     expect(db.featureQuote('nope')).toBe(0);
   });
 
+  it('stores an exchange and lets a re-pick edit the printed text', () => {
+    const lines = [{ name: 'A', tag: null, text: 'Watch the replay.' }, { name: 'B', tag: null, text: 'They won’t.' }];
+    db.pickQuote(quote('x', '2026-11-09', 0, { lines }));
+    db.pickQuote(quote('x', '2026-11-09', 0, { lines, text: 'edited' }));
+    const x = db.listPickedQuotes().find((q) => q.id === 'x');
+    expect(x.lines).toEqual(lines);
+    expect(x.text).toBe('edited');
+    db.unpickQuote('x');
+  });
+
   it('unpick removes it', () => {
     expect(db.unpickQuote('b')).toBe(1);
     expect(db.listPickedQuotes().map((q) => q.id)).toEqual(['c', 'a']);
