@@ -89,3 +89,24 @@ export async function findQuoteMessage(quote, fetcher = relayFetch) {
   }
   return null;
 }
+
+/**
+ * The quote an admin featured on /news (relay /api/quotes), newest week
+ * first, shaped like quoteOfTheDay's result plus the chat link of the line
+ * it came from. Null when no week has one.
+ */
+export function featuredQuote(quotes) {
+  const q = (Array.isArray(quotes) ? quotes : [])
+    .filter((x) => x?.featured && x.text && x.name)
+    .sort((a, b) => String(b.weekStart).localeCompare(String(a.weekStart)))[0];
+  if (!q) return null;
+  const msgId = String(q.id || "").replace(/^q:/, "");
+  return {
+    text: q.text.replace(/^["“]|["”]$/g, ""),
+    speaker: q.name,
+    battleTag: q.tag || null,
+    label: "QUOTE OF THE WEEK",
+    weekStart: q.weekStart,
+    href: msgId && q.at ? `/chat?m=${encodeURIComponent(msgId)}&at=${encodeURIComponent(q.at)}` : null,
+  };
+}

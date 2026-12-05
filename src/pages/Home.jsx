@@ -8,7 +8,7 @@ import { getOngoingMatchesCached, getFinishedMatches, getMatch, getPlayerProfile
 import { computeMvp, computeNote } from "../lib/matchNotes";
 import { blogPosts } from "../lib/blogPosts";
 import { COVER_BACKGROUNDS, hashDate, formatWeekRange, extractHeadline } from "../lib/digestUtils";
-import { quoteOfTheDay, findQuoteMessage } from "../lib/home/quoteOfTheDay";
+import { quoteOfTheDay, findQuoteMessage, featuredQuote } from "../lib/home/quoteOfTheDay";
 import { todayStats, useTodayEvents } from "../lib/home/todayStats";
 import Scoreboard from "../components/home/Scoreboard";
 import LiveGamePanel from "../components/home/LiveGamePanel";
@@ -171,17 +171,19 @@ const Home = () => {
 
   // Digest (for the quote), weekly issues and blog posts, once
   const [digest, setDigest] = useState(null);
+  const [picked, setPicked] = useState(null);
   const [weeklies, setWeeklies] = useState([]);
   const [dbBlogPosts, setDbBlogPosts] = useState([]);
   useEffect(() => {
     let cancelled = false;
     const json = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     (async () => {
-      const [todayDigest, past, weekly, blog] = await Promise.all([
+      const [todayDigest, past, weekly, blog, quotes] = await Promise.all([
         json(`${RELAY_URL}/api/admin/stats/today`),
         json(`${RELAY_URL}/api/admin/digests?limit=3`),
         json(`${RELAY_URL}/api/admin/weekly-digests`),
         json(`${RELAY_URL}/api/blog`),
+        json(`${RELAY_URL}/api/quotes`),
       ]);
       if (cancelled) return;
       const published = Array.isArray(weekly) ? weekly.filter((w) => w.published == null || String(w.published) === "1") : [];
@@ -190,6 +192,9 @@ const Home = () => {
       const latestIssue = [...published].sort((a, b) => b.week_start.localeCompare(a.week_start))[0];
       const candidates = [latestIssue, todayDigest, ...(Array.isArray(past) ? past : [])].filter((d) => d?.digest);
       setDigest(candidates.find((d) => quoteOfTheDay(d)) || candidates[0] || null);
+      // The quote featured on /news leads, unless a newer issue has come out since.
+      const feat = featuredQuote(quotes?.quotes);
+      setPicked(feat && (!latestIssue || feat.weekStart >= latestIssue.week_start) ? feat : null);
       setWeeklies(published);
       if (Array.isArray(blog)) setDbBlogPosts(blog);
     })();
@@ -198,7 +203,7 @@ const Home = () => {
     };
   }, []);
 
-  const quote = useMemo(() => quoteOfTheDay(digest), [digest]);
+  const quote = useMemo(() => picked || quoteOfTheDay(digest), [picked, digest]);
   // The speaker's avatar and flag: their profile by battleTag (the digest's
   // MENTIONS map, else a roster match on the name)
   const quoteTag = quote?.battleTag || onlineUsers.find((u) => u.name === quote?.speaker)?.battleTag || null;
@@ -207,8 +212,8 @@ const Home = () => {
   // the archive on it
   const [quoteHref, setQuoteHref] = useState(null);
   useEffect(() => {
-    setQuoteHref(null);
-    if (!quote) return undefined;
+    setQuoteHref(quote?.href || null);
+    if (!quote || quote.href) return undefined;
     let cancelled = false;
     findQuoteMessage(quote).then((hit) => {
       if (cancelled || !hit) return;

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, cleanup, act, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { quoteOfTheDay, findQuoteMessage } from '../lib/home/quoteOfTheDay';
+import { quoteOfTheDay, findQuoteMessage, featuredQuote } from '../lib/home/quoteOfTheDay';
 import { todayStats } from '../lib/home/todayStats';
 import Scoreboard from '../components/home/Scoreboard';
 import LiveGamePanel from '../components/home/LiveGamePanel';
@@ -24,6 +24,22 @@ const renderIn = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>);
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+describe('featuredQuote', () => {
+  it('takes the newest week featured pick and links its chat line', () => {
+    const quotes = [
+      { id: 'q:old', weekStart: '2026-11-16', at: '2026-11-17 10:00:00', name: 'A', tag: 'A#1', text: 'old one', featured: true },
+      { id: 'q:m9', weekStart: '2026-11-23', at: '2026-11-27 20:00:00', name: 'JayZ', tag: 'JayZ#1185', text: 'soft griefing', featured: true },
+      { id: 'q:m8', weekStart: '2026-11-23', at: '2026-11-27 20:00:00', name: 'B', tag: null, text: 'not featured', featured: false },
+    ];
+    expect(featuredQuote(quotes)).toEqual({
+      text: 'soft griefing', speaker: 'JayZ', battleTag: 'JayZ#1185', label: 'QUOTE OF THE WEEK', weekStart: '2026-11-23',
+      href: '/chat?m=m9&at=2026-11-27%2020%3A00%3A00',
+    });
+    expect(featuredQuote([quotes[2]])).toBeNull();
+    expect(featuredQuote(null)).toBeNull();
+  });
 });
 
 describe('quoteOfTheDay', () => {
