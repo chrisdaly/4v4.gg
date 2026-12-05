@@ -7,7 +7,6 @@ import useAdmin from "../lib/useAdmin";
 import { PageLayout } from "../components/PageLayout";
 import { PageHero, Button } from "../components/ui";
 import IssueCover from "../components/news/IssueCover";
-import QuotePicker from "../components/news/QuotePicker";
 import { issueNumber, isLive } from "../lib/news/issueRules";
 import { formatDigestLabel, formatDigestDay, extractTeaser } from "../lib/digestUtils";
 import "../styles/pages/News.css";
@@ -46,19 +45,12 @@ const NewsIndex = ({ isAdmin, adminKey: rawAdminKey }) => {
   const [weeklyDigests, setWeeklyDigests] = useState([]);
   const [dailyDigests, setDailyDigests] = useState([]);
   const [todayDigest, setTodayDigest] = useState(null);
-  const [quotes, setQuotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState(false);
 
-  const loadQuotes = () =>
-    fetch(`${RELAY_URL}/api/quotes`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : { quotes: [] }))
-      .then((d) => setQuotes(d.quotes || []))
-      .catch(() => {});
-
   useEffect(() => {
     let done = 0;
-    const check = () => { if (++done >= 4) setLoading(false); };
+    const check = () => { if (++done >= 3) setLoading(false); };
 
     const headers = adminKey ? { "X-API-Key": adminKey } : {};
     fetch(`${RELAY_URL}/api/admin/weekly-digests`, { cache: "no-store", headers })
@@ -72,8 +64,6 @@ const NewsIndex = ({ isAdmin, adminKey: rawAdminKey }) => {
       .then(setDailyDigests)
       .catch(() => {})
       .finally(check);
-
-    loadQuotes().finally(check);
 
     fetch(`${RELAY_URL}/api/admin/stats/today`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -145,8 +135,6 @@ const NewsIndex = ({ isAdmin, adminKey: rawAdminKey }) => {
   return (
     <PageLayout maxWidth="1200px" bare header={newsHeader}>
       <div style={{ maxWidth: 1200, margin: '0 auto' }}>
-      {isAdmin && <QuotePicker adminKey={adminKey} picked={quotes} onChange={loadQuotes} />}
-
       {draftWeeklies.length > 0 && (
         <section className="nw-section" data-draft-issues>
           <span className="nw-eyebrow">Drafts, not on the site</span>

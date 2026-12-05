@@ -40,6 +40,7 @@ const Replay = lazy(() => import("./pages/Replay"));
 const ReplayLab = lazy(() => import("./pages/ReplayLab"));
 const BlurbLab = lazy(() => import("./pages/BlurbLab"));
 const StoryDesk = lazy(() => import("./pages/StoryDesk"));
+const QuoteDesk = lazy(() => import("./pages/QuoteDesk"));
 const Upload = lazy(() => import("./pages/Upload"));
 const ReplayViewer = lazy(() => import("./pages/ReplayViewer"));
 const ReplayAnalysis = lazy(() => import("./pages/ReplayAnalysis"));
@@ -162,6 +163,7 @@ const Router = () => (
                 <Redirect from="/replay-lab" to="/truesight" />
                 <PrivateRoute path="/blurb-lab" component={BlurbLab} />
                 <PrivateRoute path="/news-desk" component={StoryDesk} />
+                <PrivateRoute path="/quote-desk" component={QuoteDesk} />
                 <Route path="/upload" component={Upload} />
                 <Route path="/replay/:id" component={ReplayAnalysis} />
                 <Route exact path="/replay" component={Replay} />
