@@ -391,6 +391,26 @@ export const getPlayerMatches = async (
 };
 
 /**
+ * A player's whole 4v4 season, newest first: the first page, then the rest in
+ * parallel, capped at `max`. Pages share getPlayerMatches' cache, so the Stats
+ * tab and the compare panel asking for the same season cost one set of calls.
+ */
+export const getPlayerSeasonMatches = async (battleTag, seasonId, { pageSize = 100, max = 2000 } = {}) => {
+  const first = await getPlayerMatches(battleTag, pageSize, 0, seasonId);
+  const all = [...first.matches];
+  const total = Math.min(first.count || all.length, max);
+  if (total > pageSize) {
+    const pages = await Promise.all(
+      Array.from({ length: Math.ceil((total - pageSize) / pageSize) }, (_, i) =>
+        getPlayerMatches(battleTag, pageSize, (i + 1) * pageSize, seasonId)
+      )
+    );
+    for (const page of pages) all.push(...page.matches);
+  }
+  return all;
+};
+
+/**
  * Get a single match by ID
  *
  * @param {string} matchId

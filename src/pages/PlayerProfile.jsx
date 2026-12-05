@@ -2,7 +2,7 @@ import React, { useState, useEffect, useReducer, useMemo, useRef } from "react";
 import { Link, useHistory, useLocation } from "react-router-dom";
 import { CountryFlag, Select, Button, PlayerSearch, Delta, PageNav, Skeleton, SkeletonCircle } from "../components/ui";
 import { findPlayerInOngoingMatches } from "../lib/utils";
-import { getPlayerProfile, getPlayerTimelineMerged, getPlayerProfilesBatch, getPlayerMatches, getMatchMvps, getPlayerGameModeStatsRaw, pickModeRow, toModeStats, searchLadder, getLadder, getLeagueDivisions } from "../lib/api";
+import { getPlayerProfile, getPlayerTimelineMerged, getPlayerProfilesBatch, getPlayerMatches, getPlayerSeasonMatches, getMatchMvps, getPlayerGameModeStatsRaw, pickModeRow, toModeStats, searchLadder, getLadder, getLeagueDivisions } from "../lib/api";
 import { cache } from "../lib/cache";
 import { gameAvgMmr } from "../lib/formatters";
 import { matchIdleGapMs, SESSION_GAP_MINUTES, groupIntoSessions } from "../lib/session";
@@ -32,6 +32,7 @@ import MmrRangeBar from "../components/MmrRangeBar";
 import MmrSparkline from "../components/MmrSparkline";
 import OngoingGame from "../components/OngoingGame";
 import ScoutTab from "./replay-lab/ScoutTab";
+import PlayerCompare from "../components/PlayerCompare";
 import RecentConversations from "../components/RecentConversations";
 import { raceMapping, leagueTier } from "../lib/constants";
 import { parseDigestSections, splitQuotes } from "../lib/digestUtils";
@@ -165,6 +166,14 @@ const PlayerProfile = () => {
     const p = new URLSearchParams(window.location.search);
     if (tab === 'matches') p.delete('tab');
     else p.set('tab', tab);
+    rrHistory.replace({ search: p.toString() ? `?${p}` : '' });
+  };
+  // The Stats tab's compare panel: the other player lives in ?vs= so a
+  // comparison can be linked
+  const vsTag = new URLSearchParams(rrLocation.search).get('vs');
+  const setVsTag = (tag) => {
+    const p = new URLSearchParams(window.location.search);
+    if (tag) p.set('vs', tag); else p.delete('vs');
     rrHistory.replace({ search: p.toString() ? `?${p}` : '' });
   };
   const [expandedSections, setExpandedSections] = useState({});
@@ -752,22 +761,8 @@ const PlayerProfile = () => {
 
       // The first page is the one fetchSeasonLite already pulled, so it comes
       // from cache; the rest go out together.
-      const first = await getPlayerMatches(battleTag, STATS_PAGE_SIZE, 0, selectedSeason);
-      if (first.matches.length === 0) return returnData ? null : undefined;
-
-      const allMatches = [...first.matches];
-      const total = first.count || allMatches.length;
-
-      if (total > STATS_PAGE_SIZE) {
-        const pages = await Promise.all(
-          Array.from(
-            { length: Math.ceil((Math.min(total, STATS_MAX) - STATS_PAGE_SIZE) / STATS_PAGE_SIZE) },
-            (_, i) =>
-              getPlayerMatches(battleTag, STATS_PAGE_SIZE, (i + 1) * STATS_PAGE_SIZE, selectedSeason)
-          )
-        );
-        for (const page of pages) allMatches.push(...page.matches);
-      }
+      const allMatches = await getPlayerSeasonMatches(battleTag, selectedSeason, { pageSize: STATS_PAGE_SIZE, max: STATS_MAX });
+      if (allMatches.length === 0) return returnData ? null : undefined;
 
       const sampleSize = allMatches.length;
       // The whole season from the player's side: a longer tail than the single
@@ -1492,6 +1487,13 @@ const PlayerProfile = () => {
               ))}
             </div>
           )}
+          <PlayerCompare
+            battleTag={battleTag}
+            playerName={playerName}
+            seasonId={selectedSeason}
+            vsTag={vsTag}
+            onVsChange={setVsTag}
+          />
           {statsSampleSize > 0 && (
             <p className="stats-sample-header">Based on last {statsSampleSize} games</p>
           )}

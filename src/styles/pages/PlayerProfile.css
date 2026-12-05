@@ -1248,3 +1248,151 @@
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: var(--space-4);
 }
+
+/* Stats tab: compare with another player */
+.player-compare {
+  margin-bottom: var(--space-6);
+}
+
+.player-compare-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.player-compare-head .stat-card-title { color: var(--gold); }
+
+.player-compare-picker {
+  position: relative;
+}
+
+.player-compare-suggest {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  min-width: 240px;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  background: var(--grey-dark);
+  border: 1px solid var(--grey-mid);
+  border-radius: var(--radius-md);
+  z-index: var(--z-dropdown);
+  box-shadow: 0 8px 24px var(--overlay-medium);
+}
+
+.player-compare-suggest button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 6px var(--space-2);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-align: left;
+  &:hover { background: var(--surface-3); }
+}
+
+.compare-sugg-name {
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  color: var(--gold);
+}
+
+.compare-sugg-games,
+.player-compare-suggest-empty {
+  font-family: var(--font-mono);
+  font-size: var(--text-xxxs);
+  color: var(--grey-light);
+}
+
+.player-compare-suggest-empty { padding: 6px var(--space-2); }
+
+.player-compare-hint { margin: 0; }
+
+.player-compare-vs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+}
+
+.compare-me { color: var(--gold); }
+.compare-them { color: var(--gold); text-decoration: none; &:hover { text-decoration: underline; } }
+.compare-and {
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  color: var(--grey-light);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.player-compare-sides {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-4);
+}
+
+@media (max-width: 640px) {
+  .player-compare-sides { grid-template-columns: 1fr; }
+  .player-compare-picker,
+  .player-compare-picker .player-search { width: 100%; }
+}
+
+.compare-side {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--grey-mid);
+  border-left-width: var(--border-thick);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.compare-side--up { border-left-color: var(--green); }
+.compare-side--down { border-left-color: var(--red); }
+
+.compare-side-title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--grey-light);
+}
+
+.compare-side-subtitle,
+.compare-side-empty,
+.compare-side-mmr {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xxxs);
+  color: var(--grey-light);
+}
+
+.compare-side-empty { margin-top: var(--space-2); font-size: var(--text-xs); }
+
+.compare-side-record {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  color: #fff;
+}
+
+.compare-w { color: var(--green); }
+.compare-l { color: var(--red); }
+.compare-dash { color: var(--grey-light); }
+.compare-rate {
+  margin-left: var(--space-2);
+  font-size: var(--text-sm);
+  color: #fff;
+}
+
+.player-compare-more { align-self: center; margin-top: var(--space-2); }
