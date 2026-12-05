@@ -1,0 +1,181 @@
+/* Quote wall: the quote-led front of /news (QuoteWall.jsx) */
+
+.qw-card {
+  margin: 0;
+  padding: var(--space-6);
+  background: var(--panel-bg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.qw-text {
+  margin: 0;
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: var(--text-base);
+  line-height: 1.5;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.qw-text::before { content: "\201C"; }
+.qw-text::after { content: "\201D"; }
+
+.qw-card--lead {
+  padding: var(--space-8) var(--space-8) var(--space-6);
+  border-color: var(--hairline-strong);
+  margin-bottom: var(--space-6);
+}
+
+.qw-card--lead .qw-text {
+  font-size: var(--text-xl);
+  line-height: 1.3;
+}
+
+.qw-cap {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.qw-name {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  color: var(--parchment);
+  text-decoration: none;
+}
+
+a.qw-name:hover { text-decoration: underline; }
+
+.qw-card--lead .qw-name { font-size: var(--text-base); }
+
+.qw-when {
+  font: var(--text-xxs) var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--grey-light);
+}
+
+.qw-toggle {
+  margin-left: auto;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font: var(--text-xxs) var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--grey-light);
+}
+
+.qw-toggle:hover { color: #fff; }
+
+.qw-chat {
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.qw-said {
+  background: none;
+  color: #fff;
+  font-weight: bold;
+}
+
+.qw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+/* ── Admin picker ─────────────────────────────────────── */
+
+.qp {
+  border: 1px dashed var(--hairline-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-6);
+}
+
+.qp-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.qp-head .nw-eyebrow { margin: 0; }
+
+.qp-week {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.qp-week span {
+  font: var(--text-xs) var(--font-mono);
+  color: #fff;
+  min-width: 9em;
+  text-align: center;
+}
+
+.qp-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.qp-row {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.qp-row--picked { border-color: var(--gold); }
+
+.qp-row-top {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.qp-row-top .qw-text { flex: 1; font-size: var(--text-sm); }
+
+.qp-laughs {
+  font: var(--text-xxs) var(--font-mono);
+  color: var(--grey-light);
+  white-space: nowrap;
+}
+
+.qp-actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.qp-msg {
+  font: var(--text-xs) var(--font-mono);
+  color: var(--grey-light);
+}
+
+.qp-msg--err { color: var(--red); }
+
+@media (max-width: 640px) {
+  .qw-card--lead { padding: var(--space-6) var(--space-4) var(--space-4); }
+  .qw-card--lead .qw-text { font-size: var(--text-lg); }
+  .qw-grid { grid-template-columns: 1fr; }
+  .qp-week { margin-left: 0; }
+}

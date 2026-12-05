@@ -199,8 +199,6 @@ Themes are defined in `src/lib/borderThemes.js`. Each theme has: border style, b
 - `src/lib/borderThemes.js` - Theme definitions (28 themes)
 - `src/lib/ThemeContext.jsx` - React context, applies CSS custom properties to `<body>`
 - `src/components/Navbar.jsx` - Theme picker dropdown in navbar
-- `src/components/ThemePicker.jsx` - Fixed bottom theme picker (thumbnail grid)
-- `src/components/RaceSelectOverlay.jsx` - First-visit theme selection overlay
 
 ### Theme Background Sources
 

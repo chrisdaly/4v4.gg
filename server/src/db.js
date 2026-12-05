@@ -489,6 +489,23 @@ export function initDb() {
       PRIMARY KEY (tag_a, tag_b)
     )
   `);
+  // Chat quotes Chris picked for the public /news page. A copy, not a
+  // reference into messages: the picked text and the context he saw when he
+  // picked it are what goes public, whatever later happens to the archive.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS picked_quotes (
+      quote_id   TEXT PRIMARY KEY,
+      week_start TEXT NOT NULL,
+      said_at    TEXT NOT NULL,
+      name       TEXT NOT NULL,
+      tag        TEXT,
+      text       TEXT NOT NULL,
+      laughs     INTEGER NOT NULL DEFAULT 0,
+      context    TEXT NOT NULL DEFAULT '[]',
+      featured   INTEGER NOT NULL DEFAULT 0,
+      picked_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
   db.exec(`
     CREATE TABLE IF NOT EXISTS replay_group_transitions (
       replay_id   INTEGER NOT NULL,
@@ -2843,4 +2860,49 @@ export function incrementPriorityAttempts(battleTag) {
 
 export function removeFromPriorityQueue(battleTag) {
   db.prepare(`DELETE FROM import_priority_queue WHERE battle_tag = ?`).run(battleTag);
+}
+
+// ── Picked quotes (/news) ───────────────────────────────────────
+
+function pickedQuoteRow(r) {
+  let context = [];
+  try { context = JSON.parse(r.context || '[]'); } catch { /* keep [] */ }
+  return {
+    id: r.quote_id, weekStart: r.week_start, at: r.said_at, name: r.name, tag: r.tag,
+    text: r.text, laughs: r.laughs, context, featured: !!r.featured, pickedAt: r.picked_at,
+  };
+}
+
+export function listPickedQuotes(limit = 60) {
+  return db.prepare(`
+    SELECT * FROM picked_quotes
+    ORDER BY week_start DESC, featured DESC, laughs DESC, said_at DESC
+    LIMIT ?
+  `).all(limit).map(pickedQuoteRow);
+}
+
+export function pickQuote(q) {
+  db.prepare(`
+    INSERT INTO picked_quotes (quote_id, week_start, said_at, name, tag, text, laughs, context)
+    VALUES (@id, @weekStart, @at, @name, @tag, @text, @laughs, @context)
+    ON CONFLICT(quote_id) DO UPDATE SET context = excluded.context, laughs = excluded.laughs
+  `).run({
+    id: q.id, weekStart: q.weekStart, at: q.at, name: q.name, text: q.text,
+    tag: q.tag || null, laughs: q.laughs || 0, context: JSON.stringify(q.context || []),
+  });
+}
+
+export function unpickQuote(id) {
+  return db.prepare('DELETE FROM picked_quotes WHERE quote_id = ?').run(id).changes;
+}
+
+/** One featured quote per week: featuring one clears the rest of its week. */
+export function featureQuote(id) {
+  const row = db.prepare('SELECT week_start FROM picked_quotes WHERE quote_id = ?').get(id);
+  if (!row) return 0;
+  db.transaction(() => {
+    db.prepare('UPDATE picked_quotes SET featured = 0 WHERE week_start = ?').run(row.week_start);
+    db.prepare('UPDATE picked_quotes SET featured = 1 WHERE quote_id = ?').run(id);
+  })();
+  return 1;
 }
