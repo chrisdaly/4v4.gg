@@ -20,7 +20,7 @@ import ActivityGraph from "../components/ActivityGraph";
 import ActivityOverTime from "../components/ActivityOverTime";
 import SeasonHistoryBars from "../components/SeasonHistoryBars";
 import { IssueThumb } from "../components/news/IssueCover";
-import { getPlayerAllSeasonActivity, getPlayerLastSeason, getPlayerLastSeasonCached } from "../lib/api";
+import { getPlayerAllSeasonActivity, getPlayerLastSeason, getPlayerLastSeasonCached, getPlayerSeasonIds } from "../lib/api";
 import {
   PROFILE_RULES,
   playerMatchLite,
@@ -184,6 +184,8 @@ const PlayerProfile = () => {
   // W3C's own count for the current filter. The header's `totalMatches` comes
   // from 4v4 ladder stats, so it cannot answer for 1v1 or for every mode.
   const [historyCount, setHistoryCount] = useState(null);
+  // Seasons the player has any W3C game in, newest first (null until known)
+  const [playedSeasons, setPlayedSeasons] = useState(null);
   // Sort by game average MMR: null (newest first), "desc" or "asc". Sorting
   // needs the whole season, so it loads every page of the current mode once.
   const [mmrSort, setMmrSort] = useState(null);
@@ -276,6 +278,15 @@ const PlayerProfile = () => {
       cancelled = true;
     };
   }, [battleTag, selectedSeason]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setPlayedSeasons(null);
+    getPlayerSeasonIds(battleTag)
+      .then((ids) => { if (!cancelled) setPlayedSeasons(ids); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [battleTag]);
 
   // Back to 4v4 whenever the player changes, so a filter does not follow you
   // from one profile to the next
@@ -928,8 +939,8 @@ const PlayerProfile = () => {
   // The season goes in the URL so the view can be linked and reloaded. The
   // player's default season stays out of it, which keeps a plain profile link
   // plain.
-  const handleSeasonChange = (e) => {
-    const next = parseInt(e.target.value, 10);
+  const handleSeasonChange = (e) => pickSeason(parseInt(e.target.value, 10));
+  const pickSeason = (next) => {
     updateState({ selectedSeason: next });
     const p = new URLSearchParams(window.location.search);
     if (next === defaultSeasonRef.current) p.delete('season');
@@ -1043,6 +1054,13 @@ const PlayerProfile = () => {
       : null;
   // Both sides' heroes need a wider hero column, which only works when every
   // row in the table is 1v1. Under "All" the rows stay their 4v4 shape.
+  // Season picker: only the seasons played, oldest first like W3C's badges.
+  // The selected season stays listed even if W3C does not count it.
+  const seasonChips = playedSeasons?.length
+    ? [...new Set([...playedSeasons, ...(selectedSeason ? [selectedSeason] : [])])]
+        .filter((id) => availableSeasons.some((s) => s.id === id))
+        .sort((a, b) => a - b)
+    : null;
   const isSoloHistory = historyMode === GAME_MODE.ONE_V_ONE;
   // A 4v4-only player should not be shown a filter with nothing behind it
   const hasOtherModes = Boolean(playerData?.solo?.games || playerData?.twos?.games);
@@ -1182,6 +1200,23 @@ const PlayerProfile = () => {
               )}
             </div>
           )}
+          {seasonChips ? (
+            <div className="hd-seasons hd-season-corner" role="group" aria-label="Seasons played">
+              {seasonChips.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="hd-season-chip"
+                  data-active={id === selectedSeason ? "true" : undefined}
+                  data-empty={playedSeasons.includes(id) ? undefined : "true"}
+                  title={playedSeasons.includes(id) ? `Season ${id}` : `Season ${id}: no games`}
+                  onClick={() => pickSeason(id)}
+                >
+                  {id}
+                </button>
+              ))}
+            </div>
+          ) : (
           <div className="season-selector hd-season hd-season-corner">
             <Select value={selectedSeason ?? ""} onChange={handleSeasonChange}>
               {availableSeasons.map((s) => (
@@ -1189,6 +1224,7 @@ const PlayerProfile = () => {
               ))}
             </Select>
           </div>
+          )}
           <a
             href={`https://www.w3champions.com/player/${encodeURIComponent(battleTag)}`}
             target="_blank"
@@ -1673,12 +1709,12 @@ const PlayerProfile = () => {
             <ActivityGraph battleTag={battleTag} currentSeason={selectedSeason} gateway={gateway} size="large" title="Recent Activity" />
           </section>
 
-          {/* Activity over time: games per week, inactive stretches shaded */}
+          {/* Activity over time: days played per week (all W3C modes), inactive stretches shaded */}
           {seasonActivity && seasonActivity.length > 0 && (
             <section className="activity-section">
               <div className="section-header">
                 <h2 className="section-title">Activity Over Time</h2>
-                <span className="section-hint">games per week · shaded = inactive {PROFILE_RULES.inactiveWeeks}+ weeks</span>
+                <span className="section-hint">days played per week, all modes · shaded = inactive {PROFILE_RULES.inactiveWeeks}+ weeks</span>
               </div>
               <ActivityOverTime seasonActivity={seasonActivity} />
             </section>

@@ -4,7 +4,7 @@ import { getSeasons, getPlayerMatches } from "../lib/api";
 import "./ActivityGraph.css";
 
 // v2: keys are local days, so a cached v1 map (UTC days) must not be reused
-const CACHE_KEY_PREFIX = "activity-graph-v2-";
+const CACHE_KEY_PREFIX = "activity-graph-v3-";
 const CACHE_EXPIRY_MS = 30 * 60 * 1000; // 30 minutes
 const WEEKS_TO_SHOW = 13; // ~3 months
 const PAGE_SIZE = 100;
@@ -148,7 +148,7 @@ const ActivityGraph = ({ battleTag, currentSeason, gateway = 20, size = "small",
             };
           }
 
-          const first = await getPlayerMatches(battleTag, PAGE_SIZE, 0, season.id);
+          const first = await getPlayerMatches(battleTag, PAGE_SIZE, 0, season.id, null);
           if (cancelled || first.matches.length === 0) return;
           if (countPage(first.matches)) return;
 
@@ -156,7 +156,7 @@ const ActivityGraph = ({ battleTag, currentSeason, gateway = 20, size = "small",
           const rest = await Promise.all(
             Array.from(
               { length: Math.max(0, Math.ceil(total / PAGE_SIZE) - 1) },
-              (_, i) => getPlayerMatches(battleTag, PAGE_SIZE, (i + 1) * PAGE_SIZE, season.id)
+              (_, i) => getPlayerMatches(battleTag, PAGE_SIZE, (i + 1) * PAGE_SIZE, season.id, null)
             )
           );
           if (cancelled) return;

@@ -8153,6 +8153,30 @@ a.neighbor-name:hover {
   right: 12px;
 }
 
+/* Seasons played: one chip each, the selected one gold */
+.hd-seasons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 3px;
+  max-width: 300px;
+}
+
+.hd-season-chip {
+  font: var(--text-xxxs) var(--font-mono);
+  min-width: 24px;
+  padding: 2px 4px;
+  color: var(--grey-light);
+  background: var(--overlay-light);
+  border: 1px solid var(--grey-dark);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+  &:hover { color: #fff; border-color: var(--grey-mid); }
+  &[data-active] { color: var(--gold); border-color: var(--gold); }
+  &[data-empty] { opacity: 0.5; }
+}
+
 .hd-w3c-corner {
   position: absolute;
   bottom: 10px;

@@ -3,7 +3,7 @@ import { SEASON_STARTS } from "./SeasonTimeline";
 import { weeklyCounts, inactiveGaps, gapLabel } from "../lib/profile/storyline";
 
 /**
- * Games per week over the player's history as a line with a soft area
+ * Days played per week (all W3C modes) as a line with a soft area
  * fill. Stretches of three or more empty weeks are shaded and labelled
  * ("away 11 weeks"); season ticks run along the bottom.
  *

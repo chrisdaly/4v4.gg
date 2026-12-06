@@ -274,32 +274,46 @@ export const getPlayerTimelineAllTime = async (battleTag) => {
  */
 export const getPlayerAllSeasonActivity = async (battleTag) => {
   try {
-    let seasons = await getSeasons();
-    if (!seasons || seasons.length === 0) seasons = [{ id: season }];
-    const races = [0, 1, 2, 4, 8];
-    const sortedSeasons = [...seasons].sort((a, b) => a.id - b.id);
+    // Only the seasons the player has any W3C game in; a new account costs
+    // one season, not every season the ladder has run
+    let ids = await getPlayerSeasonIds(battleTag).catch(() => []);
+    if (ids.length === 0) ids = ((await getSeasons()) || [{ id: season }]).map((s) => s.id);
+    const allRaces = [0, 1, 2, 4, 8];
 
-    const perSeason = await Promise.all(sortedSeasons.map(async ({ id }) => {
-      const raceResults = await Promise.all(races.map(async (race) => {
-        try {
-          const url = `${API_BASE}/players/${encodeURIComponent(battleTag)}/mmr-rp-timeline?gateway=${gateway}&season=${id}&race=${race}&gameMode=4`;
-          const cacheKey = `timeline-days:${battleTag.toLowerCase()}:${race}:${id}`;
-          const data = await fetchWithCache(url, { cacheKey, ttl: TTL.MMR_TIMELINE });
-          return data?.mmrRpAtDates || [];
-        } catch { return []; }
-      }));
-      const all = raceResults.flat();
-      if (all.length === 0) return null;
-      const daySet = new Set(all.map(e => e.date.slice(0, 10)));
-      // one timeline point per game: per-day counts and the season's peak
-      const dayCounts = {};
-      let peakMmr = 0;
-      for (const e of all) {
-        const day = e.date.slice(0, 10);
-        dayCounts[day] = (dayCounts[day] || 0) + 1;
-        if (e.mmr > peakMmr) peakMmr = e.mmr;
+    const perSeason = await Promise.all([...ids].sort((a, b) => a - b).map(async (id) => {
+      // game-mode-stats says which modes (and, for 1v1, which races) were
+      // played, and its wins + losses are the season's exact game total
+      const rows = await getPlayerGameModeStatsRaw(battleTag, { seasonOverride: id }).catch(() => null);
+      if (!Array.isArray(rows) || rows.length === 0) return null;
+      const games = rows.reduce((n, r) => n + (r.wins || 0) + (r.losses || 0), 0);
+      const racesByMode = new Map();
+      for (const r of rows) {
+        const set = racesByMode.get(r.gameMode) || new Set();
+        if (r.race == null) allRaces.forEach((x) => set.add(x));
+        else set.add(r.race);
+        racesByMode.set(r.gameMode, set);
       }
-      return { season: id, matchDays: [...daySet].sort(), dayCounts, peakMmr, games: all.length };
+
+      const days = new Set();
+      let peakMmr = 0;
+      await Promise.all([...racesByMode].flatMap(([mode, races]) => [...races].map(async (race) => {
+        try {
+          const url = `${API_BASE}/players/${encodeURIComponent(battleTag)}/mmr-rp-timeline?gateway=${gateway}&season=${id}&race=${race}&gameMode=${mode}`;
+          const cacheKey = `timeline-days:${battleTag.toLowerCase()}:${mode}:${race}:${id}`;
+          const data = await fetchWithCache(url, { cacheKey, ttl: TTL.MMR_TIMELINE });
+          // The timeline holds one point per day played (the day's last
+          // game), not one per game
+          for (const e of data?.mmrRpAtDates || []) {
+            days.add(e.date.slice(0, 10));
+            // Peak stays a 4v4 number: the modes' MMR scales differ
+            if (mode === GAME_MODE.FOUR_V_FOUR && e.mmr > peakMmr) peakMmr = e.mmr;
+          }
+        } catch { /* a mode with no timeline adds no days */ }
+      })));
+      if (days.size === 0 && games === 0) return null;
+      const matchDays = [...days].sort();
+      const dayCounts = Object.fromEntries(matchDays.map((d) => [d, 1]));
+      return { season: id, matchDays, dayCounts, peakMmr, games };
     }));
 
     return perSeason.filter(Boolean);
@@ -321,19 +335,24 @@ export const getPlayerLastSeasonCached = (battleTag) => cache.get(lastSeasonKey(
  * also plays 1v1, so the newest entry is only a candidate: each one is checked
  * for a 4v4 game, newest first. An active player settles on the first check.
  */
+/** Every season the player has a W3C game in (any mode), newest first */
+export const getPlayerSeasonIds = async (battleTag) => {
+  const url = `${API_BASE}/players/${encodeURIComponent(battleTag)}`;
+  const data = await fetchWithCache(url, {
+    cacheKey: `playerSeasons:${battleTag.toLowerCase()}`,
+    ttl: MEDIUM_TTL,
+  });
+  return (data?.participatedInSeasons || [])
+    .map((s) => s.id)
+    .filter((id) => id > 0)
+    .sort((a, b) => b - a);
+};
+
 export const getPlayerLastSeason = async (battleTag) => {
   const cached = getPlayerLastSeasonCached(battleTag);
   if (cached) return cached;
   try {
-    const url = `${API_BASE}/players/${encodeURIComponent(battleTag)}`;
-    const data = await fetchWithCache(url, {
-      cacheKey: `playerSeasons:${battleTag.toLowerCase()}`,
-      ttl: MEDIUM_TTL,
-    });
-    const ids = (data?.participatedInSeasons || [])
-      .map((s) => s.id)
-      .filter((id) => id > 0)
-      .sort((a, b) => b - a);
+    const ids = await getPlayerSeasonIds(battleTag);
     for (const id of ids) {
       const { count } = await getPlayerMatches(battleTag, 1, 0, id);
       if (count > 0) {
