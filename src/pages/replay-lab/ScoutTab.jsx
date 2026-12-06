@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useHistory, useLocation, Link } from "react-router-dom";
 import styled from "styled-components";
-import { PlayerSearch, CountryFlag } from "../../components/ui";
+import { PlayerSearch } from "../../components/ui";
 import PeonLoader from "../../components/PeonLoader";
+import PlayerSearchResult from "../../components/PlayerSearchResult";
 import TransitionGlyph from "../../components/replay-lab/TransitionGlyph";
 import PlaystyleReport from "../../components/replay-lab/PlaystyleReport";
 import PersonaSplit from "../../components/replay-lab/PersonaSplit";
@@ -558,42 +559,16 @@ export default function ScoutTab({ initialPlayer = null, initialProfileData = nu
             <div className="navbar-search-dropdown">
               {searchSuggestions.map((p) => {
                 const profile = profiles[p.battleTag];
-                const avatarUrl = profile?.profilePicUrl;
-                const country = profile?.country;
-                const [name, hashNum] = p.battleTag.split("#");
                 return (
-                  <button
+                  <PlayerSearchResult
                     key={p.battleTag}
-                    className="navbar-search-result"
+                    battleTag={p.battleTag}
+                    avatarUrl={profile?.profilePicUrl}
+                    country={profile?.country}
+                    raceIcon={RACE_ICON_MAP[p.race]}
+                    meta={`${p.replayCount} replays`}
                     onClick={() => { setShowDropdown(false); selectPlayer(p.battleTag); }}
-                  >
-                    <span className="navbar-search-avatar-wrap">
-                      {avatarUrl ? (
-                        <img src={avatarUrl} alt="" className="navbar-search-avatar" />
-                      ) : RACE_ICON_MAP[p.race] ? (
-                        <img src={RACE_ICON_MAP[p.race]} alt="" className="navbar-search-avatar race-fallback" />
-                      ) : (
-                        <span className="navbar-search-avatar placeholder" />
-                      )}
-                      {country && (
-                        <span className="navbar-search-flag">
-                          <CountryFlag name={country.toLowerCase()} style={{ width: 12, height: 9 }} />
-                        </span>
-                      )}
-                    </span>
-                    {RACE_ICON_MAP[p.race] && avatarUrl && (
-                      <img src={RACE_ICON_MAP[p.race]} alt="" className="navbar-search-race" />
-                    )}
-                    <span className="navbar-search-info">
-                      <span className="navbar-search-name-row">
-                        <span className="navbar-search-name">{name}</span>
-                        {hashNum && <span className="navbar-search-tag">#{hashNum}</span>}
-                      </span>
-                      <span className="navbar-search-meta">
-                        {p.replayCount} replays
-                      </span>
-                    </span>
-                  </button>
+                  />
                 );
               })}
               {/* W3C fallback results */}

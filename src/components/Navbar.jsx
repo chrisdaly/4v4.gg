@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect } from "react";
 import { Link, useLocation, useHistory } from "react-router-dom";
 import { raceMapping } from "../lib/constants";
 import { searchLadderWithFallback, getPlayerProfile, getOngoingMatches, getFinishedMatches, getLadder, getSeasons } from "../lib/api";
-import { CountryFlag, Button, PlayerSearch } from "./ui";
+import { Button, PlayerSearch } from "./ui";
+import PlayerSearchResult from "./PlayerSearchResult";
 import PeonLoader from "./PeonLoader";
 import useAdmin from "../lib/useAdmin";
 
@@ -279,49 +280,23 @@ const Navbar = () => {
                   const tag = resultTag(p);
                   const race = p.player?.race;
                   const mmr = p.player?.mmr;
-                  const wins = p.player?.wins || 0;
-                  const losses = p.player?.losses || 0;
                   const profile = profiles[tag];
-                  const avatarUrl = profile?.profilePicUrl;
-                  const country = profile?.country;
-                  const [name, hashNum] = (tag || "").split("#");
                   return (
-                    <button
+                    <PlayerSearchResult
                       key={tag}
-                      className="navbar-search-result"
-                      data-active={idx === activeIndex ? "true" : undefined}
+                      battleTag={tag}
+                      avatarUrl={profile?.profilePicUrl}
+                      country={profile?.country}
+                      raceIcon={raceMapping[race]}
+                      meta={<>
+                        <span className="navbar-search-w">{p.player?.wins || 0}W</span>
+                        <span className="navbar-search-l">{p.player?.losses || 0}L</span>
+                      </>}
+                      right={mmr != null ? `${Math.round(mmr)} MMR` : "-"}
+                      active={idx === activeIndex}
                       onMouseEnter={() => setActiveIndex(idx)}
                       onClick={() => handleResultClick(tag)}
-                    >
-                      <span className="navbar-search-avatar-wrap">
-                        {avatarUrl ? (
-                          <img src={avatarUrl} alt="" className="navbar-search-avatar" />
-                        ) : raceMapping[race] ? (
-                          <img src={raceMapping[race]} alt="" className="navbar-search-avatar race-fallback" />
-                        ) : (
-                          <span className="navbar-search-avatar placeholder" />
-                        )}
-                        {country && (
-                          <span className="navbar-search-flag">
-                            <CountryFlag name={country.toLowerCase()} style={{ width: 12, height: 9 }} />
-                          </span>
-                        )}
-                      </span>
-                      {raceMapping[race] && avatarUrl && (
-                        <img src={raceMapping[race]} alt="" className="navbar-search-race" />
-                      )}
-                      <span className="navbar-search-info">
-                        <span className="navbar-search-name-row">
-                          <span className="navbar-search-name">{name}</span>
-                          {hashNum && <span className="navbar-search-tag">#{hashNum}</span>}
-                        </span>
-                        <span className="navbar-search-meta">
-                          <span className="navbar-search-w">{wins}W</span>
-                          <span className="navbar-search-l">{losses}L</span>
-                        </span>
-                      </span>
-                      <span className="navbar-search-mmr">{mmr != null ? `${Math.round(mmr)} MMR` : "-"}</span>
-                    </button>
+                    />
                   );
                 })}
                 <div className="navbar-search-hint">

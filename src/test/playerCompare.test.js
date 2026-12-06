@@ -35,8 +35,8 @@ describe('compareWith', () => {
 describe('coPlayers', () => {
   it('lists everyone who shared a game, most games first, without me', () => {
     expect(coPlayers(matches, 'Me#1')).toEqual([
-      { battleTag: 'Ally#2', name: 'Ally', games: 3 },
-      { battleTag: 'Foe#3', name: 'Foe', games: 3 },
+      { battleTag: 'Ally#2', name: 'Ally', race: undefined, games: 3, together: 2, against: 1 },
+      { battleTag: 'Foe#3', name: 'Foe', race: undefined, games: 3, together: 0, against: 3 },
     ]);
   });
 });

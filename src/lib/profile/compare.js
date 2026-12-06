@@ -20,19 +20,26 @@ function sides(match, meLower) {
 
 /**
  * Everyone who shared a game with the player this season, most games first:
- * [{ battleTag, name, games }]. Feeds the compare picker's suggestions.
+ * [{ battleTag, name, race, games, together, against }]. `race` is from their
+ * most recent shared game. Feeds the compare picker's suggestions.
  */
 export function coPlayers(matches, meTag) {
   const meLower = lower(meTag);
   const byTag = new Map();
   for (const match of matches || []) {
-    for (const team of match?.teams || []) {
-      for (const p of team.players || []) {
-        const key = lower(p.battleTag);
-        if (!key || key === meLower) continue;
-        const row = byTag.get(key) || { battleTag: p.battleTag, name: p.name, games: 0 };
+    const s = sides(match, meLower);
+    if (!s) continue;
+    for (const [team, key] of [[s.mine, "together"], [s.theirs, "against"]]) {
+      for (const p of team?.players || []) {
+        const tag = lower(p.battleTag);
+        if (!tag || tag === meLower) continue;
+        let row = byTag.get(tag);
+        if (!row) {
+          row = { battleTag: p.battleTag, name: p.name, race: p.race, games: 0, together: 0, against: 0 };
+          byTag.set(tag, row);
+        }
         row.games += 1;
-        byTag.set(key, row);
+        row[key] += 1;
       }
     }
   }

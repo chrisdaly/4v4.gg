@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button, PlayerSearch, Skeleton } from "./ui";
 import { GameRow } from "./game/index";
-import { getPlayerSeasonMatches } from "../lib/api";
+import PlayerSearchResult from "./PlayerSearchResult";
+import { getPlayerSeasonMatches, getPlayerProfilesBatch } from "../lib/api";
+import { raceMapping } from "../lib/constants";
 import { coPlayers, compareWith } from "../lib/profile/compare";
 
 const SUGGESTIONS = 8;
@@ -50,6 +52,8 @@ export default function PlayerCompare({ battleTag, playerName, seasonId, vsTag, 
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [profiles, setProfiles] = useState(new Map());
 
   useEffect(() => {
     if (!battleTag || seasonId == null) return;
@@ -74,14 +78,36 @@ export default function PlayerCompare({ battleTag, playerName, seasonId, vsTag, 
   );
 
   const q = query.trim().toLowerCase();
-  const suggestions = q
-    ? candidates.filter((c) => c.battleTag.toLowerCase().includes(q)).slice(0, SUGGESTIONS)
-    : candidates.slice(0, SUGGESTIONS);
+  const suggestions = useMemo(
+    () => (q ? candidates.filter((c) => c.battleTag.toLowerCase().includes(q)) : candidates).slice(0, SUGGESTIONS),
+    [candidates, q]
+  );
+  useEffect(() => { setActiveIndex(0); }, [q]);
+
+  // Avatars and flags for the visible suggestions, one batched call
+  const suggestionKey = suggestions.map((c) => c.battleTag).join(",");
+  useEffect(() => {
+    if (!open || !suggestionKey) return;
+    let live = true;
+    getPlayerProfilesBatch(suggestionKey.split(",")).then((m) => {
+      if (live) setProfiles((prev) => new Map([...prev, ...m]));
+    });
+    return () => { live = false; };
+  }, [open, suggestionKey]);
 
   const pick = (tag) => {
     onVsChange(tag);
     setQuery("");
     setOpen(false);
+  };
+
+  const onKeyDown = (e) => {
+    const n = suggestions.length;
+    if (e.key === "Escape") { setOpen(false); e.currentTarget.blur(); return; }
+    if (!n) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActiveIndex((i) => (i + 1) % n); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setOpen(true); setActiveIndex((i) => (i - 1 + n) % n); }
+    else if (e.key === "Enter") { e.preventDefault(); pick(suggestions[Math.min(activeIndex, n - 1)].battleTag); }
   };
 
   const shared = result
@@ -105,25 +131,32 @@ export default function PlayerCompare({ battleTag, playerName, seasonId, vsTag, 
             onFocus={() => setOpen(true)}
             onBlur={() => setTimeout(() => setOpen(false), 150)}
             onClear={() => setQuery("")}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && suggestions[0]) pick(suggestions[0].battleTag);
-              if (e.key === "Escape") setOpen(false);
-            }}
+            onKeyDown={onKeyDown}
             $width="240px"
           />
           {open && matches && (
-            <ul className="player-compare-suggest" role="listbox">
+            <div className="navbar-search-dropdown player-compare-suggest" role="listbox">
               {suggestions.length === 0 ? (
-                <li className="player-compare-suggest-empty">No shared games this season</li>
-              ) : suggestions.map((c) => (
-                <li key={c.battleTag}>
-                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(c.battleTag)}>
-                    <span className="compare-sugg-name">{c.name}</span>
-                    <span className="compare-sugg-games">{c.games}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                <p className="player-compare-suggest-empty">No shared games this season</p>
+              ) : suggestions.map((c, idx) => {
+                const profile = profiles.get(c.battleTag);
+                return (
+                  <PlayerSearchResult
+                    key={c.battleTag}
+                    battleTag={c.battleTag}
+                    avatarUrl={profile?.profilePicUrl}
+                    country={profile?.country}
+                    raceIcon={raceMapping[c.race]}
+                    meta={<span className="navbar-search-wl">{c.together} with · {c.against} vs</span>}
+                    right={`${c.games} game${c.games === 1 ? "" : "s"}`}
+                    active={idx === activeIndex}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => pick(c.battleTag)}
+                  />
+                );
+              })}
+            </div>
           )}
         </div>
       </div>
