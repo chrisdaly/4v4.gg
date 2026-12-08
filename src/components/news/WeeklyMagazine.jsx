@@ -5,7 +5,7 @@ import { FiRefreshCw, FiX, FiPlus, FiMenu, FiShare2, FiCamera, FiImage, FiMove, 
 import html2canvas from "html2canvas";
 import ChatContext from "../ChatContext";
 import ChatMessage from "../chat/ChatMessage";
-import QuoteBlock from "../chat/QuoteBlock";
+import QuoteBlock, { quoteGroupsFromStrings } from "../chat/QuoteBlock";
 import { WeekTrend, MostTalkedAbout } from "./WeekPulse";
 import { fetchAndCacheProfile } from "../../lib/profileCache";
 import useAdmin from "../../lib/useAdmin";
@@ -484,8 +484,35 @@ const TopicPills = ({ topics, editorial }) => {
   );
 };
 
+/**
+ * A story's quotes rendered like the /chat stream (ChatMessage feed
+ * variant): avatar, flag and name per speaker, upright serif lines.
+ * Quotes carry names only, so the tag and profile come from the issue's
+ * name map. Takes "Name: text" strings.
+ */
+const StoryQuotes = ({ quotes, nameToTag, profiles, className = "mg-story-quotes" }) => {
+  if (!quotes || quotes.length === 0) return null;
+  return (
+    <div className={className}>
+      {quoteGroupsFromStrings(quotes).map((g, i) => {
+        const name = g.author.userName;
+        const tag = name ? nameToTag?.get(name) : null;
+        const profile = tag ? profiles?.get(tag) : null;
+        return (
+          <ChatMessage
+            key={i}
+            variant="feed"
+            group={{ author: { userName: name, battleTag: tag || undefined }, lines: g.lines }}
+            meta={{ avatarUrl: profile?.pic, countryCode: profile?.country }}
+          />
+        );
+      })}
+    </div>
+  );
+};
+
 /** Big lead story - headline + attributed pull quotes */
-const FeatureStory = ({ lead, quotes, curated, nameToTag, editorial }) => {
+const FeatureStory = ({ lead, quotes, curated, nameToTag, profiles, editorial }) => {
   if (!lead) return null;
 
   // Show all quotes from the lead story (already scoped to first item)
@@ -521,7 +548,7 @@ const FeatureStory = ({ lead, quotes, curated, nameToTag, editorial }) => {
             browserProps={primaryTag ? { statKey: "DRAMA", battleTag: primaryTag, editorial, label: primaryName, text: lead } : null}
           />
         ) : (
-          <QuoteBlock quotes={attributed} marginTop="var(--space-4)" />
+          <StoryQuotes quotes={attributed} nameToTag={nameToTag} profiles={profiles} />
         )}
       </div>
     </section>
@@ -529,7 +556,7 @@ const FeatureStory = ({ lead, quotes, curated, nameToTag, editorial }) => {
 };
 
 /** Secondary stories grid - sub-drama + highlights + bans */
-const StoriesGrid = ({ stories, highlights, bans, nameToTag, editorial }) => {
+const StoriesGrid = ({ stories, highlights, bans, nameToTag, profiles, editorial }) => {
   // highlights & bans are now pre-parsed arrays (from useDigestData)
   const highlightItems = highlights || [];
   const banRows = bans || [];
@@ -580,9 +607,10 @@ const StoriesGrid = ({ stories, highlights, bans, nameToTag, editorial }) => {
   return (
     <section className="mg-section mg-stories reveal" style={{ "--delay": "0.14s" }}>
       {/* An issue is one lead and three briefs, so the briefs run across.
-          Older issues still carry highlights and bans, and keep the two
-          columns those were written for. */}
-      <div className={`mg-stories-grid${highlightItems.length === 0 && banRows.length === 0 ? " mg-stories-grid--wide" : ""}`}>
+          Older issues still carry highlights, and keep the two columns
+          those were written for. Bans only render at the desk, so outside
+          it they do not hold the second column open. */}
+      <div className={`mg-stories-grid${highlightItems.length === 0 && (banRows.length === 0 || !editorial) ? " mg-stories-grid--wide" : ""}`}>
         {/* Left column: drama sub-stories */}
         {stories.length > 0 && (
           <div className="mg-stories-col">
@@ -616,16 +644,11 @@ const StoriesGrid = ({ stories, highlights, bans, nameToTag, editorial }) => {
                     ) : (
                       <span className="mg-brief-body">{highlightNames(item.summary.trim(), nameToTag)}</span>
                     )}
-                    {item.quotes.length > 0 && (
-                      <div className="mg-highlight-quotes">
-                        {item.quotes.map((q, qi) => (
-                          <p key={qi} className="mg-highlight-quote">
-                            {q.speaker && <span className="mg-highlight-speaker">{q.speaker}:</span>}
-                            {" "}{q.text}
-                          </p>
-                        ))}
-                      </div>
-                    )}
+                    <StoryQuotes
+                      quotes={item.quotes.map((q) => (q.speaker ? `${q.speaker}: ${q.text}` : q.text))}
+                      nameToTag={nameToTag}
+                      profiles={profiles}
+                    />
                     {editorial && (
                       <QuoteBrowser
                         text={`${item.summary} ${item.quotes.map(q => `"${q.speaker}: ${q.text}"`).join(" ")}`}
@@ -2846,6 +2869,7 @@ const WeeklyMagazine = ({ weekParam, isAdmin = false, apiKey = "" }) => {
           quotes={dramaQuotes}
           curated={leadDrama?.quotes?.length > 0}
           nameToTag={knownNames}
+          profiles={profiles}
           editorial={editorialProps}
         />
       )}
@@ -2861,6 +2885,7 @@ const WeeklyMagazine = ({ weekParam, isAdmin = false, apiKey = "" }) => {
         highlights={digestData.narrative.highlights}
         bans={digestData.narrative.bans}
         nameToTag={knownNames}
+        profiles={profiles}
         editorial={showEditControls ? {
           deleteItem: ed.handleDeleteItem,
           reorderItem: ed.handleReorderItem,
