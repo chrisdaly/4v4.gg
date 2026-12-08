@@ -7,7 +7,6 @@ import useAdmin from "../lib/useAdmin";
 import { PageLayout } from "../components/PageLayout";
 import { PageHero, Button } from "../components/ui";
 import IssueCover from "../components/news/IssueCover";
-import QuoteWall from "../components/news/QuoteWall";
 import QuotePicker from "../components/news/QuotePicker";
 import { issueNumber, isLive } from "../lib/news/issueRules";
 import { formatDigestLabel, formatDigestDay, extractTeaser } from "../lib/digestUtils";
@@ -115,7 +114,7 @@ const NewsIndex = ({ isAdmin, adminKey: rawAdminKey }) => {
       <PageHero
         eyebrow="4v4.gg News"
         title="The Digest"
-        lead="What the 4v4 ladder said this week, picked from W3Champions chat, plus weekly roundups and daily recaps."
+        lead="Weekly roundups and daily recaps of the 4v4 ladder, written from W3Champions chat."
         lg
       />
       {issues && (
@@ -147,8 +146,6 @@ const NewsIndex = ({ isAdmin, adminKey: rawAdminKey }) => {
     <PageLayout maxWidth="1200px" bare header={newsHeader}>
       <div style={{ maxWidth: 1200, margin: '0 auto' }}>
       {isAdmin && <QuotePicker adminKey={adminKey} picked={quotes} onChange={loadQuotes} />}
-
-      <QuoteWall quotes={quotes} />
 
       {draftWeeklies.length > 0 && (
         <section className="nw-section" data-draft-issues>
