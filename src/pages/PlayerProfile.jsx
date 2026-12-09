@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useReducer, useMemo, useRef } from "react";
 import { Link, useHistory, useLocation } from "react-router-dom";
-import { CountryFlag, Select, Button, PlayerSearch, Delta, PageNav, Skeleton, SkeletonCircle } from "../components/ui";
+import { CountryFlag, RaceIcon, Select, Button, PlayerSearch, Delta, PageNav, Skeleton, SkeletonCircle } from "../components/ui";
 import { findPlayerInOngoingMatches } from "../lib/utils";
 import { getPlayerProfile, getPlayerTimelineMerged, getPlayerProfilesBatch, getPlayerMatches, getPlayerSeasonMatches, getMatchMvps, getPlayerGameModeStatsRaw, pickModeRow, toModeStats, searchLadder, getLadder, getLeagueDivisions } from "../lib/api";
 import { cache } from "../lib/cache";
@@ -25,7 +25,6 @@ import {
   PROFILE_RULES,
   playerMatchLite,
   weeklyMentions,
-  featuredIn,
   smurfFlag,
 } from "../lib/profile/storyline";
 import MmrRangeBar from "../components/MmrRangeBar";
@@ -1070,6 +1069,10 @@ const PlayerProfile = () => {
     if (diffHours < 24) return `${diffHours}h ago`;
     return `${diffDays}d ago`;
   })();
+  // A profile message of only punctuation ("-") is no message
+  const bioMessage = profileMessage && /[\p{L}\p{N}]/u.test(profileMessage) ? profileMessage : null;
+  // Nor is a home page that is not an address ("-")
+  const bioHomePage = homePage && /\w\.\w/.test(homePage) ? homePage : null;
   // Say so when the last game was not 4v4, or the number looks like a 4v4 one
   const lastSeenMode =
     lastSeenMatch?.gameMode && lastSeenMatch.gameMode !== GAME_MODE.FOUR_V_FOUR
@@ -1095,13 +1098,10 @@ const PlayerProfile = () => {
   // Storyline: the header tags and the issues that feature this player
   const seasonPeak = seasonMmrs.length > 0 ? Math.max(...seasonMmrs) : null;
   const atPeak = Boolean(playerData?.mmr && seasonPeak && playerData.mmr >= seasonPeak);
-  const featured = featuredIn(weeklies, playerName);
   const issueMentions = weeklyMentions(weeklies, playerName, 5);
   const smurf = smurfFlag(weeklies, battleTag);
   const storyTags = [];
-  if (smurf) storyTags.push({ key: "smurf", tone: "red", text: "Smurf alert", href: `/news?week=${smurf.week_start}` });
   if (atPeak) storyTags.push({ key: "peak", tone: "gold", text: "At season peak", href: "#season-mmr" });
-  if (featured) storyTags.push({ key: "featured", tone: "white", text: `Featured in No. ${featured.issueNo}`, href: `/news?week=${featured.week_start}` });
   // Render news snippet, replacing W/L streaks with FormDots
   const WL_RE = /[WL]{4,}/g;
   const renderSnippet = (text) => {
@@ -1130,6 +1130,7 @@ const PlayerProfile = () => {
             <div className="hd-info">
               <div className="hd-name-row">
                 <span className="hd-name">{playerName}</span>
+                {mostPlayedRace != null && <RaceIcon race={mostPlayedRace} className="hd-name-race" />}
                 {ongoingGame && <GiCrossedSwords className="in-game-icon" title="In Game" />}
                 {isStreaming && twitchName && (
                   <a
@@ -1145,41 +1146,32 @@ const PlayerProfile = () => {
               </div>
               {playerData && (
                 <>
-                  <div className="hd-primary-row">
-                    {ladderStanding?.playerRank > 0 && (
-                      <span className="hd-rank">#{ladderStanding.playerRank}</span>
-                    )}
-                    <span className="hd-mmr">{playerData.mmr?.toLocaleString('en-US')}</span>
-                    <span className="hd-mmr-label">{playerData.arrangedOnly ? "4v4 · AT" : "4v4"}</span>
+                  <div className="hd-mmr-row">
+                    <span className="hd-mmr" title={playerData.arrangedOnly ? "From arranged-team games only" : undefined}>{playerData.mmr?.toLocaleString('en-US')}</span>
+                    <span className="hd-unit">MMR</span>
+                    {ladderStanding?.playerRank > 0 && <span className="hd-unit hd-rank-small">#{ladderStanding.playerRank}</span>}
                     {soloStats && (
                       <span
-                        className="hd-solo-primary"
-                        title={soloStats.season ? `Solo ladder standing, season ${soloStats.season}, ${soloStats.games} games` : `Solo ladder standing this season, ${soloStats.games} games`}
+                        className="hd-solo"
+                        title={`${soloPercentile ? `${soloPercentile}, ` : ""}${soloStats.games} solo games${soloStats.season ? `, season ${soloStats.season}` : ""}`}
                       >
-                        <span className="hd-mmr hd-mmr--solo">{soloStats.mmr.toLocaleString('en-US')}</span>
-                        <span className="hd-mmr-label">{soloStats.season ? `Solo · S${soloStats.season}` : "Solo"}</span>
-                        {soloPercentile && <span className="hd-solo-pct">{soloPercentile}</span>}
+                        <span className="hd-solo-mmr">{soloStats.mmr.toLocaleString('en-US')}</span>
+                        <span className="hd-unit">{soloStats.season ? `solo, season ${soloStats.season}` : "solo"}</span>
                       </span>
                     )}
                   </div>
-                  <div className="hd-meta-row">
-                    <span className="hd-wins">{playerData.wins}W</span>
-                    <span className="hd-losses">– {playerData.losses}L</span>
-                    <span className="hd-sep">·</span>
-                    <span className="hd-winrate">{winrate}%</span>
-                  </div>
-                  {totalGames && (
-                    <div className="hd-games-row">
-                      <span className="hd-games">{totalGames.toLocaleString()} games</span>
-                    </div>
-                  )}
-                  {lastSeen && (
-                    <div className="hd-footer-row">
-                      <span className="hd-lastseen-inline">
-                        Last seen <strong>{lastSeen}</strong>
-                        {lastSeenMode && <span className="hd-lastseen-mode"> in {lastSeenMode}</span>}
+                  <div className="hd-line hd-record-row">
+                    <span><span className="hd-wins">{playerData.wins}</span>–<span className="hd-losses">{playerData.losses}</span></span>
+                    {seasonMmrs.length > 2 && (
+                      <span className="hd-trend" title="MMR this season">
+                        <MmrSparkline data={seasonMmrs} width={140} height={22} strokeWidth={1.5} />
                       </span>
-                    </div>
+                    )}
+                  </div>
+                  {smurf && (
+                    <Link to={`/news?week=${smurf.week_start}`} className="hd-note hd-note--smurf" data-story-tag="smurf">
+                      Flagged as a likely smurf in No. {smurf.issueNo}
+                    </Link>
                   )}
                 </>
               )}
@@ -1207,15 +1199,15 @@ const PlayerProfile = () => {
             </div>
           </div>
 
-          {(homePage || profileMessage) && (
+          {(bioHomePage || bioMessage) && (
             <div className="hd-bio">
-              {profileMessage && (
-                <p className="hd-quote">{profileMessage}</p>
+              {bioMessage && (
+                <p className="hd-quote">{bioMessage}</p>
               )}
-              {homePage && (
+              {bioHomePage && (
                 <div className="hd-bio-meta">
-                  <a href={homePage} target="_blank" rel="noopener noreferrer" className="hd-bio-link">
-                    {homePage.replace(/^https?:\/\//, '')}
+                  <a href={bioHomePage} target="_blank" rel="noopener noreferrer" className="hd-bio-link">
+                    {bioHomePage.replace(/^https?:\/\//, '')}
                   </a>
                 </div>
               )}

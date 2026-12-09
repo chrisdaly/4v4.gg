@@ -8030,12 +8030,92 @@ a.neighbor-name:hover {
   gap: var(--space-2) var(--space-3);
 }
 
-.hd-solo-primary {
+/* Who someone is in one glance. Numbers in the mono face, words in the
+   body serif, no capitals: name and race, then the 4v4 MMR big with solo
+   beside it smaller and muted, then short plain lines underneath. */
+.hd-name-race {
+  width: 22px;
+  height: 22px;
+  opacity: 0.9;
+}
+
+.hd-mmr-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-1);
+}
+
+.hd-mmr-row .hd-mmr {
+  font-size: var(--text-xl);
+}
+
+.hd-rank-small {
+  font-family: var(--font-mono);
+  color: var(--grey-mid);
+}
+
+/* The season's MMR as a line beside the number: where they are, and which
+   way they are heading */
+.hd-record-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.hd-trend {
+  display: inline-flex;
+  opacity: 0.85;
+}
+
+.hd-line .hd-wins,
+.hd-line .hd-losses {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.hd-unit {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--grey-light);
+}
+
+.hd-solo {
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-2);
-  padding-left: var(--space-3);
-  border-left: 1px solid var(--grey-dark);
+  margin-left: var(--space-6);
+}
+
+.hd-solo .hd-solo-mmr {
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  color: rgba(120, 190, 205, 0.85);
+}
+
+.hd-line {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--grey-light);
+}
+
+.hd-note {
+  align-self: flex-start;
+  margin-top: var(--space-1);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--gold);
+  text-decoration: none;
+}
+
+.hd-note:hover {
+  text-decoration: underline;
+}
+
+.hd-note--smurf {
+  color: var(--red);
 }
 
 .hd-mmr.hd-mmr--solo {
@@ -8114,7 +8194,11 @@ a.neighbor-name:hover {
 .hd-footer-row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--grey-mid);
 }
 
 .hd-lastseen-inline {
