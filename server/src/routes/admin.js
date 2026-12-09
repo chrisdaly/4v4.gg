@@ -804,6 +804,19 @@ router.post('/weekly-digest/:weekStart/set', requireApiKey, (req, res) => {
   if (stats && typeof stats === 'object') {
     updateWeeklyStats(weekStart, stats);
   }
+  // The site renders a live issue from digest_json, which was only rebuilt on
+  // publish, so edits to a live issue never reached readers (Nov 30: three
+  // stories added after publishing were missing until it was republished).
+  const saved = getWeeklyDigest(weekStart);
+  if (saved?.published) {
+    try {
+      const savedStats = saved.stats ? JSON.parse(saved.stats) : {};
+      const clips = saved.clips ? JSON.parse(saved.clips) : [];
+      updateWeeklyDigestJson(weekStart, JSON.stringify(digestToJSON(digest, { weekStart, weekEnd: end, stats: savedStats, clips })));
+    } catch (err) {
+      console.warn('[Set] digest_json rebuild failed:', err.message);
+    }
+  }
   res.json({ ok: true, weekStart, weekEnd: end });
 });
 
