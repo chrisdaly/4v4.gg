@@ -8051,6 +8051,51 @@ a.neighbor-name:hover {
   font-size: var(--text-xl);
 }
 
+/* Their Twitch channel, grey while offline, purple and "Live" when on */
+.hd-name-row a.hd-twitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: var(--space-2);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--grey-light) !important;
+  text-decoration: none;
+}
+
+.hd-name-row a.hd-twitch:not(.hd-twitch--live) {
+  opacity: 0.7;
+}
+
+.hd-name-row a.hd-twitch:not(.hd-twitch--live):hover {
+  opacity: 1;
+}
+
+.hd-name-row a.hd-twitch span {
+  color: inherit !important;
+  font: inherit;
+}
+
+.hd-name-row .hd-twitch svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor !important;
+  color: currentColor !important;
+}
+
+.hd-name-row a.hd-twitch:hover {
+  color: var(--white, #fff) !important;
+}
+
+.hd-name-row a.hd-twitch--live {
+  color: var(--twitch-purple) !important;
+}
+
+.hd-name-row a.hd-twitch--live:hover {
+  color: var(--twitch-purple);
+  text-decoration: underline;
+}
+
 .hd-rank-small {
   font-family: var(--font-mono);
   color: var(--grey-mid);

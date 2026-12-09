@@ -1132,15 +1132,16 @@ const PlayerProfile = () => {
                 <span className="hd-name">{playerName}</span>
                 {mostPlayedRace != null && <RaceIcon race={mostPlayedRace} className="hd-name-race" />}
                 {ongoingGame && <GiCrossedSwords className="in-game-icon" title="In Game" />}
-                {isStreaming && twitchName && (
+                {twitchName && (
                   <a
                     href={`https://twitch.tv/${twitchName}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="twitch-link"
-                    title={streamInfo?.title || "Live on Twitch"}
+                    className={`hd-twitch${isStreaming ? " hd-twitch--live" : ""}`}
+                    title={isStreaming ? (streamInfo?.title || "Live on Twitch") : `twitch.tv/${twitchName}, offline`}
                   >
-                    <FaTwitch className="twitch-icon" style={{ fill: 'var(--twitch-purple)' }} />
+                    <FaTwitch aria-hidden="true" />
+                    <span>{isStreaming ? "Live" : twitchName}</span>
                   </a>
                 )}
               </div>
