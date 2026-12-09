@@ -1162,7 +1162,11 @@ const PlayerProfile = () => {
                     )}
                   </div>
                   <div className="hd-line hd-record-row">
-                    <span><span className="hd-wins">{playerData.wins}</span>–<span className="hd-losses">{playerData.losses}</span></span>
+                    <span className="hd-wl">
+                      <span className="hd-wins">{playerData.wins}W</span>
+                      <span className="hd-losses">{playerData.losses}L</span>
+                      <span className="hd-winpct">{winrate}%</span>
+                    </span>
                     {seasonMmrs.length > 2 && (
                       <span className="hd-trend" title="MMR this season">
                         <MmrSparkline data={seasonMmrs} width={140} height={22} strokeWidth={1.5} />
@@ -1170,8 +1174,8 @@ const PlayerProfile = () => {
                     )}
                   </div>
                   {smurf && (
-                    <Link to={`/news?week=${smurf.week_start}`} className="hd-note hd-note--smurf" data-story-tag="smurf">
-                      Flagged as a likely smurf in No. {smurf.issueNo}
+                    <Link to={`/news?week=${smurf.week_start}`} className="hd-note hd-note--smurf" data-story-tag="smurf" title={`Flagged in No. ${smurf.issueNo}`}>
+                      Likely smurf
                     </Link>
                   )}
                 </>
