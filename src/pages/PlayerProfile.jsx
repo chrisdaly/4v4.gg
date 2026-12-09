@@ -24,9 +24,9 @@ import { getPlayerAllSeasonActivity, getPlayerLastSeason, getPlayerLastSeasonCac
 import {
   PROFILE_RULES,
   playerMatchLite,
-  activeStreak,
   weeklyMentions,
   featuredIn,
+  smurfFlag,
 } from "../lib/profile/storyline";
 import MmrRangeBar from "../components/MmrRangeBar";
 import MmrSparkline from "../components/MmrSparkline";
@@ -553,7 +553,21 @@ const PlayerProfile = () => {
     const stats = await getPlayerGameModeStatsRaw(battleTag, {
       seasonOverride: selectedSeason,
     }).catch(() => null);
-    const fourVsFourStats = pickModeRow(stats, GAME_MODE.FOUR_V_FOUR);
+    // A player who has only queued in arranged teams has no random-team row.
+    // W3C keeps one arranged row per team, so add them up and show the
+    // strongest team's rating rather than leave the header empty.
+    let fourVsFourStats = pickModeRow(stats, GAME_MODE.FOUR_V_FOUR);
+    if (!fourVsFourStats && Array.isArray(stats)) {
+      const teams = stats.filter((r) => r?.gameMode === GAME_MODE.ARRANGED_FOUR && (r.wins || 0) + (r.losses || 0) > 0);
+      if (teams.length > 0) {
+        fourVsFourStats = {
+          ...teams.reduce((a, b) => ((b.mmr || 0) > (a.mmr || 0) ? b : a)),
+          wins: teams.reduce((n, r) => n + (r.wins || 0), 0),
+          losses: teams.reduce((n, r) => n + (r.losses || 0), 0),
+          arrangedOnly: true,
+        };
+      }
+    }
     if (!fourVsFourStats || latestReq.current !== reqId) return null;
     // 1v1 and 2v2 ride along in the same response, so the header's solo line
     // and the history mode filter cost no extra request. Spread rather than
@@ -563,6 +577,15 @@ const PlayerProfile = () => {
       solo: toModeStats(pickModeRow(stats, GAME_MODE.ONE_V_ONE)),
       twos: toModeStats(pickModeRow(stats, GAME_MODE.TWO_V_TWO)),
     };
+    // No solo standing this season: fall back to last season's, labelled as
+    // such. One extra request, only for players without a current solo row.
+    const seasonNow = selectedSeason || currentSeason;
+    if ((!withModes.solo || withModes.solo.games < SOLO_MIN_GAMES) && seasonNow > 1) {
+      const prev = await getPlayerGameModeStatsRaw(battleTag, { seasonOverride: seasonNow - 1 }).catch(() => null);
+      const prevSolo = toModeStats(pickModeRow(prev, GAME_MODE.ONE_V_ONE));
+      if (prevSolo && prevSolo.games >= SOLO_MIN_GAMES) withModes.solo = { ...prevSolo, season: seasonNow - 1 };
+    }
+    if (latestReq.current !== reqId) return null;
     updateState({
       playerData: withModes,
       totalMatches: (fourVsFourStats.wins || 0) + (fourVsFourStats.losses || 0),
@@ -1070,16 +1093,13 @@ const PlayerProfile = () => {
   const totalPages = Math.ceil((sortedMatches ? filteredMatches.length : historyTotal) / GAMES_PER_PAGE);
 
   // Storyline: the header tags and the issues that feature this player
-  const newestFirst = [...seasonLite].sort((a, b) => new Date(b.endTime) - new Date(a.endTime));
-  const streak = activeStreak(newestFirst);
   const seasonPeak = seasonMmrs.length > 0 ? Math.max(...seasonMmrs) : null;
   const atPeak = Boolean(playerData?.mmr && seasonPeak && playerData.mmr >= seasonPeak);
   const featured = featuredIn(weeklies, playerName);
   const issueMentions = weeklyMentions(weeklies, playerName, 5);
+  const smurf = smurfFlag(weeklies, battleTag);
   const storyTags = [];
-  if (streak.length >= PROFILE_RULES.streakTag) {
-    storyTags.push({ key: "streak", tone: streak.won ? "green" : "red", text: `${streak.length}${streak.won ? "W" : "L"} streak`, href: "#match-history" });
-  }
+  if (smurf) storyTags.push({ key: "smurf", tone: "red", text: "Smurf alert", href: `/news?week=${smurf.week_start}` });
   if (atPeak) storyTags.push({ key: "peak", tone: "gold", text: "At season peak", href: "#season-mmr" });
   if (featured) storyTags.push({ key: "featured", tone: "white", text: `Featured in No. ${featured.issueNo}`, href: `/news?week=${featured.week_start}` });
   // Render news snippet, replacing W/L streaks with FormDots
@@ -1126,11 +1146,21 @@ const PlayerProfile = () => {
               {playerData && (
                 <>
                   <div className="hd-primary-row">
-                    {ladderStanding && (
+                    {ladderStanding?.playerRank > 0 && (
                       <span className="hd-rank">#{ladderStanding.playerRank}</span>
                     )}
                     <span className="hd-mmr">{playerData.mmr?.toLocaleString('en-US')}</span>
-                    <span className="hd-mmr-label">MMR</span>
+                    <span className="hd-mmr-label">{playerData.arrangedOnly ? "4v4 · AT" : "4v4"}</span>
+                    {soloStats && (
+                      <span
+                        className="hd-solo-primary"
+                        title={soloStats.season ? `Solo ladder standing, season ${soloStats.season}, ${soloStats.games} games` : `Solo ladder standing this season, ${soloStats.games} games`}
+                      >
+                        <span className="hd-mmr hd-mmr--solo">{soloStats.mmr.toLocaleString('en-US')}</span>
+                        <span className="hd-mmr-label">{soloStats.season ? `Solo · S${soloStats.season}` : "Solo"}</span>
+                        {soloPercentile && <span className="hd-solo-pct">{soloPercentile}</span>}
+                      </span>
+                    )}
                   </div>
                   <div className="hd-meta-row">
                     <span className="hd-wins">{playerData.wins}W</span>
@@ -1141,15 +1171,6 @@ const PlayerProfile = () => {
                   {totalGames && (
                     <div className="hd-games-row">
                       <span className="hd-games">{totalGames.toLocaleString()} games</span>
-                    </div>
-                  )}
-                  {soloStats && (
-                    <div className="hd-solo-row" title="Solo ladder standing this season">
-                      <span className="hd-solo-label">Solo</span>
-                      <span className="hd-solo-mmr">{soloStats.mmr.toLocaleString('en-US')}</span>
-                      {soloPercentile && <span className="hd-solo-pct">{soloPercentile}</span>}
-                      <span className="hd-sep">·</span>
-                      <span className="hd-solo-games">{soloStats.games} games</span>
                     </div>
                   )}
                   {lastSeen && (

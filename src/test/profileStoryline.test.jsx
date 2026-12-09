@@ -3,7 +3,7 @@ import React from 'react';
 import { render, screen, cleanup } from '@testing-library/react';
 import {
   PROFILE_RULES, playerMatchLite, activeStreak, longestWinStreak,
-  weeklyMentions, featuredIn, weeklyCounts, inactiveGaps, gapLabel,
+  weeklyMentions, featuredIn, smurfFlag, weeklyCounts, inactiveGaps, gapLabel,
 } from '../lib/profile/storyline';
 import ActivityOverTime from '../components/ActivityOverTime';
 import SeasonHistoryBars from '../components/SeasonHistoryBars';
@@ -53,6 +53,16 @@ describe('storyline helpers', () => {
     expect(featuredIn(weeklies, 'Serein')).toEqual({ week_start: '2026-03-23', issueNo: 3, section: 'WINNER' });
     expect(featuredIn(weeklies, 'Nobody')).toBeNull();
     expect(weeklyMentions(weeklies, 'CaSpEND')[0].snippet).toBe('CaSpEND lost it after Mogul went AFK');
+  });
+
+  it('finds the issue that flagged an account as a smurf, and nobody else', () => {
+    const weeklies = [
+      { week_start: '2026-11-30', digest: 'NEW_BLOOD: Poppy#22165 debuted at 1863 MMR (16 games, 56% WR) first:2026-12-05 smurf; Knuffy#21436 debuted at 1417 MMR (3 games, 33% WR) first:2026-12-01' },
+      { week_start: '2026-11-23', digest: 'RECAP: quiet' },
+    ];
+    expect(smurfFlag(weeklies, 'Poppy#22165')).toEqual({ week_start: '2026-11-30', issueNo: 2 });
+    expect(smurfFlag(weeklies, 'Knuffy#21436')).toBeNull();
+    expect(smurfFlag(weeklies, 'Poppy#2216')).toBeNull();
   });
 
   it('turns day counts into weekly counts and finds inactive stretches of 3+ weeks', () => {

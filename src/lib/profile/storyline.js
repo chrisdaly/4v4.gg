@@ -96,6 +96,27 @@ export function weeklyMentions(weeklies, playerName, limit = 5) {
   return out;
 }
 
+/**
+ * The latest issue that flagged this account as a likely smurf: its New
+ * Blood entry ends " smurf" (set by hand after a check). Returns
+ * { week_start, issueNo } or null.
+ */
+export function smurfFlag(weeklies, battleTag) {
+  if (!battleTag) return null;
+  const tag = battleTag.toLowerCase();
+  for (const w of weeklies || []) {
+    if (!w?.digest) continue;
+    const sec = parseDigestSections(w.digest).find((s) => s.key === "NEW_BLOOD");
+    if (!sec) continue;
+    const hit = sec.content.split(/;\s*/).some((e) => {
+      const t = e.trim().toLowerCase();
+      return t.startsWith(`${tag} `) && /\ssmurf$/.test(t);
+    });
+    if (hit) return { week_start: w.week_start, issueNo: issueNumber(weeklies, w.week_start) };
+  }
+  return null;
+}
+
 /** The latest issue that features the player, for the header tag. */
 export function featuredIn(weeklies, playerName) {
   const [first] = weeklyMentions(weeklies, playerName, 1);
