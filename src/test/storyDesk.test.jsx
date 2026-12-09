@@ -374,6 +374,8 @@ describe('pairs, upsets and feats', () => {
     match_id: id, date, map_name: `(4)${map}`,
     team1_tags: t1.join(','), team2_tags: t2.join(','),
     team1_won: won ? 1 : 0, team1_avg_mmr: a1, team2_avg_mmr: a2,
+    // every player rated, at the team's average
+    team1_mmrs: t1.map(() => a1).join(','), team2_mmrs: t2.map(() => a2).join(','),
   });
 
   it('finds who queues together and what their record is', async () => {
@@ -405,6 +407,14 @@ describe('pairs, upsets and feats', () => {
     expect(out).toContain('350 MMR gap');
     expect(out).toContain('beat favorites (avg 1900 MMR)');
     expect(upsetFrom(ms, { minGap: 500 })).toBeNull();
+  });
+
+  it('skips a game where a player has no rating, as arranged teams come back from W3C', async () => {
+    const { upsetFrom } = await import('../../server/src/weeklyStats.js');
+    // Nov 30: one solo 2350 stood in for a whole 3-stack, a "415 MMR upset"
+    const stack = { ...match('s', '2026-11-30', 'Arathor', ['A#1', 'B#2', 'C#3', 'D#4'], ['E#5', 'F#6', 'G#7', 'H#8'], true, 1933, 2350),
+      team2_mmrs: '2350,0,0,0' };
+    expect(upsetFrom([stack], { minGap: 100 })).toBeNull();
   });
 
   it('reads a feats line back, pulling out the match id to link', async () => {

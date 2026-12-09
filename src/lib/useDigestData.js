@@ -358,7 +358,11 @@ export default function useDigestData({ weekly, isEditorial, draft }) {
     return parseDigestSections(source);
   }, [weekly, isEditorial, draft]);
 
-  const hasJSON = !isEditorial && weekly?.digestJson?.version === 1;
+  // The relay's parsed copy (digestJson) lags the text: it is rebuilt only
+  // on publish and its parser misses newer sections, which glued the Nov 30
+  // hero-slayer line onto the hero list and dropped a team stack. The text
+  // is what was written and reviewed, so read it whenever it is there.
+  const hasJSON = !isEditorial && !weekly?.digest && weekly?.digestJson?.version === 1;
 
   const digestData = useMemo(() => {
     if (hasJSON) {

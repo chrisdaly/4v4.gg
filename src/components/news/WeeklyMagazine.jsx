@@ -30,7 +30,7 @@ import useDragReorder from "../../lib/useDragReorder";
 import useWeekDailies from "../../lib/news/useWeekDailies";
 import { quoteOfTheDay } from "../../lib/home/quoteOfTheDay";
 import { spotlightVerdict, streakDistributionVerdict, newBloodPasses, stackPasses, issueNumber, issueDateRange, neighbourIssues, dayByDay, SECTION_RULES } from "../../lib/news/issueRules";
-import { LedeSection, QuoteOfWeek, DayByDay, IssueNav, LeftOut } from "./IssueParts";
+import { LedeSection, DayByDay, IssueNav, LeftOut } from "./IssueParts";
 import { MmrComparison } from "../MmrComparison";
 import { readDaily, readMmr, findRun } from "../../lib/news/storyDesk";
 import "../../styles/pages/Magazine.css";
@@ -2880,11 +2880,7 @@ const WeeklyMagazine = ({ weekParam, isAdmin = false, apiKey = "" }) => {
         />
       )}
 
-      <QuoteOfWeek
-        quote={weekQuote}
-        profile={weekQuoteTag ? profiles.get(weekQuoteTag) : null}
-        context={weekQuote ? "Best of chat" : null}
-      />
+      {/* Quote of the week lives on the homepage only */}
 
       <StoriesGrid
         stories={dramaSubStories}
