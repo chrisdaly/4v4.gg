@@ -281,6 +281,14 @@ function parseMatchStatsFromText(sections, key) {
   }));
 }
 
+/** "Headline | body" in a summary with no headline of its own */
+function splitHeadline(item) {
+  if (item.headline || typeof item.summary !== "string") return item;
+  const parts = item.summary.split(/\s*\|\s*/);
+  if (parts.length < 2 || !parts[0].trim()) return item;
+  return { ...item, headline: parts[0].trim(), summary: parts.slice(1).join(" | ").trim() };
+}
+
 /** Parse new blood from text, normalizing to JSON shape */
 function parseNewBloodFromText(sections) {
   const sec = sections.find((s) => s.key === "NEW_BLOOD");
@@ -358,8 +366,10 @@ export default function useDigestData({ weekly, isEditorial, draft }) {
       return {
         narrative: {
           topics: json.narrative?.topics || [],
+          // The relay only splits "Headline | body" on the lead, so a brief
+          // arrives with its headline still inside the summary
           drama: (json.narrative?.drama || []).map((d) => ({
-            ...d,
+            ...splitHeadline(d),
             quotes: normalizeQuotes(d.quotes),
           })),
           bans: json.narrative?.bans || [],

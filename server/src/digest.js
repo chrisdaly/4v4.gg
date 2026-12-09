@@ -468,13 +468,13 @@ function parseDramaItems(content, leadQuotesContent) {
     if (!trimmed) return null;
     const { summary, quotes } = splitQuotesFromText(trimmed);
     const item = { summary, quotes };
-    // Lead item may have a headline separated by |
+    // Any item may carry "Headline | body" (the briefs do too)
+    const pipeIdx = summary.indexOf('|');
+    if (pipeIdx > 0) {
+      item.headline = summary.slice(0, pipeIdx).trim();
+      item.summary = summary.slice(pipeIdx + 1).trim();
+    }
     if (idx === 0) {
-      const pipeIdx = summary.indexOf('|');
-      if (pipeIdx > 0) {
-        item.headline = summary.slice(0, pipeIdx).trim();
-        item.summary = summary.slice(pipeIdx + 1).trim();
-      }
       // Prefer explicit DRAMA_QUOTES section over inline quotes
       if (leadQuotesContent) {
         const explicit = extractQuotedStrings(leadQuotesContent).map(parseQuoteString);
