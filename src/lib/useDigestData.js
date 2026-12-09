@@ -293,6 +293,7 @@ function parseNewBloodFromText(sections) {
     isReturning: p.returning,
     lastSeen: p.lastActive,
     firstSeen: p.firstDate,
+    smurf: p.smurf,
   }));
 }
 
@@ -381,7 +382,9 @@ export default function useDigestData({ weekly, isEditorial, draft }) {
         powerRankings: (json.powerRankings || []).map((r) => ({ ...r, name: r.name || r.battleTag?.split("#")[0] })),
         matchStats: (json.matchStats || []).map((s) => ({ ...s, name: s.name || s.battleTag?.split("#")[0] })),
         heroMeta: (json.heroMeta || []).map((s) => ({ ...s, name: s.name || s.battleTag?.split("#")[0] })),
-        newBlood: json.newBlood || [],
+        // From the text when it has the section: the relay's copy drops a
+        // debut it cannot parse (such as one carrying a smurf flag)
+        newBlood: sections.some((s) => s.key === "NEW_BLOOD") ? parseNewBloodFromText(sections) : (json.newBlood || []),
         upsets: json.upsets || [],
         atSpotlight: json.atSpotlight || [],
         mentions: json.mentions || {},

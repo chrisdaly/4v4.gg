@@ -351,7 +351,8 @@ export const parseMatchStats = (content) => {
 
 /**
  * Parse NEW_BLOOD: semicolon-delimited debut entries.
- * Format: "Name#123 debuted at 2554 MMR (7 games, 71% WR)"
+ * Format: "Name#123 debuted at 2554 MMR (7 games, 71% WR)", optionally
+ * ending " smurf" when a debut has been checked and flagged as a likely smurf.
  */
 const RACE_NAMES = { HU: "Human", ORC: "Orc", NE: "Night Elf", UD: "Undead" };
 
@@ -563,7 +564,7 @@ export const parseStreakSpectrum = (content) => {
 export const parseNewBlood = (content) => {
   return content.split(/;\s*/).map((entry) => {
     const m = entry.trim().match(
-      /^(\S+#\d+)\s+debuted\s+at\s+(\d+)\s*MMR\s+\((\d+)\s+games?,\s*(\d+)%\s*WR\)(?:\s+\[returning(?::(\d{4}-\d{2}-\d{2}|\d+))?\])?(?:\s+first:(\d{4}-\d{2}-\d{2}))?$/
+      /^(\S+#\d+)\s+debuted\s+at\s+(\d+)\s*MMR\s+\((\d+)\s+games?,\s*(\d+)%\s*WR\)(?:\s+\[returning(?::(\d{4}-\d{2}-\d{2}|\d+))?\])?(?:\s+first:(\d{4}-\d{2}-\d{2}))?(?:\s+(smurf))?$/
     );
     if (!m) return null;
     return {
@@ -575,6 +576,8 @@ export const parseNewBlood = (content) => {
       returning: entry.includes("[returning"),
       lastActive: m[5] && m[5].includes("-") ? m[5] : null,
       firstDate: m[6] || null,
+      // " smurf": flagged by hand after a check (see the issue's Smurf Watch)
+      smurf: Boolean(m[7]),
     };
   }).filter(Boolean);
 };

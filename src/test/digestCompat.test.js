@@ -149,5 +149,16 @@ describe("NEW_BLOOD from prod", () => {
     });
     expect(players.every((p) => p.returning)).toBe(true);
     expect(players.map((p) => p.games)).toEqual([7, 5, 6, 5]);
+    expect(players.every((p) => p.smurf === false)).toBe(true);
+  });
+
+  it("reads a smurf flag at the end of a debut, and only there", () => {
+    const players = parseNewBlood(
+      "Poppy#22165 debuted at 1863 MMR (16 games, 56% WR) first:2026-12-05 smurf; "
+      + "Knuffy#21436 debuted at 1417 MMR (3 games, 33% WR) [returning:2026-01-24] first:2026-12-01"
+    );
+    expect(players).toHaveLength(2);
+    expect(players[0]).toMatchObject({ battleTag: "Poppy#22165", firstDate: "2026-12-05", smurf: true });
+    expect(players[1].smurf).toBe(false);
   });
 });

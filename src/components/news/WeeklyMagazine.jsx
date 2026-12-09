@@ -2103,7 +2103,7 @@ const CompactStats = ({ newBlood, atSpotlight, heroMeta, matchStats: rawMatchSta
                       {newPlayers.map((p) => {
                         const profile = profiles.get(p.battleTag);
                         return (
-                          <div key={p.battleTag} className="mg-returning-row">
+                          <div key={p.battleTag} className={`mg-returning-row${p.smurf ? " mg-returning-row--smurf" : ""}`}>
                             <div className="mg-returning-player">
                               {profile?.pic ? (
                                 <img src={profile.pic} alt="" className="mg-returning-avatar" />
@@ -2117,6 +2117,12 @@ const CompactStats = ({ newBlood, atSpotlight, heroMeta, matchStats: rawMatchSta
                             </div>
                             {p.firstDate && <span className="mg-returning-gap">{fmtDate(p.firstDate)}</span>}
                             <span className="mg-returning-stats">{p.games} games · {p.mmr} MMR</span>
+                            {p.smurf && (
+                              <div className="mg-smurf-note">
+                                <span className="mg-smurf-chip">Smurf alert</span>
+                                <Link to={`/player/${encodeURIComponent(p.battleTag)}?tab=playstyle`} className="mg-smurf-link">See playstyle</Link>
+                              </div>
+                            )}
                           </div>
                         );
                       })}

@@ -739,11 +739,12 @@ function parseNewBloodJSON(content) {
   if (!content) return [];
   return content.split(/;\s*/).map(entry => {
     const m = entry.trim().match(
-      /^(\S+#\d+)\s+debuted\s+at\s+(\d+)\s*MMR\s+\((\d+)\s+games?,\s*(\d+)%\s*WR\)(?:\s+\[returning(?::(\d{4}-\d{2}-\d{2}|\d+))?\])?(?:\s+first:(\d{4}-\d{2}-\d{2}))?$/
+      /^(\S+#\d+)\s+debuted\s+at\s+(\d+)\s*MMR\s+\((\d+)\s+games?,\s*(\d+)%\s*WR\)(?:\s+\[returning(?::(\d{4}-\d{2}-\d{2}|\d+))?\])?(?:\s+first:(\d{4}-\d{2}-\d{2}))?(?:\s+(smurf))?$/
     );
     if (!m) return null;
     return {
       battleTag: m[1],
+      smurf: Boolean(m[7]),
       mmr: parseInt(m[2]),
       games: parseInt(m[3]),
       winRate: parseInt(m[4]),

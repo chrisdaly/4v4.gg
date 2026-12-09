@@ -49,6 +49,7 @@ describe('issue rules', () => {
     expect(streakDistributionVerdict(null).pass).toBe(false);
     expect(newBloodPasses({ games: 20 })).toBe(true);
     expect(newBloodPasses({ games: 9 })).toBe(false);
+    expect(newBloodPasses({ games: 9, smurf: true })).toBe(true);
     expect(stackPasses({ wins: 4, losses: 2 })).toBe(true);
     expect(stackPasses({ wins: 3, losses: 2 })).toBe(false);
   });

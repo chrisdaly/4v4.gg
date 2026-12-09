@@ -60,7 +60,8 @@ export function streakDistributionVerdict(spectrum) {
   return { pass, reason: pass ? `longest streak ${longest}` : `longest streak only ${longest} (needs ${SECTION_RULES.streakDistributionMax})` };
 }
 
-export const newBloodPasses = (p) => (p?.games || 0) >= SECTION_RULES.newBloodGames;
+// A debut flagged as a likely smurf is news at any number of games.
+export const newBloodPasses = (p) => p?.smurf || (p?.games || 0) >= SECTION_RULES.newBloodGames;
 export const stackPasses = (s) => ((s?.wins || 0) + (s?.losses || 0)) >= SECTION_RULES.stackGames;
 
 /* ── Issues ───────────────────────────────────────────── */
