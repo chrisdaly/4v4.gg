@@ -88,7 +88,7 @@ import { ensureCountries, fillCountriesInBackground } from '../countries.js';
 import { usualCountries, startCountryBackfill, countryBackfillStatus } from '../connectionCountries.js';
 import { importPlayerMatches, importPlayerMatchesBulk, enqueueImport } from '../replayImporter.js';
 import { requireApiKey } from '../middleware/auth.js';
-import { createStampedCache, stampKey, firstHeroOf } from '../playstyleSummary.js';
+import { createStampedCache, stampKey, firstHeroOf, buildsOf } from '../playstyleSummary.js';
 
 const router = Router();
 
@@ -720,7 +720,10 @@ router.get('/profile/:battleTag/summary', (req, res) => {
     transitionPairs,
     groupUsage,
     groupCompositions,
-    firstHero: firstHeroOf(getPlayerHeroRows(battleTag, 300)),
+    ...(() => {
+      const rows = getPlayerHeroRows(battleTag, 300);
+      return { firstHero: firstHeroOf(rows), builds: buildsOf(rows) };
+    })(),
   };
   summaryCache.set(battleTag, key, body);
   res.json(body);

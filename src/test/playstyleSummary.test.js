@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createStampedCache, stampKey, firstHeroOf } from '../../server/src/playstyleSummary.js';
+import { createStampedCache, stampKey, firstHeroOf, buildsOf } from '../../server/src/playstyleSummary.js';
 
 describe('stamped cache', () => {
   it('serves an entry only while the stamp matches', () => {
@@ -39,5 +39,30 @@ describe('first hero', () => {
 
   it('is null with no heroes at all', () => {
     expect(firstHeroOf([{ heroes: '[]' }])).toBeNull();
+  });
+});
+
+describe('builds', () => {
+  const hero = (id, t) => ({ id, abilityOrder: [{ type: 'ability', time: t, value: 'X' }] });
+  const row = (heroes, units, buildings) => ({
+    heroes: JSON.stringify(heroes), units_summary: JSON.stringify(units), buildings_summary: JSON.stringify(buildings),
+  });
+
+  it('counts hero pairs in pick order, units per game without workers, and expansions', () => {
+    const rows = [
+      row([hero('Ulic', 400000), hero('Udea', 170000)], { uaco: 14, ugho: 7, ucry: 8 }, { unpl: 1, unp1: 1 }),
+      row([hero('Udea', 160000), hero('Ulic', 380000)], { uaco: 12, ugho: 9, ufro: 2 }, { unp1: 1 }),
+      row([hero('Ekee', 150000), hero('Emoo', 300000)], { ewsp: 5, ehip: 6 }, { etol: 1 }),
+    ];
+    const b = buildsOf(rows);
+    expect(b.of).toBe(3);
+    expect(b.heroPairs[0]).toEqual({ ids: ['Udea', 'Ulic'], games: 2 });
+    expect(b.units[0]).toEqual({ id: 'ugho', games: 2 });
+    expect(b.units.map((u) => u.id)).not.toContain('uaco');
+    expect(b.expands).toBe(2);
+  });
+
+  it('is null with no summaries', () => {
+    expect(buildsOf([{ heroes: '[]', units_summary: null, buildings_summary: null }])).toBeNull();
   });
 });

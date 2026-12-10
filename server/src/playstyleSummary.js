@@ -81,3 +81,62 @@ export function firstHeroOf(rows) {
     distinct: ranked.length,
   };
 }
+
+// Workers are in every game and say nothing about a build
+const WORKERS = new Set(['hpea', 'opeo', 'uaco', 'ewsp']);
+// A base hall the player built: the starting one is never in the summary, so
+// any of these means an expansion
+const BASE_HALLS = new Set(['htow', 'ogre', 'etol', 'unpl']);
+
+function parseObj(raw) {
+  if (raw && typeof raw === 'object') return raw;
+  try {
+    const v = JSON.parse(raw);
+    return v && typeof v === 'object' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What a player builds, from the per-replay summaries: the hero pairs they
+ * run (first two heroes, in pick order), the units that show up in the most
+ * of their games, and how often they expand. Rows are
+ * `{ heroes, units_summary, buildings_summary }`.
+ * @returns {{ of: number, heroPairs: Array<{ids: string[], games: number}>,
+ *   units: Array<{id: string, games: number}>, expands: number } | null}
+ */
+export function buildsOf(rows) {
+  const pairs = {};
+  const units = {};
+  let of = 0;
+  let expands = 0;
+  for (const r of rows) {
+    const unitCounts = parseObj(r.units_summary);
+    const buildings = parseObj(r.buildings_summary);
+    if (!unitCounts && !buildings) continue;
+    of += 1;
+    const heroes = (parseHeroes(r.heroes) || [])
+      .filter((h) => h?.id)
+      .map((h, i) => ({ id: h.id, start: heroStart(h), i }))
+      .sort((a, b) => a.start - b.start || a.i - b.i)
+      .slice(0, 2)
+      .map((h) => h.id);
+    if (heroes.length) {
+      const key = heroes.join('+');
+      pairs[key] = (pairs[key] || 0) + 1;
+    }
+    for (const [id, n] of Object.entries(unitCounts || {})) {
+      if (n > 0 && !WORKERS.has(id)) units[id] = (units[id] || 0) + 1;
+    }
+    if (Object.entries(buildings || {}).some(([id, n]) => n > 0 && BASE_HALLS.has(id))) expands += 1;
+  }
+  if (of === 0) return null;
+  const top = (obj, n) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n);
+  return {
+    of,
+    heroPairs: top(pairs, 3).map(([k, games]) => ({ ids: k.split('+'), games })),
+    units: top(units, 6).map(([id, games]) => ({ id, games })),
+    expands,
+  };
+}
