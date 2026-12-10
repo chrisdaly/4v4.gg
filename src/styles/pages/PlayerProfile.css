@@ -2176,3 +2176,62 @@
   text-decoration: none;
 }
 .pb-alt-link:hover { text-decoration: underline; }
+
+/* ── Builds: hero pairs, army, expansions (preview card and Playstyle tab) ── */
+.pbd {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.pbd-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+}
+.pbd-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.pbd-pair,
+.pbd-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: #dfe3ea;
+}
+.pbd-unit {
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--text-xxxs);
+}
+.pbd img,
+.pbd-txt {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+}
+.pbd-txt {
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--grey-dark);
+  font-size: var(--text-xxxs);
+}
+.pbd-pair-name { margin-left: 2px; }
+.pbd-pct { color: var(--grey-light); }
+.pbd-pair .pbd-pct { margin-left: 4px; }
+.pbd-expand {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: #dfe3ea;
+}
+.pbd--compact .pbd-row { grid-template-columns: 64px minmax(0, 1fr); }
+.pbd--compact img,
+.pbd--compact .pbd-txt {
+  width: 24px;
+  height: 24px;
+}
+.pbd-section .pbd img { width: 36px; height: 36px; }

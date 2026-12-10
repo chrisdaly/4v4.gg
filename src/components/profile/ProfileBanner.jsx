@@ -36,7 +36,7 @@ const playerHref = (tag) => `/player/${encodeURIComponent(tag)}`;
 // review queue are stored in whatever order they came, so which account is
 // the main is not known.
 function LinkedAccounts({ linked }) {
-  const tags = linked ? [...new Set([...linked.mains, ...linked.smurfs])] : [];
+  const tags = linked?.group || (linked ? [...new Set([...(linked.mains || []), ...(linked.smurfs || [])])] : []);
   if (tags.length === 0) return null;
   return (
     <p className="pb-alts">

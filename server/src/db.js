@@ -2327,10 +2327,13 @@ export function getPlayerFingerprintStamp(battleTag) {
   return { n: row?.n || 0, maxId: row?.maxId || 0 };
 }
 
-/** The heroes column alone for a player's latest replays: no click sequences. */
+/**
+ * Heroes, units trained and buildings made for a player's latest replays:
+ * small columns, no click sequences.
+ */
 export function getPlayerHeroRows(battleTag, limit = 300) {
   return db.prepare(`
-    SELECT rpa.heroes
+    SELECT rpa.heroes, rpa.units_summary, rpa.buildings_summary
     FROM replay_player_actions rpa
     JOIN replay_players rp ON rp.replay_id = rpa.replay_id AND rp.player_id = rpa.player_id
     WHERE rp.battle_tag = ?
@@ -2741,21 +2744,31 @@ export function pairLabelKey(tagA, tagB) {
 }
 
 /**
- * The public confirmed pairs one account is in, split by side: the accounts it is
- * the main of, and the ones it is a smurf of. Case-insensitive, since tags
- * arrive however the URL spelled them.
+ * Every account in the same public group as this one: pairs chain, so
+ * AlanHarper-kazM and kazM-olobor put olobor on AlanHarper's profile too.
+ * Private pairs neither show nor link a group. Case-insensitive, since tags
+ * arrive however the URL spelled them. The table is a few hundred rows.
+ * @returns {{ group: string[] }} the other accounts, in confirmation order
  */
 export function getLinkedAccounts(battleTag) {
-  const rows = db.prepare(`
-    SELECT tag_main, tag_smurf FROM validation_pairs
-    WHERE public = 1 AND (lower(tag_main) = lower(?) OR lower(tag_smurf) = lower(?))
-    ORDER BY created_at
-  `).all(battleTag, battleTag);
+  const rows = db.prepare('SELECT tag_main, tag_smurf FROM validation_pairs WHERE public = 1 ORDER BY created_at').all();
   const me = battleTag.toLowerCase();
-  return {
-    smurfs: rows.filter((r) => r.tag_main.toLowerCase() === me).map((r) => r.tag_smurf),
-    mains: rows.filter((r) => r.tag_smurf.toLowerCase() === me).map((r) => r.tag_main),
-  };
+  const seen = new Map([[me, battleTag]]);
+  const queue = [me];
+  while (queue.length) {
+    const cur = queue.shift();
+    for (const r of rows) {
+      const a = r.tag_main.toLowerCase();
+      const b = r.tag_smurf.toLowerCase();
+      const other = a === cur ? r.tag_smurf : b === cur ? r.tag_main : null;
+      if (other && !seen.has(other.toLowerCase())) {
+        seen.set(other.toLowerCase(), other);
+        queue.push(other.toLowerCase());
+      }
+    }
+  }
+  seen.delete(me);
+  return { group: [...seen.values()] };
 }
 
 export function getValidationPairs() {

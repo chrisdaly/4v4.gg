@@ -1,6 +1,7 @@
 import React from "react";
 import { Skeleton } from "../ui";
 import TransitionGlyph from "../replay-lab/TransitionGlyph";
+import ProfileBuilds from "./ProfileBuilds";
 import { HERO_IMAGES, SHORT_NAMES } from "../replay-lab/PlaystyleReport";
 
 // Games together before a teammate or opponent counts in the preview. Lower
@@ -171,6 +172,7 @@ function PlaystyleCard({ playstyle, battleTag, onOpen }) {
       ) : (
         <Skeleton $w="120px" $h="120px" />
       )}
+      {s?.builds && <ProfileBuilds builds={s.builds} compact />}
       {s && <span className="pv-foot">from {fmt(s.replayCount)} replays</span>}
     </Card>
   );
