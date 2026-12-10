@@ -29,6 +29,28 @@ export function countryName(country) {
   }
 }
 
+const playerHref = (tag) => `/player/${encodeURIComponent(tag)}`;
+
+// Confirmed pairs only (the Smurfs page's Confirmed list), so naming them is
+// a statement, not a guess. One list for both sides: pairs confirmed from the
+// review queue are stored in whatever order they came, so which account is
+// the main is not known.
+function LinkedAccounts({ linked }) {
+  const tags = linked ? [...new Set([...linked.mains, ...linked.smurfs])] : [];
+  if (tags.length === 0) return null;
+  return (
+    <p className="pb-alts">
+      <span className="pb-alts-label">Smurfs</span>
+      {tags.map((t, i) => (
+        <React.Fragment key={t}>
+          {i > 0 && ", "}
+          <Link to={playerHref(t)} className="pb-alt-link">{t.split("#")[0]}</Link>
+        </React.Fragment>
+      ))}
+    </p>
+  );
+}
+
 /**
  * The profile's identity block: art for the player's main race, avatar with a
  * race badge, name, quote, where they are from, when they last played, their
@@ -51,6 +73,7 @@ export default function ProfileBanner({
   lastSeen,
   lastSeenMode,
   smurf,
+  linkedAccounts,
   seasonChips,
   playedSeasons,
   selectedSeason,
@@ -104,6 +127,7 @@ export default function ProfileBanner({
               )}
             </h1>
             {quote && <p className="pb-quote" title={quote}>&ldquo;{quote}&rdquo;</p>}
+            <LinkedAccounts linked={linkedAccounts} />
             <div className="pb-meta">
               {country && (
                 <span className="pb-country">

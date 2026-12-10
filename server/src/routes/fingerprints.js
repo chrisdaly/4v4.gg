@@ -9,6 +9,7 @@ import config from '../config.js';
 import {
   getPlayerFingerprints,
   getPlayerFingerprintStamp,
+  getLinkedAccounts,
   getPlayerActionDataTopByName,
   getPlayerHeroRows,
   getPlayerFingerprintsByName,
@@ -2873,6 +2874,13 @@ router.get('/stats', requireApiKey, async (req, res) => {
 // ── Validation pairs (known smurf-main ground truth) ──────────────
 
 // GET /api/fingerprints/validation - Public list with live-computed similarity
+// GET /api/fingerprints/accounts/:battleTag - The confirmed pairs this
+// account is in, for the profile banner. Only pairs Chris confirmed (the
+// Confirmed list on the Smurfs page); suggestions and verdicts stay private.
+router.get('/accounts/:battleTag', (req, res) => {
+  res.json(getLinkedAccounts(req.params.battleTag));
+});
+
 router.get('/validation', (req, res) => {
   const pairs = getValidationPairs();
   if (pairs.length === 0) {

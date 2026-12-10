@@ -88,3 +88,22 @@ describe('profile banner', () => {
     expect(screen.getByText('New Blood, No. 11')).toBeInTheDocument();
   });
 });
+
+describe('linked accounts', () => {
+  const base = {
+    playerName: 'Poppy', battleTag: 'Poppy#22165', profilePic: null, isLoading: false, mostPlayedRace: 2,
+    availableSeasons: [{ id: 25 }], playedSeasons: [25], seasonChips: [25], selectedSeason: 25, onPickSeason: () => {},
+  };
+
+  it('lists confirmed accounts from either side of a pair, linked', () => {
+    render(<MemoryRouter><ProfileBanner {...base} linkedAccounts={{ smurfs: ['Alt#1'], mains: ['Main#9'] }} /></MemoryRouter>);
+    expect(screen.getByText('Smurfs')).toBeInTheDocument();
+    expect(screen.getByText('Main')).toHaveAttribute('href', '/player/Main%239');
+    expect(screen.getByText('Alt')).toHaveAttribute('href', '/player/Alt%231');
+  });
+
+  it('shows nothing without a confirmed pair', () => {
+    render(<MemoryRouter><ProfileBanner {...base} linkedAccounts={{ smurfs: [], mains: [] }} /></MemoryRouter>);
+    expect(document.querySelector('.pb-alts')).toBeNull();
+  });
+});

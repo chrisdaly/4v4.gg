@@ -2736,6 +2736,24 @@ export function pairLabelKey(tagA, tagB) {
   return sortedPair(tagA, tagB).join('|');
 }
 
+/**
+ * The confirmed pairs one account is in, split by side: the accounts it is
+ * the main of, and the ones it is a smurf of. Case-insensitive, since tags
+ * arrive however the URL spelled them.
+ */
+export function getLinkedAccounts(battleTag) {
+  const rows = db.prepare(`
+    SELECT tag_main, tag_smurf FROM validation_pairs
+    WHERE lower(tag_main) = lower(?) OR lower(tag_smurf) = lower(?)
+    ORDER BY created_at
+  `).all(battleTag, battleTag);
+  const me = battleTag.toLowerCase();
+  return {
+    smurfs: rows.filter((r) => r.tag_main.toLowerCase() === me).map((r) => r.tag_smurf),
+    mains: rows.filter((r) => r.tag_smurf.toLowerCase() === me).map((r) => r.tag_main),
+  };
+}
+
 export function getValidationPairs() {
   return db.prepare('SELECT * FROM validation_pairs ORDER BY created_at DESC').all();
 }
