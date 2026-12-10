@@ -7,13 +7,16 @@ afterEach(cleanup);
 const p = (name, wins, losses) => ({ battleTag: `${name}#1`, name, wins, losses, total: wins + losses });
 
 describe('allies summary', () => {
-  it('needs 8 games together, and names the most-played ally separately', () => {
-    const allAllies = [p('Lucky', 3, 0), p('Solana', 16, 2), p('element', 40, 40)];
+  it('needs 8 games together, and never names one player at both ends', () => {
+    const allAllies = [p('Lucky', 3, 0), p('Solana', 16, 2)];
+    const allWorstAllies = [p('Solana', 16, 2), p('Anchor', 2, 9)];
     const allNemesis = [p('Stranger', 4, 0), p('Odinnsdagr', 8, 2)];
-    const s = alliesSummary({ allAllies, allNemesis });
+    const allPrey = [p('Odinnsdagr', 8, 2), p('Victim', 1, 10)];
+    const s = alliesSummary({ allAllies, allWorstAllies, allNemesis, allPrey });
     expect(s.bestAlly.name).toBe('Solana');
+    expect(s.worstAlly.name).toBe('Anchor');
     expect(s.nemesis.name).toBe('Odinnsdagr');
-    expect(s.mostWith.name).toBe('element');
+    expect(s.prey.name).toBe('Victim');
   });
 });
 
@@ -63,8 +66,34 @@ describe('first heroes', () => {
   it('shows the spread when no hero does', () => {
     const top = [{ id: 'Hamg', games: 65 }, { id: 'Udea', games: 50 }, { id: 'Obla', games: 40 }, { id: 'Ekee', games: 30 }];
     render(<ProfilePreviews {...base} playstyle={summary({ id: 'Hamg', games: 65, of: 299, top, distinct: 14 })} />);
-    expect(screen.getByText('Opens with')).toBeInTheDocument();
+    expect(screen.getByText('Opens with 14 different heroes')).toBeInTheDocument();
     expect(screen.getByTitle('AM first in 65 of 299')).toHaveTextContent('22%');
-    expect(screen.getByText('14 different heroes first')).toBeInTheDocument();
+    expect(screen.getByText('and 10 more')).toBeInTheDocument();
+  });
+});
+
+describe('away', () => {
+  it('counts days from the last game, from three weeks', async () => {
+    const { awayDays } = await import('../components/profile/ProfilePreviews');
+    const now = new Date('2026-12-10T12:00:00Z').getTime();
+    expect(awayDays('2026-09-06T20:00:00Z', now)).toBe(94);
+    expect(awayDays('2026-11-25T12:00:00Z', now)).toBeNull();
+    expect(awayDays(null, now)).toBeNull();
+  });
+
+  it('says so on the career card and dates the last game', () => {
+    render(
+      <ProfilePreviews
+        stats={{}}
+        statsLoading={false}
+        seasonGames={[{ season: 24, games: 500 }, { season: 25, games: 300 }]}
+        currentSeason={25}
+        lastGameAt={new Date(Date.now() - 95 * 86400000).toISOString()}
+        onOpen={() => {}}
+      />
+    );
+    expect(screen.getByText('Away 95 days')).toBeInTheDocument();
+    expect(screen.getByText(/last game/)).toBeInTheDocument();
+    expect(document.querySelector('[data-current="away"]')).not.toBeNull();
   });
 });

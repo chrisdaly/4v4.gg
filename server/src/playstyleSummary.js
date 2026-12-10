@@ -53,7 +53,7 @@ function heroStart(hero) {
 /**
  * Which hero the player takes first, and in how many of the replays that
  * name one. Rows are `{ heroes }` as stored on replay_player_actions.
- * `top` is the four most common openers and `distinct` how many different
+ * `top` is up to sixteen of the most common openers and `distinct` how many different
  * heroes opened at all, for players (random, mostly) with no single favourite.
  * @returns {{ id: string, games: number, of: number, top: Array<{id: string, games: number}>, distinct: number } | null}
  */
@@ -77,7 +77,7 @@ export function firstHeroOf(rows) {
     id: ranked[0][0],
     games: ranked[0][1],
     of,
-    top: ranked.slice(0, 4).map(([id, games]) => ({ id, games })),
+    top: ranked.slice(0, 16).map(([id, games]) => ({ id, games })),
     distinct: ranked.length,
   };
 }

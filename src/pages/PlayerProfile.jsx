@@ -418,6 +418,7 @@ const PlayerProfile = () => {
       // New player - full reset with loader
       updateState({
         playerData: null, profilePic: null, country: null, twitchName: null,
+        homePage: null, profileMessage: null, totalGames: null, mostPlayedRace: null,
         isStreaming: false, streamInfo: null, matches: [], totalMatches: 0,
         sessionGames: [], seasonMmrs: [], ongoingGame: null, ladderStanding: null,
         allyStats: [], worstAllyStats: [], mapStats: [], worstMapStats: [],
@@ -1172,10 +1173,11 @@ const PlayerProfile = () => {
         <ProfilePreviews
           playstyle={playstyle}
           battleTag={battleTag}
-          stats={{ allAllies, allNemesis }}
+          stats={{ allAllies, allWorstAllies, allNemesis, allPrey }}
           statsLoading={statsLoading || (isLoading && !allAllies?.length)}
           seasonGames={seasonGames}
           currentSeason={currentSeason}
+          lastGameAt={lastSeenMatch?.endTime || null}
           onOpen={setActiveTab}
         />
         <ProfileTabs tabs={PROFILE_TABS} activeTab={activeTab} onTab={setActiveTab} />

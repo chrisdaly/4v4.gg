@@ -1995,7 +1995,7 @@
 
 .pv-people {
   display: grid;
-  grid-template-columns: 86px minmax(0, 1fr) auto;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
   gap: 10px;
   align-items: baseline;
 }
@@ -2038,7 +2038,17 @@
   background: var(--grey-mid);
   border-radius: 1px 1px 0 0;
 }
-.pv-bars > span[data-current] { background: var(--gold); }
+.pv-bars > span[data-current="true"] { background: var(--gold); }
+/* The current season's games all came before the break: outlined, not lit */
+.pv-bars > span[data-current="away"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.pv-badge--away {
+  color: var(--grey-light);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--grey-mid);
+}
 .pv-years {
   display: flex;
   gap: 2px;
@@ -2133,4 +2143,14 @@
   font-family: var(--font-mono);
   font-size: var(--text-xxs);
   color: var(--grey-light);
+}
+
+/* A wide spread: smaller portraits so up to sixteen fit in two rows */
+.pv-hero-row[data-many] {
+  gap: 6px;
+}
+.pv-hero-row[data-many] .pv-hero-pick img,
+.pv-hero-row[data-many] .pv-hero-txt {
+  width: 28px;
+  height: 28px;
 }
