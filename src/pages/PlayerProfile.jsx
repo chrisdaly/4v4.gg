@@ -18,7 +18,7 @@ import ActivityGraph from "../components/ActivityGraph";
 import ActivityOverTime from "../components/ActivityOverTime";
 import SeasonHistoryBars from "../components/SeasonHistoryBars";
 import { IssueThumb } from "../components/news/IssueCover";
-import { getPlayerAllSeasonActivity, getPlayerLastSeason, getPlayerLastSeasonCached, getPlayerSeasonIds } from "../lib/api";
+import { getPlayerAllSeasonActivity, getPlayerSeasonGames, getPlayerLastSeason, getPlayerLastSeasonCached, getPlayerSeasonIds } from "../lib/api";
 import {
   PROFILE_RULES,
   playerMatchLite,
@@ -29,6 +29,7 @@ import OngoingGame from "../components/OngoingGame";
 import ProfileBanner from "../components/profile/ProfileBanner";
 import ProfileStrip from "../components/profile/ProfileStrip";
 import ProfileTabs from "../components/profile/ProfileTabs";
+import ProfilePreviews from "../components/profile/ProfilePreviews";
 import ScoutTab from "./replay-lab/ScoutTab";
 import PlayerCompare from "../components/PlayerCompare";
 import RecentConversations from "../components/RecentConversations";
@@ -285,6 +286,18 @@ const PlayerProfile = () => {
       .catch(() => {});
     return () => { cancelled = true; };
   }, [battleTag]);
+
+  // Games per season for the career card: one cached request per season played
+  const [seasonGames, setSeasonGames] = useState(null);
+  useEffect(() => {
+    setSeasonGames(null);
+    if (!playedSeasons) return;
+    let cancelled = false;
+    getPlayerSeasonGames(battleTag, playedSeasons)
+      .then((rows) => { if (!cancelled) setSeasonGames(rows); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [battleTag, playedSeasons]);
 
   // Back to 4v4 whenever the player changes, so a filter does not follow you
   // from one profile to the next
@@ -954,16 +967,17 @@ const PlayerProfile = () => {
   };
 
   // The ally/nemesis/map aggregates: up to STATS_MAX matches, by far the
-  // heaviest fetch on the page, and nothing outside this tab renders them.
-  // One attempt per player and season.
+  // heaviest fetch on the page. The previews row names the top ally and
+  // nemesis from them, so they load on every profile, but only once the
+  // first paint's own requests are done. One attempt per player and season.
   useEffect(() => {
-    if (activeTab !== 'stats' || selectedSeason === null) return;
+    if (selectedSeason === null || (isLoading && activeTab !== 'stats')) return;
     const key = `${battleTagLower}:${selectedSeason}`;
     if (statsTriedRef.current === key) return;
     statsTriedRef.current = key;
     setStatsLoading(true);
     fetchStatistics(true, latestReq.current).finally(() => setStatsLoading(false));
-  }, [activeTab, battleTagLower, selectedSeason]);
+  }, [activeTab, battleTagLower, selectedSeason, isLoading]);
 
   // The season goes in the URL so the view can be linked and reloaded. The
   // player's default season stays out of it, which keeps a plain profile link
@@ -1141,6 +1155,13 @@ const PlayerProfile = () => {
           seasonMmrs={seasonMmrs}
           atPeak={atPeak}
           isLoading={isLoading}
+        />
+        <ProfilePreviews
+          stats={{ allAllies, allNemesis }}
+          statsLoading={statsLoading || (isLoading && !allAllies?.length)}
+          seasonGames={seasonGames}
+          currentSeason={currentSeason}
+          onOpen={setActiveTab}
         />
         <ProfileTabs tabs={PROFILE_TABS} activeTab={activeTab} onTab={setActiveTab} />
 

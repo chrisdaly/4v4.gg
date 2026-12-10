@@ -1,0 +1,159 @@
+import React from "react";
+import { Skeleton } from "../ui";
+
+// Games together before a teammate or opponent counts in the preview. Lower
+// and a 3-0 stranger tops the list.
+export const PREVIEW_MIN_GAMES = 8;
+// Seasons played before the history card calls someone a veteran
+export const VETERAN_SEASONS = 15;
+
+// First season of each calendar year. W3C's seasons endpoint carries no dates,
+// so this is read off players' MMR timelines (season 19 opens 2024-09-28,
+// season 25 on 2026-06-16).
+const SEASON_YEAR_STARTS = [
+  [0, 2020],
+  [5, 2021],
+  [10, 2022],
+  [13, 2023],
+  [17, 2024],
+  [20, 2025],
+  [23, 2026],
+];
+
+export function seasonYear(season) {
+  let year = SEASON_YEAR_STARTS[0][1];
+  for (const [s, y] of SEASON_YEAR_STARTS) if (season >= s) year = y;
+  return year;
+}
+
+const fmt = (n) => n.toLocaleString("en-US");
+
+/**
+ * The three teammates and opponents the preview names, from the Stats tab's
+ * season aggregates (already sorted by Wilson score).
+ */
+export function alliesSummary({ allAllies = [], allNemesis = [] }) {
+  const enough = (p) => p.total >= PREVIEW_MIN_GAMES;
+  const allies = allAllies.filter(enough);
+  const bestAlly = allies[0] || null;
+  const nemesis = allNemesis.filter(enough)[0] || null;
+  const mostWith = allies.reduce((top, p) => (!top || p.total > top.total ? p : top), null);
+  return { bestAlly, nemesis, mostWith };
+}
+
+/**
+ * Games per season from the first season played to the current one, with
+ * gaps as zeros so a break reads as a break.
+ */
+export function careerBars(seasonGames, currentSeason) {
+  const played = (seasonGames || []).filter((s) => s.games > 0);
+  if (played.length === 0) return null;
+  const first = Math.min(...played.map((s) => s.season));
+  const last = Math.max(currentSeason || 0, ...played.map((s) => s.season));
+  const bySeason = new Map(played.map((s) => [s.season, s.games]));
+  const bars = [];
+  let prevYear = null;
+  for (let s = first; s <= last; s++) {
+    const year = seasonYear(s);
+    bars.push({ season: s, games: bySeason.get(s) || 0, yearLabel: year !== prevYear ? `'${String(year).slice(2)}` : null });
+    prevYear = year;
+  }
+  return {
+    bars,
+    since: seasonYear(first),
+    seasons: played.length,
+    games: played.reduce((n, s) => n + s.games, 0),
+  };
+}
+
+function Card({ label, extra, onOpen, children }) {
+  return (
+    <button type="button" className="pv-card" onClick={onOpen}>
+      <span className="pv-head">
+        <span className="ps-label">{label}</span>
+        <span className="pv-head-right">
+          {extra}
+          <span className="pv-open">Open ›</span>
+        </span>
+      </span>
+      {children}
+    </button>
+  );
+}
+
+function PersonRow({ label, person, record, tone }) {
+  return (
+    <>
+      <span className="ps-label ps-label--row">{label}</span>
+      <span className="pv-name">{person.name}</span>
+      <span className={`pv-rec pv-rec--${tone}`}>{record}</span>
+    </>
+  );
+}
+
+/**
+ * The row of small cards between the strip and the tabs: a taste of what the
+ * Stats and Activity tabs hold, each opening its tab.
+ */
+export default function ProfilePreviews({ stats, statsLoading, seasonGames, currentSeason, onOpen }) {
+  const { bestAlly, nemesis, mostWith } = alliesSummary(stats || {});
+  const career = careerBars(seasonGames, currentSeason);
+  const maxGames = career ? Math.max(...career.bars.map((b) => b.games)) : 0;
+  const hasPeople = bestAlly || nemesis;
+
+  return (
+    <section className="pv reveal" style={{ "--delay": "0.085s" }} aria-label="More on this player">
+      <Card label="Allies and rivals" onOpen={() => onOpen("stats")}>
+        {statsLoading && !hasPeople ? (
+          <span className="pv-people">
+            {[0, 1, 2].map((i) => <Skeleton key={i} $w="100%" $h="16px" style={{ gridColumn: "1 / -1" }} />)}
+          </span>
+        ) : hasPeople ? (
+          <span className="pv-people">
+            {bestAlly && <PersonRow label="Best ally" person={bestAlly} record={`${bestAlly.wins}W ${bestAlly.losses}L`} tone="win" />}
+            {nemesis && <PersonRow label="Nemesis" person={nemesis} record={`${nemesis.losses}W ${nemesis.wins}L`} tone="loss" />}
+            {mostWith && mostWith !== bestAlly && (
+              <PersonRow label="Most with" person={mostWith} record={`${fmt(mostWith.total)} games`} tone="plain" />
+            )}
+          </span>
+        ) : (
+          <span className="pv-empty">No one with {PREVIEW_MIN_GAMES}+ games together yet this season</span>
+        )}
+        <span className="pv-foot">this season, {PREVIEW_MIN_GAMES}+ games together</span>
+      </Card>
+
+      <Card
+        label={career ? `On W3C since ${career.since}` : "Account history"}
+        extra={career && career.seasons >= VETERAN_SEASONS ? <span className="pv-badge">Veteran</span> : null}
+        onOpen={() => onOpen("activity")}
+      >
+        {career ? (
+          <>
+            <span
+              className="pv-bars"
+              role="img"
+              aria-label={`Games per season, season ${career.bars[0].season} to ${career.bars[career.bars.length - 1].season}`}
+            >
+              {career.bars.map((b) => (
+                <span
+                  key={b.season}
+                  title={`Season ${b.season}: ${fmt(b.games)} games`}
+                  data-current={b.season === currentSeason ? "true" : undefined}
+                  style={{ height: b.games ? `${Math.max(4, (b.games / maxGames) * 100)}%` : "1px" }}
+                />
+              ))}
+            </span>
+            <span className="pv-years" aria-hidden="true">
+              {career.bars.map((b) => <span key={b.season}>{b.yearLabel}</span>)}
+            </span>
+            <span className="pv-foot">
+              {career.seasons} {career.seasons === 1 ? "season" : "seasons"} · {fmt(career.games)} games
+            </span>
+          </>
+        ) : (
+          <Skeleton $w="100%" $h="64px" />
+        )}
+      </Card>
+    </section>
+  );
+}
