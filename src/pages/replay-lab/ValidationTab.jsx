@@ -89,6 +89,17 @@ export default function ValidationTab({ part = "list", onAdded }) {
     setAdding(false);
   }, [mainTag, smurfTag, notes, adminKey, adding, fetchData, onAdded]);
 
+  // Confirmed is not the same as announced: a pair shows on the two profiles
+  // only once switched on here
+  const handlePublic = useCallback(async (id, isPublic) => {
+    await fetch(`${RELAY_URL}/api/fingerprints/validation/${id}`, {
+      method: "PATCH",
+      headers: { "x-api-key": adminKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ public: isPublic }),
+    });
+    fetchData();
+  }, [adminKey, fetchData]);
+
   const handleDelete = useCallback(async (id) => {
     await fetch(`${RELAY_URL}/api/fingerprints/validation/${id}`, {
       method: "DELETE",
@@ -235,7 +246,17 @@ export default function ValidationTab({ part = "list", onAdded }) {
                 verdict={verdict}
                 scoreText={scoreText}
                 footer={isAdmin && (
-                  <DeleteButton onClick={() => handleDelete(pair.id)}>Remove pair</DeleteButton>
+                  <PairActions>
+                    <PublicToggle
+                      type="button"
+                      aria-pressed={Boolean(pair.public)}
+                      data-on={pair.public ? "true" : undefined}
+                      onClick={() => handlePublic(pair.id, !pair.public)}
+                    >
+                      {pair.public ? "Shown on profiles" : "Private (training only)"}
+                    </PublicToggle>
+                    <DeleteButton onClick={() => handleDelete(pair.id)}>Remove pair</DeleteButton>
+                  </PairActions>
                 )}
               />
             );
@@ -247,6 +268,28 @@ export default function ValidationTab({ part = "list", onAdded }) {
 }
 
 // ── Styled Components ──────────────────────────────────
+
+const PairActions = styled.div`
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+`;
+
+const PublicToggle = styled.button`
+  font: var(--text-xxs) var(--font-mono);
+  padding: 4px 10px;
+  cursor: pointer;
+  color: var(--grey-light);
+  background: transparent;
+  border: 1px solid var(--grey-mid);
+  border-radius: var(--radius-full);
+
+  &[data-on] {
+    color: #0b0f1a;
+    background: var(--gold);
+    border-color: var(--gold);
+  }
+`;
 
 const SummaryBanner = styled.div`
   margin-bottom: var(--space-6);

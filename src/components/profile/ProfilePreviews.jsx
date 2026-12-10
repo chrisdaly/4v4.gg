@@ -200,8 +200,8 @@ export default function ProfilePreviews({ playstyle, battleTag, stats, statsLoad
             {bestAlly && <PersonRow label="Best ally" person={bestAlly} record={`${bestAlly.wins}W ${bestAlly.losses}L`} tone="win" />}
             {worstAlly && <PersonRow label="Worst ally" person={worstAlly} record={`${worstAlly.wins}W ${worstAlly.losses}L`} tone="loss" />}
             {/* Opponent rows count from the opponent's side: their wins are the player's losses */}
-            {nemesis && <PersonRow label="Nemesis" person={nemesis} record={`${nemesis.losses}W ${nemesis.wins}L`} tone="loss" />}
-            {prey && <PersonRow label="Whipping boy" person={prey} record={`${prey.losses}W ${prey.wins}L`} tone="win" />}
+            {nemesis && <PersonRow label="Hardest opponent" person={nemesis} record={`${nemesis.losses}W ${nemesis.wins}L`} tone="loss" />}
+            {prey && <PersonRow label="Easiest opponent" person={prey} record={`${prey.losses}W ${prey.wins}L`} tone="win" />}
           </span>
         ) : (
           <span className="pv-empty">No one with {PREVIEW_MIN_GAMES}+ games together yet this season</span>

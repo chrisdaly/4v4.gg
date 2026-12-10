@@ -300,6 +300,18 @@ const PlayerProfile = () => {
     return () => { cancelled = true; };
   }, [battleTag]);
 
+  // Confirmed main and smurf accounts, for the banner
+  const [linkedAccounts, setLinkedAccounts] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    setLinkedAccounts(null);
+    fetch(`${RELAY_URL}/api/fingerprints/accounts/${encodeURIComponent(battleTag)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v) => { if (!cancelled) setLinkedAccounts(v); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [battleTag]);
+
   // Games per season for the career card: one cached request per season played
   const [seasonGames, setSeasonGames] = useState(null);
   useEffect(() => {
@@ -1156,6 +1168,7 @@ const PlayerProfile = () => {
           lastSeen={lastSeen}
           lastSeenMode={lastSeenMode}
           smurf={smurf}
+          linkedAccounts={linkedAccounts}
           seasonChips={seasonChips}
           playedSeasons={playedSeasons}
           selectedSeason={selectedSeason}
