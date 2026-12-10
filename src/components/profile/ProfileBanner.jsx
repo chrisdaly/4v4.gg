@@ -103,7 +103,7 @@ export default function ProfileBanner({
                 </a>
               )}
             </h1>
-            {quote && <p className="pb-quote">&ldquo;{quote}&rdquo;</p>}
+            {quote && <p className="pb-quote" title={quote}>&ldquo;{quote}&rdquo;</p>}
             <div className="pb-meta">
               {country && (
                 <span className="pb-country">

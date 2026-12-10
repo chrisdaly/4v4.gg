@@ -33,7 +33,8 @@ describe('first hero', () => {
       { heroes: '[]' },
       { heroes: null },
     ];
-    expect(firstHeroOf(rows)).toEqual({ id: 'Udea', games: 2, of: 3 });
+    expect(firstHeroOf(rows)).toMatchObject({ id: 'Udea', games: 2, of: 3, distinct: 2 });
+    expect(firstHeroOf(rows).top).toEqual([{ id: 'Udea', games: 2 }, { id: 'Ucrl', games: 1 }]);
   });
 
   it('is null with no heroes at all', () => {

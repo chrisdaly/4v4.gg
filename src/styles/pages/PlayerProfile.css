@@ -1447,9 +1447,12 @@
   padding: var(--space-12) var(--space-8) var(--space-6);
 }
 
+/* Takes the room the season grid leaves and shrinks before anything wraps,
+   so a long quote cannot push the avatar above the name or the seasons
+   under everything */
 .pb-id {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 420px;
   align-items: flex-end;
   gap: 28px;
   min-width: 0;
@@ -1490,6 +1493,7 @@
 
 .pb-text {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
@@ -1547,8 +1551,16 @@
   text-decoration: none;
 }
 
+/* W3C quotes run to paragraphs: two lines at a readable measure, the whole
+   thing on hover */
 .pb-quote {
+  display: -webkit-box;
+  max-width: 64ch;
   margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   font-family: var(--font-body);
   font-style: italic;
   font-size: 17px;
@@ -1627,6 +1639,7 @@
 
 .pb-seasons {
   display: flex;
+  flex: none;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
@@ -1876,6 +1889,9 @@
     width: 88px;
     height: 88px;
   }
+  .pb-id {
+    flex-wrap: wrap;
+  }
   .pb-seasons {
     align-items: stretch;
     width: 100%;
@@ -2078,4 +2094,43 @@
 @media (max-width: 1200px) and (min-width: 901px) {
   .pv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pv > :first-child { grid-column: 1 / -1; }
+}
+
+.pv-heroes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.pv-hero-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.pv-hero-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xxxs);
+  color: #dfe3ea;
+}
+.pv-hero-pick img {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+}
+.pv-hero-txt {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--grey-dark);
+  border-radius: var(--radius-sm);
+}
+.pv-hero-more {
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  color: var(--grey-light);
 }
