@@ -348,6 +348,21 @@ export const getPlayerSeasonIds = async (battleTag) => {
     .sort((a, b) => b - a);
 };
 
+/**
+ * Games per season across every season played, all modes. One cached
+ * game-mode-stats request per season: the profile's career card needs only
+ * the totals, not the day-by-day timelines getPlayerAllSeasonActivity walks.
+ * @returns {Promise<Array<{season: number, games: number}>>}
+ */
+export const getPlayerSeasonGames = async (battleTag, seasonIds) => {
+  const ids = seasonIds || (await getPlayerSeasonIds(battleTag).catch(() => []));
+  return Promise.all(ids.map(async (id) => {
+    const rows = await getPlayerGameModeStatsRaw(battleTag, { seasonOverride: id }).catch(() => null);
+    const games = Array.isArray(rows) ? rows.reduce((n, r) => n + (r.wins || 0) + (r.losses || 0), 0) : 0;
+    return { season: id, games };
+  }));
+};
+
 export const getPlayerLastSeason = async (battleTag) => {
   const cached = getPlayerLastSeasonCached(battleTag);
   if (cached) return cached;

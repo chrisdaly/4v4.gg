@@ -1921,3 +1921,122 @@
     gap: var(--space-6);
   }
 }
+
+/* ── Previews row: a taste of the Stats and Activity tabs ── */
+.pv {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  max-width: 1600px;
+  margin: 0 auto var(--space-6);
+}
+
+.pv-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 16px 20px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: rgba(12, 15, 26, 0.96);
+  border: 1px solid var(--grey-dark);
+  border-radius: var(--radius-md);
+  transition: border-color 0.15s ease;
+}
+.pv-card:hover,
+.pv-card:focus-visible {
+  border-color: rgba(252, 219, 51, 0.6);
+  outline: none;
+}
+
+.pv-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+.pv-head-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.pv-open {
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  color: var(--gold);
+}
+.pv-badge {
+  font-family: var(--font-mono);
+  font-size: var(--text-xxxs);
+  color: #0b0f1a;
+  background: var(--gold);
+  border-radius: var(--radius-full);
+  padding: 1px 8px;
+}
+
+.pv-people {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+}
+.ps-label--row {
+  font-size: var(--text-xxxs);
+}
+.pv-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  color: #fff;
+}
+.pv-rec {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.pv-rec--win { color: var(--green); }
+.pv-rec--loss { color: var(--red); }
+.pv-rec--plain { color: var(--grey-light); }
+
+.pv-foot,
+.pv-empty {
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  color: var(--grey-light);
+}
+.pv-foot { margin-top: auto; }
+
+.pv-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 56px;
+  border-bottom: 1px solid var(--grey-dark);
+}
+.pv-bars > span {
+  flex: 1 1 0;
+  background: var(--grey-mid);
+  border-radius: 1px 1px 0 0;
+}
+.pv-bars > span[data-current] { background: var(--gold); }
+.pv-years {
+  display: flex;
+  gap: 2px;
+  height: 13px;
+  margin-top: calc(-1 * var(--space-2));
+  font-family: var(--font-mono);
+  font-size: var(--text-xxxs);
+  color: var(--grey-light);
+}
+.pv-years > span {
+  flex: 1 1 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .pv { grid-template-columns: 1fr; }
+}
