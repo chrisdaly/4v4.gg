@@ -578,6 +578,10 @@ export function initDb() {
       UNIQUE(tag_main, tag_smurf)
     );
   `);
+  // Whether a confirmed pair is named on the two profiles. Off by default:
+  // pairs are confirmed for training the scorer first, and some (Chris's own)
+  // are never to be announced.
+  tryAddColumn('ALTER TABLE validation_pairs ADD COLUMN public INTEGER NOT NULL DEFAULT 0');
 
   // Migration: fix messages with NULL deleted (bug from Feb 23-25 2026)
   const fixed = db.prepare(`UPDATE messages SET deleted = 0 WHERE deleted IS NULL`).run();
@@ -2737,14 +2741,14 @@ export function pairLabelKey(tagA, tagB) {
 }
 
 /**
- * The confirmed pairs one account is in, split by side: the accounts it is
+ * The public confirmed pairs one account is in, split by side: the accounts it is
  * the main of, and the ones it is a smurf of. Case-insensitive, since tags
  * arrive however the URL spelled them.
  */
 export function getLinkedAccounts(battleTag) {
   const rows = db.prepare(`
     SELECT tag_main, tag_smurf FROM validation_pairs
-    WHERE lower(tag_main) = lower(?) OR lower(tag_smurf) = lower(?)
+    WHERE public = 1 AND (lower(tag_main) = lower(?) OR lower(tag_smurf) = lower(?))
     ORDER BY created_at
   `).all(battleTag, battleTag);
   const me = battleTag.toLowerCase();
@@ -2766,6 +2770,10 @@ export function insertValidationPair(tagMain, tagSmurf, notes = '') {
 
 export function deleteValidationPair(id) {
   return db.prepare('DELETE FROM validation_pairs WHERE id = ?').run(id);
+}
+
+export function setValidationPairPublic(id, isPublic) {
+  return db.prepare('UPDATE validation_pairs SET public = ? WHERE id = ?').run(isPublic ? 1 : 0, id);
 }
 
 export function updateValidationPairNotes(id, notes) {

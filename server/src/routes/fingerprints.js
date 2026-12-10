@@ -10,6 +10,7 @@ import {
   getPlayerFingerprints,
   getPlayerFingerprintStamp,
   getLinkedAccounts,
+  setValidationPairPublic,
   getPlayerActionDataTopByName,
   getPlayerHeroRows,
   getPlayerFingerprintsByName,
@@ -2875,8 +2876,8 @@ router.get('/stats', requireApiKey, async (req, res) => {
 
 // GET /api/fingerprints/validation - Public list with live-computed similarity
 // GET /api/fingerprints/accounts/:battleTag - The confirmed pairs this
-// account is in, for the profile banner. Only pairs Chris confirmed (the
-// Confirmed list on the Smurfs page); suggestions and verdicts stay private.
+// account is in, for the profile banner. Only pairs Chris confirmed AND
+// marked public on the Smurfs page; the rest are for training and stay private.
 router.get('/accounts/:battleTag', (req, res) => {
   res.json(getLinkedAccounts(req.params.battleTag));
 });
@@ -2906,7 +2907,7 @@ router.get('/validation', (req, res) => {
     if (!pMain || !pSmurf) {
       enriched.push({
         id: pair.id, tagMain: pair.tag_main, tagSmurf: pair.tag_smurf,
-        notes: pair.notes, createdAt: pair.created_at,
+        notes: pair.notes, createdAt: pair.created_at, public: Boolean(pair.public),
         similarity: null, percentile: null,
         breakdown: null, replaysMain: pMain?.replayCount || 0, replaysSmurf: pSmurf?.replayCount || 0,
         raceMain: pMain?.race || null, raceSmurf: pSmurf?.race || null,
@@ -2921,7 +2922,7 @@ router.get('/validation', (req, res) => {
 
     enriched.push({
       id: pair.id, tagMain: pair.tag_main, tagSmurf: pair.tag_smurf,
-      notes: pair.notes, createdAt: pair.created_at,
+      notes: pair.notes, createdAt: pair.created_at, public: Boolean(pair.public),
       similarity: r3(similarity), percentile,
       breakdown: formatBreakdown(breakdown),
       replaysMain: pMain.replayCount, replaysSmurf: pSmurf.replayCount,
@@ -2996,11 +2997,12 @@ router.delete('/validation/:id', requireApiKey, (req, res) => {
 // PATCH /api/fingerprints/validation/:id - Admin: update notes
 router.patch('/validation/:id', requireApiKey, (req, res) => {
   const id = parseInt(req.params.id);
-  const { notes } = req.body;
-  if (notes === undefined) {
-    return res.status(400).json({ error: 'notes field is required' });
+  const { notes, public: isPublic } = req.body || {};
+  if (notes === undefined && isPublic === undefined) {
+    return res.status(400).json({ error: 'notes or public is required' });
   }
-  updateValidationPairNotes(id, notes);
+  if (notes !== undefined) updateValidationPairNotes(id, notes);
+  if (isPublic !== undefined) setValidationPairPublic(id, Boolean(isPublic));
   res.json({ ok: true });
 });
 
