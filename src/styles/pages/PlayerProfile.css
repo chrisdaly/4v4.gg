@@ -1995,7 +1995,7 @@
 
 .pv-people {
   display: grid;
-  grid-template-columns: 86px minmax(0, 1fr) auto;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
   gap: 10px;
   align-items: baseline;
 }
@@ -2143,4 +2143,14 @@
   font-family: var(--font-mono);
   font-size: var(--text-xxs);
   color: var(--grey-light);
+}
+
+/* A wide spread: smaller portraits so up to sixteen fit in two rows */
+.pv-hero-row[data-many] {
+  gap: 6px;
+}
+.pv-hero-row[data-many] .pv-hero-pick img,
+.pv-hero-row[data-many] .pv-hero-txt {
+  width: 28px;
+  height: 28px;
 }

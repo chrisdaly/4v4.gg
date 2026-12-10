@@ -44,16 +44,17 @@ export function seasonYear(season) {
 const fmt = (n) => n.toLocaleString("en-US");
 
 /**
- * The three teammates and opponents the preview names, from the Stats tab's
- * season aggregates (already sorted by Wilson score).
+ * The teammates and opponents the preview names, from the Stats tab's season
+ * aggregates (each list already sorted by Wilson score). Nobody appears on
+ * both ends of the same list.
  */
-export function alliesSummary({ allAllies = [], allNemesis = [] }) {
+export function alliesSummary({ allAllies = [], allWorstAllies = [], allNemesis = [], allPrey = [] }) {
   const enough = (p) => p.total >= PREVIEW_MIN_GAMES;
-  const allies = allAllies.filter(enough);
-  const bestAlly = allies[0] || null;
+  const bestAlly = allAllies.filter(enough)[0] || null;
+  const worstAlly = allWorstAllies.filter((p) => enough(p) && p.battleTag !== bestAlly?.battleTag)[0] || null;
   const nemesis = allNemesis.filter(enough)[0] || null;
-  const mostWith = allies.reduce((top, p) => (!top || p.total > top.total ? p : top), null);
-  return { bestAlly, nemesis, mostWith };
+  const prey = allPrey.filter((p) => enough(p) && p.battleTag !== nemesis?.battleTag)[0] || null;
+  return { bestAlly, worstAlly, nemesis, prey };
 }
 
 /**
@@ -127,16 +128,19 @@ function FirstHeroes({ hero }) {
   }
   return (
     <span className="pv-heroes">
-      <span className="ps-label ps-label--row">Opens with</span>
-      <span className="pv-hero-row">
-        {top.map((h) => (
-          <span key={h.id} className="pv-hero-pick" title={`${heroName(h.id)} first in ${h.games} of ${hero.of}`}>
-            {heroImg(h.id) ? <img src={heroImg(h.id)} alt={heroName(h.id)} /> : <span className="pv-hero-txt">{heroName(h.id)}</span>}
-            <span>{Math.round((h.games / hero.of) * 100)}%</span>
-          </span>
-        ))}
+      <span className="ps-label ps-label--row">Opens with {hero.distinct} different heroes</span>
+      <span className="pv-hero-row" data-many={top.length > 4 ? "true" : undefined}>
+        {top.map((h) => {
+          const pct = Math.round((h.games / hero.of) * 100);
+          return (
+            <span key={h.id} className="pv-hero-pick" title={`${heroName(h.id)} first in ${h.games} of ${hero.of}`}>
+              {heroImg(h.id) ? <img src={heroImg(h.id)} alt={heroName(h.id)} /> : <span className="pv-hero-txt">{heroName(h.id)}</span>}
+              <span>{pct >= 1 ? `${pct}%` : "<1%"}</span>
+            </span>
+          );
+        })}
       </span>
-      {hero.distinct > top.length && <span className="pv-hero-more">{hero.distinct} different heroes first</span>}
+      {hero.distinct > top.length && <span className="pv-hero-more">and {hero.distinct - top.length} more</span>}
     </span>
   );
 }
@@ -177,10 +181,10 @@ function PlaystyleCard({ playstyle, battleTag, onOpen }) {
  * Playstyle, Stats and Activity tabs hold, each opening its tab.
  */
 export default function ProfilePreviews({ playstyle, battleTag, stats, statsLoading, seasonGames, currentSeason, lastGameAt, onOpen }) {
-  const { bestAlly, nemesis, mostWith } = alliesSummary(stats || {});
+  const { bestAlly, worstAlly, nemesis, prey } = alliesSummary(stats || {});
   const career = careerBars(seasonGames, currentSeason);
   const maxGames = career ? Math.max(...career.bars.map((b) => b.games)) : 0;
-  const hasPeople = bestAlly || nemesis;
+  const hasPeople = bestAlly || worstAlly || nemesis || prey;
   const away = awayDays(lastGameAt);
 
   return (
@@ -189,15 +193,15 @@ export default function ProfilePreviews({ playstyle, battleTag, stats, statsLoad
       <Card label="Allies and rivals" onOpen={() => onOpen("stats")}>
         {statsLoading && !hasPeople ? (
           <span className="pv-people">
-            {[0, 1, 2].map((i) => <Skeleton key={i} $w="100%" $h="16px" style={{ gridColumn: "1 / -1" }} />)}
+            {[0, 1, 2, 3].map((i) => <Skeleton key={i} $w="100%" $h="16px" style={{ gridColumn: "1 / -1" }} />)}
           </span>
         ) : hasPeople ? (
           <span className="pv-people">
             {bestAlly && <PersonRow label="Best ally" person={bestAlly} record={`${bestAlly.wins}W ${bestAlly.losses}L`} tone="win" />}
+            {worstAlly && <PersonRow label="Worst ally" person={worstAlly} record={`${worstAlly.wins}W ${worstAlly.losses}L`} tone="loss" />}
+            {/* Opponent rows count from the opponent's side: their wins are the player's losses */}
             {nemesis && <PersonRow label="Nemesis" person={nemesis} record={`${nemesis.losses}W ${nemesis.wins}L`} tone="loss" />}
-            {mostWith && mostWith !== bestAlly && (
-              <PersonRow label="Most with" person={mostWith} record={`${fmt(mostWith.total)} games`} tone="plain" />
-            )}
+            {prey && <PersonRow label="Whipping boy" person={prey} record={`${prey.losses}W ${prey.wins}L`} tone="win" />}
           </span>
         ) : (
           <span className="pv-empty">No one with {PREVIEW_MIN_GAMES}+ games together yet this season</span>

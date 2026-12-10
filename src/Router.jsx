@@ -140,7 +140,14 @@ const Router = () => (
                 <Route path="/finished" component={RecentlyFinished} />
                 <Route path="/ladder" component={Ladder} />
                 <Route path="/stats" component={Stats} />
-                <Route path="/player" component={PlayerProfile} />
+                {/* Keyed on the path so each player gets a fresh page. Reused across
+                    players, the page kept the last one's avatar and quote on
+                    screen while the next one loaded. The season in the query
+                    string is not part of the key: changing it keeps the page. */}
+                <Route
+                  path="/player"
+                  render={(props) => <PlayerProfile key={props.location.pathname.toLowerCase()} {...props} />}
+                />
                 <Route path="/match/:matchId?" component={FinishedGamePage} />
                 <Route exact path="/blog" component={Blog} />
                 <Route path="/blog/:slug" component={BlogPost} />
