@@ -2235,3 +2235,133 @@
   height: 24px;
 }
 .pbd-section .pbd img { width: 36px; height: 36px; }
+
+/* Build tags: only what stands out */
+.pbd-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.pbd-tag {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  color: var(--grey-light);
+  border: 1px solid var(--grey-mid);
+}
+.pbd-tag b { font-weight: 700; }
+.pbd-tag[data-kind="fast"] { color: #0b0f1a; background: var(--gold); border-color: var(--gold); }
+.pbd-tag[data-kind="lame"] { color: #fca5a5; background: rgba(248, 113, 113, 0.14); border-color: rgba(248, 113, 113, 0.55); }
+.pbd-tag[data-kind="rare"] { color: #c4b5fd; background: rgba(167, 139, 250, 0.16); border-color: rgba(167, 139, 250, 0.6); }
+.pbd-tag[data-kind="strat"] { color: #7dd3fc; background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.55); }
+
+/* Median timings on a 0-10 minute line */
+.pbd-row--line { align-items: start; }
+/* Lane 0 sits above the line, lane 1 (a marker crowding the one before)
+   below it; the axis labels go under both */
+.pbd-line {
+  position: relative;
+  display: block;
+  height: 50px;
+  --line-top: 26px;
+}
+.pbd-line[data-lanes="2"] { height: 74px; }
+.pbd-line::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--line-top);
+  height: 2px;
+  background: var(--grey-dark);
+}
+.pbd-line-fast {
+  position: absolute;
+  left: 0;
+  width: 50%;
+  top: calc(var(--line-top) - 3px);
+  height: 8px;
+  border-radius: 2px;
+  background: rgba(252, 219, 51, 0.12);
+}
+.pbd-mark {
+  position: absolute;
+  top: 0;
+  padding-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateX(-50%);
+}
+.pbd-mark-pill {
+  white-space: nowrap;
+  padding: 1px 5px;
+  border: 1px solid var(--grey-mid);
+  border-radius: 3px;
+  background: #111626;
+  font-family: var(--font-mono);
+  font-size: var(--text-xxxs);
+  color: #dfe3ea;
+}
+.pbd-mark[data-lane="1"] { top: calc(var(--line-top) + 8px); }
+.pbd-mark[data-lane="0"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 1px;
+  height: 6px;
+  background: var(--grey-light);
+}
+.pbd-axis {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #6b7186;
+}
+.pbd-axis > span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.pbd-axis > span:first-child { transform: none; }
+.pbd-axis > span:last-child { transform: translateX(-100%); }
+.pbd-axis > span[data-fast] { color: var(--gold); }
+
+/* Build order strip on the Playstyle tab */
+.pbd-order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.pbd-order-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 60px;
+}
+.pbd-order-item img,
+.pbd-order-item .pbd-txt {
+  width: 36px;
+  height: 36px;
+}
+.pbd-order-time {
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  color: #dfe3ea;
+}
+.pbd-order-item[data-key] .pbd-order-time { color: var(--gold); }
+.pbd-order-name {
+  max-width: 72px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #6b7186;
+}

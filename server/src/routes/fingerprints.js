@@ -9,6 +9,11 @@ import config from '../config.js';
 import {
   getPlayerFingerprints,
   getPlayerFingerprintStamp,
+  getReplayIdsNeedingBuilds,
+  getActionHeadsForReplays,
+  setBuildTimings,
+  getPlayerBuildRows,
+  getAllBuildUnits,
   getLinkedAccounts,
   setValidationPairPublic,
   getPlayerActionDataTopByName,
@@ -89,6 +94,7 @@ import { usualCountries, startCountryBackfill, countryBackfillStatus } from '../
 import { importPlayerMatches, importPlayerMatchesBulk, enqueueImport } from '../replayImporter.js';
 import { requireApiKey } from '../middleware/auth.js';
 import { createStampedCache, stampKey, firstHeroOf, buildsOf } from '../playstyleSummary.js';
+import { buildTimings, buildTags, unitBaseline } from '../buildTags.js';
 
 const router = Router();
 
@@ -705,7 +711,7 @@ router.get('/profile/:battleTag/summary', (req, res) => {
   const stamp = getPlayerFingerprintStamp(battleTag);
   if (stamp.n === 0) return res.status(404).json({ error: 'No fingerprints found', battleTag });
 
-  const key = stampKey(stamp);
+  const key = `${stampKey(stamp)}:${buildsVersion}`;
   const hit = summaryCache.get(battleTag, key);
   if (hit) return res.json(hit);
 
@@ -722,7 +728,20 @@ router.get('/profile/:battleTag/summary', (req, res) => {
     groupCompositions,
     ...(() => {
       const rows = getPlayerHeroRows(battleTag, 300);
-      return { firstHero: firstHeroOf(rows), builds: buildsOf(rows) };
+      const builds = buildsOf(rows);
+      const timedRows = getPlayerBuildRows(battleTag, 100);
+      const timed = timedRows.map((r) => tryParse(r.timings) || {}).filter((t) => Object.keys(t).length > 0);
+      const { tags, medians } = buildTags({
+        timed,
+        units: rows.map((r) => tryParse(r.units_summary) || {}),
+        baseline: getUnitBaseline(),
+      });
+      // The newest game with timings, as a build order for the Playstyle tab
+      const last = timedRows.find((r) => Object.keys(tryParse(r.timings) || {}).length > 0);
+      const lastBuild = last
+        ? { date: last.match_date, order: Object.entries(tryParse(last.timings)).sort((a, b) => a[1] - b[1]).slice(0, 16) }
+        : null;
+      return { firstHero: firstHeroOf(rows), builds: builds && { ...builds, tags, timings: medians, lastBuild } };
     })(),
   };
   summaryCache.set(battleTag, key, body);
@@ -1153,6 +1172,63 @@ async function backfillGroupTransitions() {
 // A minute after startup, once the relay has settled. Not in the suspects
 // worker, which loads this module only for its scoring functions.
 if (isMainThread) setTimeout(() => { backfillGroupTransitions(); }, 60 * 1000).unref?.();
+
+// ── Build-timing backfill ──────────────────────
+// Games stored since the parser fix (version 2) have build orders in their
+// click logs; this reads them into replay_player_builds a few replays at a
+// time, by replay id, so it never walks replay_player_actions. New imports
+// write their own row (insertReplayPlayerActions).
+const BUILDS_CHUNK = 3; // ~24 click-log heads per step, as the transitions backfill reads
+const BUILDS_GAP_MS = 250;
+const BUILDS_DONE_FILE = join(dirname(config.DB_PATH), 'builds-backfill.done');
+let buildsBackfill = { running: false, done: 0, startedAt: null, finishedAt: null };
+// Bumped as the backfill lands rows, so cached summaries pick up new tags
+let buildsVersion = 0;
+
+async function backfillBuildTimings() {
+  if (buildsBackfill.running || existsSync(BUILDS_DONE_FILE)) return;
+  buildsBackfill = { running: true, done: 0, startedAt: Date.now(), finishedAt: null };
+  let cursor = 0;
+  try {
+    for (;;) {
+      const ids = getReplayIdsNeedingBuilds(cursor, BUILDS_CHUNK);
+      if (ids.length === 0) break;
+      const rows = getActionHeadsForReplays(ids).map((r) => ({
+        replayId: r.replay_id,
+        playerId: r.player_id,
+        timings: buildTimings(tryParse(sequenceHead(r.full_action_sequence))),
+        units: r.units_summary,
+      }));
+      if (rows.length) setBuildTimings(rows);
+      cursor = ids[ids.length - 1];
+      buildsBackfill.done += ids.length;
+      buildsVersion += 1;
+      if (buildsBackfill.done % 500 < BUILDS_CHUNK) {
+        console.log(`[builds] ${buildsBackfill.done} replays done in ${Math.round((Date.now() - buildsBackfill.startedAt) / 1000)}s`);
+      }
+      await new Promise(r => setTimeout(r, BUILDS_GAP_MS));
+    }
+    console.log(`[builds] backfill finished: ${buildsBackfill.done} replays`);
+    writeFileSync(BUILDS_DONE_FILE, new Date().toISOString());
+  } catch (err) {
+    console.warn('[builds] backfill stopped:', err.message);
+  } finally {
+    buildsBackfill.running = false;
+    buildsBackfill.finishedAt = Date.now();
+  }
+}
+if (isMainThread) setTimeout(() => { backfillBuildTimings(); }, 3 * 60 * 1000).unref?.();
+
+// How common each unit is within its race, for the "unusual unit" tag.
+// Every game's units from the small builds table; rebuilt every few hours.
+const BASELINE_TTL = 6 * 60 * 60 * 1000;
+let unitBaselineCache = { at: 0, share: {} };
+function getUnitBaseline() {
+  if (Date.now() - unitBaselineCache.at > BASELINE_TTL) {
+    unitBaselineCache = { at: Date.now(), share: unitBaseline(getAllBuildUnits().map((r) => tryParse(r.units) || {})) };
+  }
+  return unitBaselineCache.share;
+}
 
 function loadGalleryFromDisk() {
   try {
