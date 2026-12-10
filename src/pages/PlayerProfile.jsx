@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useReducer, useMemo, useRef } from "react";
 import { Link, useHistory, useLocation } from "react-router-dom";
-import { CountryFlag, RaceIcon, Select, Button, PlayerSearch, Delta, PageNav, Skeleton, SkeletonCircle } from "../components/ui";
+import { Button, PlayerSearch, Delta, PageNav, Skeleton } from "../components/ui";
 import { findPlayerInOngoingMatches } from "../lib/utils";
 import { getPlayerProfile, getPlayerTimelineMerged, getPlayerProfilesBatch, getPlayerMatches, getPlayerSeasonMatches, getMatchMvps, getPlayerGameModeStatsRaw, pickModeRow, toModeStats, searchLadder, getLadder, getLeagueDivisions } from "../lib/api";
 import { cache } from "../lib/cache";
@@ -10,8 +10,6 @@ import useSeasons from "../lib/useSeasons";
 import useOngoingMatches from "../lib/useOngoingMatches";
 import ClipModal from "../components/ClipModal";
 import { isStreamerLive } from "../lib/twitchService";
-import { FaTwitch } from "react-icons/fa";
-import { GiCrossedSwords } from "react-icons/gi";
 
 import FormDots from "../components/FormDots";
 import { gateway, GAME_MODE, GAME_MODE_LABEL } from "../lib/params";
@@ -27,9 +25,10 @@ import {
   weeklyMentions,
   smurfFlag,
 } from "../lib/profile/storyline";
-import MmrRangeBar from "../components/MmrRangeBar";
-import MmrSparkline from "../components/MmrSparkline";
 import OngoingGame from "../components/OngoingGame";
+import ProfileBanner from "../components/profile/ProfileBanner";
+import ProfileStrip from "../components/profile/ProfileStrip";
+import ProfileTabs from "../components/profile/ProfileTabs";
 import ScoutTab from "./replay-lab/ScoutTab";
 import PlayerCompare from "../components/PlayerCompare";
 import RecentConversations from "../components/RecentConversations";
@@ -571,10 +570,18 @@ const PlayerProfile = () => {
     // 1v1 and 2v2 ride along in the same response, so the header's solo line
     // and the history mode filter cost no extra request. Spread rather than
     // reshape: the raw row carries league and division the header reads.
+    // The strongest arranged team rides along too, for the strip's ratings
+    // and its "another mode says more" callout. Same one-team-per-row shape
+    // as above, so the best team's MMR and its own games, not the sum.
+    const atTeams = Array.isArray(stats)
+      ? stats.filter((r) => r?.gameMode === GAME_MODE.ARRANGED_FOUR && (r.wins || 0) + (r.losses || 0) > 0)
+      : [];
+    const bestAt = atTeams.length > 0 ? atTeams.reduce((a, b) => ((b.mmr || 0) > (a.mmr || 0) ? b : a)) : null;
     const withModes = {
       ...fourVsFourStats,
       solo: toModeStats(pickModeRow(stats, GAME_MODE.ONE_V_ONE)),
       twos: toModeStats(pickModeRow(stats, GAME_MODE.TWO_V_TWO)),
+      at: fourVsFourStats.arrangedOnly ? null : toModeStats(bestAt),
     };
     // No solo standing this season: fall back to last season's, labelled as
     // such. One extra request, only for players without a current solo row.
@@ -961,7 +968,6 @@ const PlayerProfile = () => {
   // The season goes in the URL so the view can be linked and reloaded. The
   // player's default season stays out of it, which keeps a plain profile link
   // plain.
-  const handleSeasonChange = (e) => pickSeason(parseInt(e.target.value, 10));
   const pickSeason = (next) => {
     updateState({ selectedSeason: next });
     const p = new URLSearchParams(window.location.search);
@@ -1037,21 +1043,11 @@ const PlayerProfile = () => {
   const sessionMmrChange = sessionGames.length > 0
     ? (sessionGames[0].playerData?.currentMmr || 0) - (sessionGames[sessionGames.length - 1].playerData?.oldMmr || 0)
     : 0;
-  const winrate = playerData && (playerData.wins + playerData.losses) > 0
-    ? Math.round((playerData.wins / (playerData.wins + playerData.losses)) * 100)
-    : 0;
   // Solo standing, free in the game-mode-stats response the header already
   // fetched. Under a handful of games the MMR has not converged on anything,
   // so showing it would be worse than showing nothing.
   const soloStats =
     playerData?.solo && playerData.solo.games >= SOLO_MIN_GAMES ? playerData.solo : null;
-  // The 1v1 and 4v4 MMR scales differ, so the percentile is the honest
-  // cross-mode number. W3C hands it over in the same row.
-  const soloPercentile = (() => {
-    if (typeof soloStats?.quantile !== 'number') return null;
-    const top = Math.max(1, Math.round((1 - soloStats.quantile) * 100));
-    return top <= 50 ? `top ${top}%` : null;
-  })();
 
   // Whichever is newer: the loaded page's latest game, or the latest game in
   // any mode. A 4v4-only read calls daily 1v1 players inactive for months.
@@ -1080,12 +1076,10 @@ const PlayerProfile = () => {
       : null;
   // Both sides' heroes need a wider hero column, which only works when every
   // row in the table is 1v1. Under "All" the rows stay their 4v4 shape.
-  // Season picker: only the seasons played, oldest first like W3C's badges.
-  // The selected season stays listed even if W3C does not count it.
-  const seasonChips = playedSeasons?.length
-    ? [...new Set([...playedSeasons, ...(selectedSeason ? [selectedSeason] : [])])]
-        .filter((id) => availableSeasons.some((s) => s.id === id))
-        .sort((a, b) => a - b)
+  // Season picker: every season W3C has run, the played ones live and the
+  // rest faint, so a new account visibly sits at the right-hand end.
+  const seasonChips = playedSeasons?.length && availableSeasons.length
+    ? availableSeasons.map((s) => s.id).sort((a, b) => a - b)
     : null;
   const isSoloHistory = historyMode === GAME_MODE.ONE_V_ONE;
   // A 4v4-only player should not be shown a filter with nothing behind it
@@ -1100,8 +1094,6 @@ const PlayerProfile = () => {
   const atPeak = Boolean(playerData?.mmr && seasonPeak && playerData.mmr >= seasonPeak);
   const issueMentions = weeklyMentions(weeklies, playerName, 5);
   const smurf = smurfFlag(weeklies, battleTag);
-  const storyTags = [];
-  if (atPeak) storyTags.push({ key: "peak", tone: "gold", text: "At season peak", href: "#season-mmr" });
   // Render news snippet, replacing W/L streaks with FormDots
   const WL_RE = /[WL]{4,}/g;
   const renderSnippet = (text) => {
@@ -1119,139 +1111,38 @@ const PlayerProfile = () => {
 
   return (
     <div className="player-page">
-        <PageNav backTo="/ladder" backLabel="Ladder" tabs={PROFILE_TABS} activeTab={activeTab} onTab={setActiveTab} />
-        <header className="player-header reveal" style={{ "--delay": "0.05s" }}>
-          <div className="player-header-left">
-            <div className="hd-pic-wrapper">
-              {profilePic && <img src={profilePic} alt="" className="hd-pic" />}
-              {!profilePic && isLoading && <SkeletonCircle $size="88px" />}
-              {country && <CountryFlag name={country.toLowerCase()} className="hd-flag" />}
-            </div>
-            <div className="hd-info">
-              <div className="hd-name-row">
-                <span className="hd-name">{playerName}</span>
-                {mostPlayedRace != null && <RaceIcon race={mostPlayedRace} className="hd-name-race" />}
-                {ongoingGame && <GiCrossedSwords className="in-game-icon" title="In Game" />}
-                {twitchName && (
-                  <a
-                    href={`https://twitch.tv/${twitchName}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`hd-twitch${isStreaming ? " hd-twitch--live" : ""}`}
-                    title={isStreaming ? (streamInfo?.title || "Live on Twitch") : `twitch.tv/${twitchName}, offline`}
-                  >
-                    <FaTwitch aria-hidden="true" />
-                    <span>{isStreaming ? "Live" : twitchName}</span>
-                  </a>
-                )}
-              </div>
-              {playerData && (
-                <>
-                  <div className="hd-mmr-row">
-                    <span className="hd-mmr" title={playerData.arrangedOnly ? "From arranged-team games only" : undefined}>{playerData.mmr?.toLocaleString('en-US')}</span>
-                    <span className="hd-unit">MMR</span>
-                    {ladderStanding?.playerRank > 0 && <span className="hd-unit hd-rank-small">#{ladderStanding.playerRank}</span>}
-                    {soloStats && (
-                      <span
-                        className="hd-solo"
-                        title={`${soloPercentile ? `${soloPercentile}, ` : ""}${soloStats.games} solo games${soloStats.season ? `, season ${soloStats.season}` : ""}`}
-                      >
-                        <span className="hd-solo-mmr">{soloStats.mmr.toLocaleString('en-US')}</span>
-                        <span className="hd-unit">{soloStats.season ? `solo, season ${soloStats.season}` : "solo"}</span>
-                      </span>
-                    )}
-                  </div>
-                  <div className="hd-line hd-record-row">
-                    <span className="hd-wl">
-                      <span className="hd-wins">{playerData.wins}W</span>
-                      <span className="hd-losses">{playerData.losses}L</span>
-                      <span className="hd-winpct">{winrate}%</span>
-                    </span>
-                    {seasonMmrs.length > 2 && (
-                      <span className="hd-trend" title="MMR this season">
-                        <MmrSparkline data={seasonMmrs} width={140} height={22} strokeWidth={1.5} />
-                      </span>
-                    )}
-                  </div>
-                  {smurf && (
-                    <Link to={`/news?week=${smurf.week_start}`} className="hd-note hd-note--smurf" data-story-tag="smurf" title={`Flagged in No. ${smurf.issueNo}`}>
-                      Likely smurf
-                    </Link>
-                  )}
-                </>
-              )}
-              {!playerData && isLoading && (
-                <div className="hd-skeleton">
-                  <Skeleton $w="140px" $h="34px" />
-                  <Skeleton $w="100px" $h="16px" />
-                </div>
-              )}
-              {storyTags.length > 0 && (
-                <div className="hd-tags" data-story-tags={storyTags.length}>
-                  {storyTags.map((t) =>
-                    t.href.startsWith("/") ? (
-                      <Link key={t.key} to={t.href} className={`hd-tag hd-tag--${t.tone}`} data-story-tag={t.key}>
-                        <span className="hd-tag-dot" />{t.text}
-                      </Link>
-                    ) : (
-                      <a key={t.key} href={t.href} className={`hd-tag hd-tag--${t.tone}`} data-story-tag={t.key}>
-                        <span className="hd-tag-dot" />{t.text}
-                      </a>
-                    )
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {(bioHomePage || bioMessage) && (
-            <div className="hd-bio">
-              {bioMessage && (
-                <p className="hd-quote">{bioMessage}</p>
-              )}
-              {bioHomePage && (
-                <div className="hd-bio-meta">
-                  <a href={bioHomePage} target="_blank" rel="noopener noreferrer" className="hd-bio-link">
-                    {bioHomePage.replace(/^https?:\/\//, '')}
-                  </a>
-                </div>
-              )}
-            </div>
-          )}
-          {seasonChips ? (
-            <div className="hd-seasons hd-season-corner" role="group" aria-label="Seasons played">
-              {seasonChips.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  className="hd-season-chip"
-                  data-active={id === selectedSeason ? "true" : undefined}
-                  data-empty={playedSeasons.includes(id) ? undefined : "true"}
-                  title={playedSeasons.includes(id) ? `Season ${id}` : `Season ${id}: no games`}
-                  onClick={() => pickSeason(id)}
-                >
-                  {id}
-                </button>
-              ))}
-            </div>
-          ) : (
-          <div className="season-selector hd-season hd-season-corner">
-            <Select value={selectedSeason ?? ""} onChange={handleSeasonChange}>
-              {availableSeasons.map((s) => (
-                <option key={s.id} value={s.id}>S{s.id}</option>
-              ))}
-            </Select>
-          </div>
-          )}
-          <a
-            href={`https://www.w3champions.com/player/${encodeURIComponent(battleTag)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hd-w3c-corner"
-          >
-            <img src="/frames/w3c-logos/small-logo.png" alt="" className="hd-w3c-logo" />
-          </a>
-        </header>
+        <PageNav backTo="/ladder" backLabel="Ladder" />
+        <ProfileBanner
+          playerName={playerName}
+          battleTag={battleTag}
+          profilePic={profilePic}
+          isLoading={isLoading}
+          mostPlayedRace={mostPlayedRace}
+          country={country}
+          quote={bioMessage}
+          homePage={bioHomePage}
+          twitchName={twitchName}
+          isStreaming={isStreaming}
+          streamInfo={streamInfo}
+          inGame={Boolean(ongoingGame)}
+          lastSeen={lastSeen}
+          lastSeenMode={lastSeenMode}
+          smurf={smurf}
+          seasonChips={seasonChips}
+          playedSeasons={playedSeasons}
+          selectedSeason={selectedSeason}
+          availableSeasons={availableSeasons}
+          onPickSeason={pickSeason}
+        />
+        <ProfileStrip
+          playerData={playerData}
+          ladderStanding={ladderStanding}
+          soloStats={soloStats}
+          seasonMmrs={seasonMmrs}
+          atPeak={atPeak}
+          isLoading={isLoading}
+        />
+        <ProfileTabs tabs={PROFILE_TABS} activeTab={activeTab} onTab={setActiveTab} />
 
       {/* Matches Tab Content */}
       {activeTab === 'matches' && (
@@ -1492,32 +1383,6 @@ const PlayerProfile = () => {
             })()}
 
             {/* MMR Thermometer */}
-            {seasonMmrs.length > 2 && (() => {
-              const peakIdx = seasonMmrs.indexOf(seasonPeak);
-              const lo = Math.min(...seasonMmrs);
-              const peakX = (peakIdx / (seasonMmrs.length - 1)) * 100;
-              const peakY = seasonPeak === lo ? 50 : 0;
-              return (
-                <div className="mmr-thermometer-card" id="season-mmr">
-                  <h3 className="mtc-title">Season {selectedSeason} MMR</h3>
-                  <div className="mtc-chart">
-                    <MmrSparkline data={seasonMmrs} width="100%" height={36} className="mtc-sparkline" />
-                    <span
-                      className={`mtc-peak ${atPeak ? "mtc-peak--now" : ""}`}
-                      style={{ left: `${peakX}%`, top: `${peakY}%` }}
-                      title={`Season peak ${seasonPeak.toLocaleString("en-US")}`}
-                      data-peak-marker={seasonPeak}
-                    />
-                  </div>
-                  <MmrRangeBar
-                    low={lo}
-                    peak={seasonPeak}
-                    current={seasonMmrs[seasonMmrs.length - 1]}
-                  />
-                  {atPeak && <span className="mtc-at-peak" data-at-peak>AT PEAK · SEASON HIGH</span>}
-                </div>
-              );
-            })()}
 
             {/* Activity Graph */}
             <ActivityGraph
