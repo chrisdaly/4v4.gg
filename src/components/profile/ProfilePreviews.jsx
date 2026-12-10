@@ -93,6 +93,41 @@ function PersonRow({ label, person, record, tone }) {
   );
 }
 
+// One hero opens at least this share of games before the card names just
+// that hero. Below it, the spread is the story.
+export const ONE_HERO_SHARE = 0.6;
+
+const heroImg = (id) => (HERO_IMAGES[id] ? `/heroes/${HERO_IMAGES[id]}.jpeg` : null);
+const heroName = (id) => SHORT_NAMES[id] || id;
+
+function FirstHeroes({ hero }) {
+  const top = hero.top || [{ id: hero.id, games: hero.games }];
+  if (hero.games / hero.of >= ONE_HERO_SHARE || top.length < 2) {
+    return (
+      <span className="pv-hero">
+        {heroImg(hero.id) && <img src={heroImg(hero.id)} alt="" />}
+        <span>
+          {heroName(hero.id)} first, {fmt(hero.games)} of {fmt(hero.of)}
+        </span>
+      </span>
+    );
+  }
+  return (
+    <span className="pv-heroes">
+      <span className="ps-label ps-label--row">Opens with</span>
+      <span className="pv-hero-row">
+        {top.map((h) => (
+          <span key={h.id} className="pv-hero-pick" title={`${heroName(h.id)} first in ${h.games} of ${hero.of}`}>
+            {heroImg(h.id) ? <img src={heroImg(h.id)} alt={heroName(h.id)} /> : <span className="pv-hero-txt">{heroName(h.id)}</span>}
+            <span>{Math.round((h.games / hero.of) * 100)}%</span>
+          </span>
+        ))}
+      </span>
+      {hero.distinct > top.length && <span className="pv-hero-more">{hero.distinct} different heroes first</span>}
+    </span>
+  );
+}
+
 function PlaystyleCard({ playstyle, battleTag, onOpen }) {
   const s = playstyle?.summary;
   const hero = s?.firstHero;
@@ -110,14 +145,7 @@ function PlaystyleCard({ playstyle, battleTag, onOpen }) {
               playerName={battleTag}
             />
           </span>
-          {hero && (
-            <span className="pv-hero">
-              {HERO_IMAGES[hero.id] && <img src={`/heroes/${HERO_IMAGES[hero.id]}.jpeg`} alt="" />}
-              <span>
-                {SHORT_NAMES[hero.id] || hero.id} first, {fmt(hero.games)} of {fmt(hero.of)}
-              </span>
-            </span>
-          )}
+          {hero && <FirstHeroes hero={hero} />}
         </span>
       ) : playstyle?.failed ? (
         <span className="pv-empty">Could not reach the replay server</span>

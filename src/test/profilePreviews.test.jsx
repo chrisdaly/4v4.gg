@@ -50,3 +50,21 @@ describe('previews row', () => {
     expect(screen.getByText('2 seasons · 1,000 games')).toBeInTheDocument();
   });
 });
+
+describe('first heroes', () => {
+  const base = { stats: {}, statsLoading: false, seasonGames: [], currentSeason: 25, onOpen: () => {}, battleTag: 'X#1' };
+  const summary = (firstHero) => ({ summary: { replayCount: 300, segments: { apm: [0.6], hotkey: [] }, groupUsage: [], transitionPairs: [], groupCompositions: {}, firstHero } });
+
+  it('names one hero when it opens most games', () => {
+    render(<ProfilePreviews {...base} playstyle={summary({ id: 'Udea', games: 300, of: 300, top: [{ id: 'Udea', games: 300 }], distinct: 1 })} />);
+    expect(screen.getByText('DK first, 300 of 300')).toBeInTheDocument();
+  });
+
+  it('shows the spread when no hero does', () => {
+    const top = [{ id: 'Hamg', games: 65 }, { id: 'Udea', games: 50 }, { id: 'Obla', games: 40 }, { id: 'Ekee', games: 30 }];
+    render(<ProfilePreviews {...base} playstyle={summary({ id: 'Hamg', games: 65, of: 299, top, distinct: 14 })} />);
+    expect(screen.getByText('Opens with')).toBeInTheDocument();
+    expect(screen.getByTitle('AM first in 65 of 299')).toHaveTextContent('22%');
+    expect(screen.getByText('14 different heroes first')).toBeInTheDocument();
+  });
+});
