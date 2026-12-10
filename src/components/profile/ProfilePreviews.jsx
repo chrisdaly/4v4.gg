@@ -1,5 +1,7 @@
 import React from "react";
 import { Skeleton } from "../ui";
+import TransitionGlyph from "../replay-lab/TransitionGlyph";
+import { HERO_IMAGES, SHORT_NAMES } from "../replay-lab/PlaystyleReport";
 
 // Games together before a teammate or opponent counts in the preview. Lower
 // and a 3-0 stranger tops the list.
@@ -91,11 +93,49 @@ function PersonRow({ label, person, record, tone }) {
   );
 }
 
+function PlaystyleCard({ playstyle, battleTag, onOpen }) {
+  const s = playstyle?.summary;
+  const hero = s?.firstHero;
+  return (
+    <Card label="Playstyle" onOpen={() => onOpen("playstyle")}>
+      {s ? (
+        <span className="pv-style">
+          <span className="pv-glyph">
+            <TransitionGlyph
+              mini
+              transitionPairs={s.transitionPairs}
+              groupUsage={s.groupUsage}
+              groupCompositions={s.groupCompositions}
+              segments={s.segments}
+              playerName={battleTag}
+            />
+          </span>
+          {hero && (
+            <span className="pv-hero">
+              {HERO_IMAGES[hero.id] && <img src={`/heroes/${HERO_IMAGES[hero.id]}.jpeg`} alt="" />}
+              <span>
+                {SHORT_NAMES[hero.id] || hero.id} first, {fmt(hero.games)} of {fmt(hero.of)}
+              </span>
+            </span>
+          )}
+        </span>
+      ) : playstyle?.failed ? (
+        <span className="pv-empty">Could not reach the replay server</span>
+      ) : playstyle?.missing ? (
+        <span className="pv-empty">No replays read yet. Open the tab to import them.</span>
+      ) : (
+        <Skeleton $w="120px" $h="120px" />
+      )}
+      {s && <span className="pv-foot">from {fmt(s.replayCount)} replays</span>}
+    </Card>
+  );
+}
+
 /**
  * The row of small cards between the strip and the tabs: a taste of what the
- * Stats and Activity tabs hold, each opening its tab.
+ * Playstyle, Stats and Activity tabs hold, each opening its tab.
  */
-export default function ProfilePreviews({ stats, statsLoading, seasonGames, currentSeason, onOpen }) {
+export default function ProfilePreviews({ playstyle, battleTag, stats, statsLoading, seasonGames, currentSeason, onOpen }) {
   const { bestAlly, nemesis, mostWith } = alliesSummary(stats || {});
   const career = careerBars(seasonGames, currentSeason);
   const maxGames = career ? Math.max(...career.bars.map((b) => b.games)) : 0;
@@ -103,6 +143,7 @@ export default function ProfilePreviews({ stats, statsLoading, seasonGames, curr
 
   return (
     <section className="pv reveal" style={{ "--delay": "0.085s" }} aria-label="More on this player">
+      <PlaystyleCard playstyle={playstyle} battleTag={battleTag} onOpen={onOpen} />
       <Card label="Allies and rivals" onOpen={() => onOpen("stats")}>
         {statsLoading && !hasPeople ? (
           <span className="pv-people">

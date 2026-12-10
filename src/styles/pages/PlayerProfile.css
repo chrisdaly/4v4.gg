@@ -1925,7 +1925,7 @@
 /* ── Previews row: a taste of the Stats and Activity tabs ── */
 .pv {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
   max-width: 1600px;
   margin: 0 auto var(--space-6);
@@ -2039,4 +2039,43 @@
 
 @media (max-width: 900px) {
   .pv { grid-template-columns: 1fr; }
+}
+
+.pv-style {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+/* The mini glyph draws in a 240 box with its nodes inside the middle ~195;
+   the overflow crop drops that margin so the card shows the glyph, not air */
+.pv-glyph {
+  flex: none;
+  width: 140px;
+  height: 140px;
+  overflow: hidden;
+}
+.pv-glyph svg {
+  display: block;
+  width: 124%;
+  height: 124%;
+  margin: -12%;
+}
+.pv-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: #dfe3ea;
+}
+.pv-hero img {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+}
+@media (max-width: 1200px) and (min-width: 901px) {
+  .pv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pv > :first-child { grid-column: 1 / -1; }
 }

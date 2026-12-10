@@ -287,6 +287,19 @@ const PlayerProfile = () => {
     return () => { cancelled = true; };
   }, [battleTag]);
 
+  // The Playstyle card's summary: small columns only on the relay, never an
+  // import. 404 means no replays have been read for this player yet.
+  const [playstyle, setPlaystyle] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    setPlaystyle(null);
+    fetch(`${RELAY_URL}/api/fingerprints/profile/${encodeURIComponent(battleTag)}/summary`)
+      .then((r) => (r.ok ? r.json().then((summary) => ({ summary })) : { missing: r.status === 404 }))
+      .then((v) => { if (!cancelled) setPlaystyle(v); })
+      .catch(() => { if (!cancelled) setPlaystyle({ missing: false, failed: true }); });
+    return () => { cancelled = true; };
+  }, [battleTag]);
+
   // Games per season for the career card: one cached request per season played
   const [seasonGames, setSeasonGames] = useState(null);
   useEffect(() => {
@@ -1157,6 +1170,8 @@ const PlayerProfile = () => {
           isLoading={isLoading}
         />
         <ProfilePreviews
+          playstyle={playstyle}
+          battleTag={battleTag}
           stats={{ allAllies, allNemesis }}
           statsLoading={statsLoading || (isLoading && !allAllies?.length)}
           seasonGames={seasonGames}
