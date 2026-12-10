@@ -8,6 +8,9 @@ import { Worker, isMainThread } from 'worker_threads';
 import config from '../config.js';
 import {
   getPlayerFingerprints,
+  getPlayerFingerprintStamp,
+  getPlayerActionDataTopByName,
+  getPlayerHeroRows,
   getPlayerFingerprintsByName,
   getPlayerFingerprintsFiltered,
   getAllAveragedFingerprints,
@@ -83,6 +86,7 @@ import { ensureCountries, fillCountriesInBackground } from '../countries.js';
 import { usualCountries, startCountryBackfill, countryBackfillStatus } from '../connectionCountries.js';
 import { importPlayerMatches, importPlayerMatchesBulk, enqueueImport } from '../replayImporter.js';
 import { requireApiKey } from '../middleware/auth.js';
+import { createStampedCache, stampKey, firstHeroOf } from '../playstyleSummary.js';
 
 const router = Router();
 
@@ -626,9 +630,22 @@ router.get('/explore/players', (req, res) => {
 
 // GET /api/fingerprints/profile/:battleTag - Public profile (no auth)
 // Returns averaged fingerprint data only (no raw per-replay fingerprints)
+// Building a profile parses up to 300 click sequences synchronously, which
+// stalls every other request on the relay for tens of seconds. A built
+// profile is kept until the player's fingerprints change.
+const profileCache = createStampedCache(300);
+const summaryCache = createStampedCache(1000);
+
 router.get('/profile/:battleTag', (req, res) => {
   const { battleTag } = req.params;
   const minDuration = parseInt(req.query.minDuration) || 0;
+
+  const stamp = getPlayerFingerprintStamp(battleTag);
+  const cacheKey = `${battleTag}|${minDuration}`;
+  if (stamp.n > 0) {
+    const hit = profileCache.get(cacheKey, stampKey(stamp));
+    if (hit) return res.json(hit);
+  }
 
   // Try battle_tag first, then fall back to player_name (for uploaded replays without full battleTag)
   let rows = minDuration > 0
@@ -654,11 +671,11 @@ router.get('/profile/:battleTag', (req, res) => {
   // Build action profile from most-recent 300 replays (sequences-first, then by recency).
   // Using a DB-level LIMIT avoids fetching thousands of large JSON blobs.
   const actionRows = lookupByName
-    ? getPlayerActionDataByName(playerName).slice(0, 300)
+    ? getPlayerActionDataTopByName(playerName, 300)
     : getPlayerActionDataTop(battleTag, 300);
   const { transitionPairs, groupUsage, groupCompositions, actionCounts, heroBuilds } = computeActionProfile(actionRows);
 
-  res.json({
+  const body = {
     battleTag,
     replayCount: rows.length,
     sampleCount: actionRows.length,
@@ -669,7 +686,42 @@ router.get('/profile/:battleTag', (req, res) => {
     groupCompositions,
     actionCounts,
     heroBuilds,
-  });
+  };
+  // Name-matched profiles (uploads without a battle tag) have no stamp to
+  // check against, so they are not cached
+  if (stamp.n > 0 && !lookupByName) profileCache.set(cacheKey, stampKey(stamp), body);
+  res.json(body);
+});
+
+// GET /api/fingerprints/profile/:battleTag/summary - What the profile page's
+// Playstyle card needs, built only from small columns: averaged APM and
+// hotkey use, the glyph from the 10 latest replays' stored group counts, and
+// the hero taken first. Never reads click sequences and never imports, so it
+// is safe to call on every profile load. 404 when there are no fingerprints.
+router.get('/profile/:battleTag/summary', (req, res) => {
+  const { battleTag } = req.params;
+  const stamp = getPlayerFingerprintStamp(battleTag);
+  if (stamp.n === 0) return res.status(404).json({ error: 'No fingerprints found', battleTag });
+
+  const key = stampKey(stamp);
+  const hit = summaryCache.get(battleTag, key);
+  if (hit) return res.json(hit);
+
+  const avgFp = averageFingerprints(getPlayerFingerprints(battleTag).map(parseDbFingerprint));
+  const apmRaw = avgFp?.segments?.apm?.[0];
+  const { transitionPairs, groupUsage, groupCompositions } = computeActionProfileLight(getPlayerGalleryActions(battleTag));
+  const body = {
+    battleTag,
+    replayCount: stamp.n,
+    apm: apmRaw != null ? Math.round(apmRaw * 300) : null,
+    segments: { apm: avgFp?.segments?.apm || [], hotkey: avgFp?.segments?.hotkey || [] },
+    transitionPairs,
+    groupUsage,
+    groupCompositions,
+    firstHero: firstHeroOf(getPlayerHeroRows(battleTag, 300)),
+  };
+  summaryCache.set(battleTag, key, body);
+  res.json(body);
 });
 
 // GET /api/fingerprints/profile/:battleTag/replays - Lightweight replay list (public)
