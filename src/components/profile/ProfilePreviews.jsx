@@ -8,6 +8,19 @@ import { HERO_IMAGES, SHORT_NAMES } from "../replay-lab/PlaystyleReport";
 export const PREVIEW_MIN_GAMES = 8;
 // Seasons played before the history card calls someone a veteran
 export const VETERAN_SEASONS = 15;
+// Days since the last game, any mode, before the history card says the player
+// is away. Matches the three-week inactive stretch on the Activity tab.
+export const AWAY_DAYS = 21;
+
+/** Whole days since the last game, or null when the player is still active. */
+export function awayDays(lastGameAt, now = Date.now()) {
+  if (!lastGameAt) return null;
+  const days = Math.floor((now - new Date(lastGameAt).getTime()) / 86400000);
+  return days >= AWAY_DAYS ? days : null;
+}
+
+const fmtDate = (iso) =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 // First season of each calendar year. W3C's seasons endpoint carries no dates,
 // so this is read off players' MMR timelines (season 19 opens 2024-09-28,
@@ -163,11 +176,12 @@ function PlaystyleCard({ playstyle, battleTag, onOpen }) {
  * The row of small cards between the strip and the tabs: a taste of what the
  * Playstyle, Stats and Activity tabs hold, each opening its tab.
  */
-export default function ProfilePreviews({ playstyle, battleTag, stats, statsLoading, seasonGames, currentSeason, onOpen }) {
+export default function ProfilePreviews({ playstyle, battleTag, stats, statsLoading, seasonGames, currentSeason, lastGameAt, onOpen }) {
   const { bestAlly, nemesis, mostWith } = alliesSummary(stats || {});
   const career = careerBars(seasonGames, currentSeason);
   const maxGames = career ? Math.max(...career.bars.map((b) => b.games)) : 0;
   const hasPeople = bestAlly || nemesis;
+  const away = awayDays(lastGameAt);
 
   return (
     <section className="pv reveal" style={{ "--delay": "0.085s" }} aria-label="More on this player">
@@ -193,7 +207,14 @@ export default function ProfilePreviews({ playstyle, battleTag, stats, statsLoad
 
       <Card
         label={career ? `On W3C since ${career.since}` : "Account history"}
-        extra={career && career.seasons >= VETERAN_SEASONS ? <span className="pv-badge">Veteran</span> : null}
+        extra={
+          career ? (
+            <>
+              {away && <span className="pv-badge pv-badge--away" title={`Last game ${fmtDate(lastGameAt)}`}>Away {away} days</span>}
+              {career.seasons >= VETERAN_SEASONS && <span className="pv-badge">Veteran</span>}
+            </>
+          ) : null
+        }
         onOpen={() => onOpen("activity")}
       >
         {career ? (
@@ -207,7 +228,7 @@ export default function ProfilePreviews({ playstyle, battleTag, stats, statsLoad
                 <span
                   key={b.season}
                   title={`Season ${b.season}: ${fmt(b.games)} games`}
-                  data-current={b.season === currentSeason ? "true" : undefined}
+                  data-current={b.season === currentSeason ? (away ? "away" : "true") : undefined}
                   style={{ height: b.games ? `${Math.max(4, (b.games / maxGames) * 100)}%` : "1px" }}
                 />
               ))}
@@ -217,6 +238,7 @@ export default function ProfilePreviews({ playstyle, battleTag, stats, statsLoad
             </span>
             <span className="pv-foot">
               {career.seasons} {career.seasons === 1 ? "season" : "seasons"} · {fmt(career.games)} games
+              {away && ` · last game ${fmtDate(lastGameAt)}`}
             </span>
           </>
         ) : (

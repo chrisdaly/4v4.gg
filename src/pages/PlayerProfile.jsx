@@ -1176,6 +1176,7 @@ const PlayerProfile = () => {
           statsLoading={statsLoading || (isLoading && !allAllies?.length)}
           seasonGames={seasonGames}
           currentSeason={currentSeason}
+          lastGameAt={lastSeenMatch?.endTime || null}
           onOpen={setActiveTab}
         />
         <ProfileTabs tabs={PROFILE_TABS} activeTab={activeTab} onTab={setActiveTab} />

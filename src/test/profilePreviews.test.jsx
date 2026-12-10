@@ -68,3 +68,29 @@ describe('first heroes', () => {
     expect(screen.getByText('14 different heroes first')).toBeInTheDocument();
   });
 });
+
+describe('away', () => {
+  it('counts days from the last game, from three weeks', async () => {
+    const { awayDays } = await import('../components/profile/ProfilePreviews');
+    const now = new Date('2026-12-10T12:00:00Z').getTime();
+    expect(awayDays('2026-09-06T20:00:00Z', now)).toBe(94);
+    expect(awayDays('2026-11-25T12:00:00Z', now)).toBeNull();
+    expect(awayDays(null, now)).toBeNull();
+  });
+
+  it('says so on the career card and dates the last game', () => {
+    render(
+      <ProfilePreviews
+        stats={{}}
+        statsLoading={false}
+        seasonGames={[{ season: 24, games: 500 }, { season: 25, games: 300 }]}
+        currentSeason={25}
+        lastGameAt={new Date(Date.now() - 95 * 86400000).toISOString()}
+        onOpen={() => {}}
+      />
+    );
+    expect(screen.getByText('Away 95 days')).toBeInTheDocument();
+    expect(screen.getByText(/last game/)).toBeInTheDocument();
+    expect(document.querySelector('[data-current="away"]')).not.toBeNull();
+  });
+});
