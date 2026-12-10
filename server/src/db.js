@@ -2218,6 +2218,26 @@ export function getPlayerActionData(battleTag) {
   `).all(battleTag);
 }
 
+/**
+ * getPlayerActionDataTop for a bare player name (uploads without a battle
+ * tag). The limit is in the query: reading every row's click sequence and
+ * keeping 300 afterwards is what stalled the relay on a name lookup.
+ */
+export function getPlayerActionDataTopByName(playerName, limit = 300) {
+  return db.prepare(`
+    SELECT rpa.group_hotkeys, rpa.group_compositions, rgt.transitions AS group_transitions,
+           rpa.full_action_sequence, rpa.removeunit, rpa.basic, rpa.heroes, r.game_duration
+    FROM replay_player_actions rpa
+    LEFT JOIN replay_group_transitions rgt ON rgt.replay_id = rpa.replay_id AND rgt.player_id = rpa.player_id
+    JOIN replay_players rp ON rp.replay_id = rpa.replay_id AND rp.player_id = rpa.player_id
+    JOIN replays r ON r.id = rpa.replay_id
+    WHERE rp.player_name = ? OR rp.player_name LIKE ? || '#%'
+    ORDER BY (CASE WHEN octet_length(rpa.full_action_sequence) > 2 THEN 1 ELSE 0 END) DESC,
+             rpa.replay_id DESC
+    LIMIT ?
+  `).all(playerName, playerName, limit);
+}
+
 export function getPlayerActionDataByName(playerName, replayId = null) {
   // Match exact name OR name with battle tag suffix (e.g., "Klotervan" matches "Klotervan#2162")
   // Optionally filter by replayId if provided
@@ -2290,6 +2310,29 @@ export function insertPlayerFingerprints(replayId, fingerprints) {
     }
   });
   tx();
+}
+
+/**
+ * A cheap fingerprint of a player's fingerprints: the count and newest row
+ * id. Any import adds or replaces a row (new id) and any delete changes the
+ * count, so a cached profile is still good while this is unchanged. Indexed,
+ * reads no blobs.
+ */
+export function getPlayerFingerprintStamp(battleTag) {
+  const row = db.prepare('SELECT COUNT(*) AS n, MAX(id) AS maxId FROM player_fingerprints WHERE battle_tag = ?').get(battleTag);
+  return { n: row?.n || 0, maxId: row?.maxId || 0 };
+}
+
+/** The heroes column alone for a player's latest replays: no click sequences. */
+export function getPlayerHeroRows(battleTag, limit = 300) {
+  return db.prepare(`
+    SELECT rpa.heroes
+    FROM replay_player_actions rpa
+    JOIN replay_players rp ON rp.replay_id = rpa.replay_id AND rp.player_id = rpa.player_id
+    WHERE rp.battle_tag = ?
+    ORDER BY rpa.replay_id DESC
+    LIMIT ?
+  `).all(battleTag, limit);
 }
 
 export function getPlayerFingerprints(battleTag) {
