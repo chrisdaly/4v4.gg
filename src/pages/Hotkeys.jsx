@@ -315,6 +315,10 @@ function hasOwnKeys(cmds, unitId) {
 }
 
 /** The path along the top: every stop of the race, chapter by chapter. */
+// a chapter longer than this folds to one chip unless you are inside it
+const FOLD_AT = 10;
+
+/** The path along the top: every stop of the race, chapter by chapter. */
 function WalkPath({ steps, stopId, visited, clashing, goTo }) {
   const here = useRef(null);
   useEffect(() => {
@@ -322,35 +326,53 @@ function WalkPath({ steps, stopId, visited, clashing, goTo }) {
   }, [stopId]);
   const groups = [];
   steps.forEach((st, i) => {
-    if (i === 0 || steps[i - 1].chapter !== st.chapter) groups.push({ chapter: st.chapter, items: [] });
-    const out = groups[groups.length - 1].items;
-    const cls = [
-      "wk-step",
-      st.id === stopId && "is-here",
-      visited.has(st.id) && "is-done",
-      clashing.has(st.id) && "is-clash",
-    ].filter(Boolean).join(" ");
-    out.push(
-      <button
-        key={st.id}
-        ref={st.id === stopId ? here : undefined}
-        type="button"
-        className={cls}
-        onClick={() => goTo(st.id)}
-        title={st.id === COMMON_STEP ? "Shared commands" : unitLabel(st.id)}
-      >
-        <img src={iconUrl(st.id === COMMON_STEP ? "cmdmove" : st.id)} alt="" loading="lazy" />
-      </button>,
-    );
+    if (i === 0 || steps[i - 1].chapter !== st.chapter) groups.push({ chapter: st.chapter, steps: [] });
+    groups[groups.length - 1].steps.push(st);
   });
+
+  const stepButton = (st) => (
+    <button
+      key={st.id}
+      ref={st.id === stopId ? here : undefined}
+      type="button"
+      className={[
+        "wk-step",
+        st.id === stopId && "is-here",
+        visited.has(st.id) && "is-done",
+        clashing.has(st.id) && "is-clash",
+      ].filter(Boolean).join(" ")}
+      onClick={() => goTo(st.id)}
+      title={st.id === COMMON_STEP ? "Shared commands" : unitLabel(st.id)}
+    >
+      <img src={iconUrl(st.id === COMMON_STEP ? "cmdmove" : st.id)} alt="" loading="lazy" />
+    </button>
+  );
+
   return (
     <nav className="wk-path" aria-label="Walk">
-      {groups.map((g) => (
-        <div key={g.chapter} className="wk-group">
-          <span className="wk-chapter">{g.chapter}</span>
-          <div className="wk-steps">{g.items}</div>
-        </div>
-      ))}
+      {groups.map((g) => {
+        const inside = g.steps.some((st) => st.id === stopId);
+        const folded = g.steps.length > FOLD_AT && !inside;
+        const done = g.steps.filter((st) => visited.has(st.id)).length;
+        return (
+          <div key={g.chapter} className={`wk-group${inside && g.steps.length > FOLD_AT ? " is-wide" : ""}`}>
+            <span className="wk-chapter">{g.chapter}</span>
+            {folded ? (
+              <button
+                type="button"
+                className={`wk-fold${g.steps.some((st) => clashing.has(st.id)) ? " is-clash" : ""}`}
+                onClick={() => goTo(g.steps[0].id)}
+                title={`${g.steps.length} stops. Open ${g.chapter.toLowerCase()}`}
+              >
+                <img src={iconUrl(g.steps[0].id)} alt="" loading="lazy" />
+                <span>{done ? `${done} / ${g.steps.length}` : g.steps.length}</span>
+              </button>
+            ) : (
+              <div className="wk-steps">{g.steps.map(stepButton)}</div>
+            )}
+          </div>
+        );
+      })}
     </nav>
   );
 }

@@ -564,6 +564,34 @@
 }
 .wk-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 100%; }
 .wk-steps { display: flex; flex-wrap: wrap; gap: 12px 5px; padding-bottom: 8px; }
+/* the open long chapter takes the rest of the row and scrolls sideways, so
+   stepping into the creeps never pushes the cards down */
+.wk-group.is-wide { flex: 1 1 0; min-width: 240px; }
+.wk-group.is-wide .wk-steps {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 0 2px 8px;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+.wk-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 10px 0 0;
+  margin-bottom: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(143, 152, 168, 0.3);
+  border-radius: var(--radius-sm);
+  color: var(--grey-light);
+  font: var(--text-xxs) var(--font-mono);
+  cursor: pointer;
+}
+.wk-fold img { width: 32px; height: 32px; opacity: 0.6; filter: grayscale(0.5); }
+.wk-fold:hover { color: #fff; border-color: var(--grey-light); }
+.wk-fold:hover img { opacity: 1; filter: none; }
+.wk-fold.is-clash { border-color: var(--red); }
 .wk-chapter {
   font: var(--text-xxxs) var(--font-mono);
   text-transform: uppercase;
