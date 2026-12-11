@@ -630,8 +630,11 @@ export default function Hotkeys() {
   };
 
   const changedCount = cmds ? Object.keys(cmds.list).length : 0;
-  const cards = lay ? [STANDARD, lay.showResearch && RESEARCH, lay.showBuild && BUILD].filter((n) => n !== false) : [];
-  const clashCount = conflicts ? conflicts.reduce((s, set) => s + set.size, 0) : 0;
+  // the learn card only matters when learn keys can differ from cast keys
+  const cards = lay
+    ? [STANDARD, lay.showResearch && !options.spiritLink && RESEARCH, lay.showBuild && BUILD].filter((n) => n !== false)
+    : [];
+  const clashCount = conflicts ? cards.reduce((s, n) => s + conflicts[n].size, 0) : 0;
 
   return (
     <PageLayout
@@ -720,7 +723,8 @@ export default function Hotkeys() {
                       checked={options.spiritLink}
                       onChange={(e) => setOptions({ ...options, spiritLink: e.target.checked })}
                     />
-                    Linked keys: one press sets the hotkey, off-state and learn keys together
+                    Linked keys: one press sets the hotkey, off-state and learn keys together.
+                    Turn off to give hero spells a separate learn key.
                   </label>
                   <label className="hk-toggle">
                     <input
