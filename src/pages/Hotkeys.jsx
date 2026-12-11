@@ -2,10 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import { useHistory, useLocation } from "react-router-dom";
 import { PageLayout, PageHero } from "../components/PageLayout";
-import { Button, Select } from "../components/ui";
+import { Button, Select, RaceIcon } from "../components/ui";
 import PeonLoader from "../components/PeonLoader";
 import {
-  data, Commands, parseKeys, serializeKeys, layout, conflictsFor, hasConflict,
+  data, Commands, parseKeys, serializeKeys, layout, conflictsFor,
   buttonKey, hotkeyFields, editHotkey, resetCommand, moveButton, tipLines,
   tipToText, textToTip, TIP_TYPES, iconUrl, unitLabel, searchUnits,
   unitsWithCommand, raceOf, keySymbol, getCommands, DEFAULT_OPTIONS,
@@ -13,6 +13,7 @@ import {
 } from "../lib/hotkeys/model";
 import KeyboardMap from "../components/hotkeys/KeyboardMap";
 import RaceOverview from "../components/hotkeys/RaceOverview";
+import UnitGrid from "../components/hotkeys/UnitGrid";
 import { tree, neutralGroups, mapsFor, poolSize } from "../lib/hotkeys/pool";
 import "../styles/pages/Hotkeys.css";
 
@@ -67,41 +68,6 @@ function fetchPreset(file) {
 }
 
 /* ------------------------------------------------------------------ */
-
-function UnitTree({ items, current, cmds, version, depth = 0 }) {
-  return (
-    <ul className={depth ? "hk-tree-sub" : "hk-tree"}>
-      {items.map((item, i) => (
-        <li key={item.id || `${item.label}-${i}`}>
-          {item.id ? (
-            <a
-              href={`#${item.id}`}
-              className={[
-                "hk-unit-link",
-                item.id === current && "is-current",
-                item.nocmds && "is-empty",
-              ].filter(Boolean).join(" ")}
-            >
-              {depth > 0 && <img src={iconUrl(item.id)} alt="" />}
-              <span>{item.label}</span>
-              <UnitFlags id={item.id} cmds={cmds} version={version} />
-            </a>
-          ) : (
-            <span className={depth ? "hk-tree-label" : "hk-tree-group"}>{item.label}</span>
-          )}
-          {item.children && (
-            <UnitTree items={item.children} current={current} cmds={cmds} version={version} depth={depth + 1} />
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-const UnitFlags = React.memo(function UnitFlags({ id, cmds }) {
-  if (!cmds) return null;
-  return hasConflict(cmds, id) ? <span className="hk-flag-conflict" title="Hotkey conflict" /> : null;
-});
 
 function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unitId, hotKey, onHot }) {
   const [over, setOver] = useState(null);
@@ -587,11 +553,20 @@ export default function Hotkeys() {
                 </ul>
               )}
             </div>
-            <div className="hk-races">
+            <div className="hk-races" role="tablist">
               {RACES.map((r) => (
-                <Button key={r.id} $pill type="button" data-active={race === r.id} onClick={() => setRace(r.id)}>
-                  {r.label}
-                </Button>
+                <button
+                  key={r.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={race === r.id}
+                  className={`hk-race${race === r.id ? " is-active" : ""}`}
+                  onClick={() => setRace(r.id)}
+                  title={r.label}
+                >
+                  {r.id === "neutral" ? <img src={iconUrl("ntav")} alt="" /> : <RaceIcon race={r.id} />}
+                  <span>{r.label}</span>
+                </button>
               ))}
             </div>
             {race === "neutral" ? (
@@ -605,14 +580,7 @@ export default function Hotkeys() {
                 Show campaign units
               </label>
             )}
-            {groups.map((g, i) => (
-              <div key={i} className="hk-group">
-                {(g.heading !== "Melee" || g.subheading) && (
-                  <div className="hk-group-heading">{g.subheading || g.heading}</div>
-                )}
-                <UnitTree items={g.items} current={unitId} cmds={cmds} version={version} />
-              </div>
-            ))}
+            <UnitGrid groups={groups} current={unitId} cmds={cmds} version={version} />
           </nav>
 
           <section className="hk-main">
