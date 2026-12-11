@@ -12,7 +12,7 @@ import {
 } from "../lib/hotkeys/model";
 import RaceKeyboard from "../components/hotkeys/RaceKeyboard";
 import {
-  walkSteps, COMMON, COMMON_SET, COMMON_STEP, commonOwner, poolSize,
+  walkSteps, COMMON, COMMON_SET, COMMON_STEP, COMMON_NAMES, commonOwner, poolSize,
 } from "../lib/hotkeys/walk";
 import "../styles/pages/Hotkeys.css";
 
@@ -328,7 +328,13 @@ function GridModal({ onApply, onClose }) {
 
 /* ------------------------------------------------------------------ */
 
-const COMMON_NAMES = Object.fromEntries([...data.common.hero, ["cmdrally", "Set Rally Point"]]);
+
+/** Has at least one button with a key that is not a shared command. */
+function hasOwnKeys(cmds, unitId) {
+  const lay = layout(cmds, unitId);
+  return [STANDARD, RESEARCH, BUILD].some((n) =>
+    lay.cells[n].some((cell) => !COMMON_SET.has(cell.id) && buttonKey(cmds, cell, n).key));
+}
 
 /** The path along the top: every stop of the race, chapter by chapter. */
 function WalkPath({ steps, stopId, visited, clashing, goTo }) {
@@ -373,16 +379,23 @@ function WalkPath({ steps, stopId, visited, clashing, goTo }) {
 
 /**
  * The "Every unit" stop: commands with one key for the whole game, each in
- * its real Buttonpos. Hero Abilities and Rally never share a card in game but
- * share a slot, so a later one takes the next free slot.
+ * its real Buttonpos. Some share a slot in game because no unit has both
+ * (Hero Abilities, Rally, Attack Ground all sit at 3,1), so a later one takes
+ * the nearest free slot.
  */
 function CommonCard({ cmds, selected, onSelect }) {
   const slots = Array.from({ length: ROWS * COLS }, () => null);
   for (const id of COMMON) {
     const owner = data.units[commonOwner(id)];
     const [x, y] = (cmds.get(id, "Buttonpos", owner) || "0,0").split(",").map(Number);
-    let i = Math.min(ROWS - 1, y) * COLS + Math.min(COLS - 1, x);
-    while (slots[i]) i = (i + 1) % slots.length;
+    const fx = Math.min(COLS - 1, x);
+    const fy = Math.min(ROWS - 1, y);
+    let i = fy * COLS + fx;
+    if (slots[i]) {
+      const free = slots.map((c, j) => (c ? null : j)).filter((j) => j !== null);
+      const dist = (j) => Math.abs((j % COLS) - fx) + 1.5 * Math.abs(Math.floor(j / COLS) - fy);
+      i = free.sort((a, b) => dist(a) - dist(b))[0];
+    }
     slots[i] = { id, key: keySymbol(cmds.get(id, "Hotkey", owner).split(",")[0]) };
   }
   return (
@@ -431,9 +444,11 @@ function Walk(p) {
           <img className="wk-portrait" src={iconUrl(isCommon ? "cmdmove" : unitId)} alt="" />
           <h2>{isCommon ? "Every unit" : unitLabel(unitId)}</h2>
           <span className="wk-where">{isCommon ? "One key each, for the whole game" : where}</span>
-          {!isCommon && (clashCount
-            ? <span className="hud-bad">{clashCount} buttons clash</span>
-            : <span className="hud-good">No clashes</span>)}
+          {isCommon
+            ? <span className="hk-muted wk-status">Shared by every unit</span>
+            : clashCount
+              ? <span className="hud-bad wk-status">{clashCount} buttons clash</span>
+              : <span className="hud-good wk-status">No clashes</span>}
         </div>
 
         <div className="wk-main">
@@ -543,7 +558,15 @@ export default function Hotkeys() {
 
   const lay = useMemo(() => (cmds ? layout(cmds, unitId) : null), [cmds, unitId, version]);
   const conflicts = useMemo(() => (cmds ? conflictsFor(cmds, unitId) : null), [cmds, unitId, version]);
-  const steps = walkSteps(race);
+  // stops with nothing of their own to set (Farm, Cannon Tower) are skipped
+  const steps = useMemo(() => {
+    const kept = cmds ? walkSteps(race).filter((st) => st.id === COMMON_STEP || hasOwnKeys(cmds, st.id)) : walkSteps(race);
+    // renumber "Barracks, 2 of 4" after the skips
+    return kept.map((st) => {
+      const chapter = kept.filter((o) => o.chapter === st.chapter);
+      return { ...st, index: chapter.indexOf(st) + 1, of: chapter.length };
+    });
+  }, [cmds, race]);
   const raceUnits = useMemo(() => steps.map((st) => st.id).filter((id) => data.units[id]), [steps]);
   const pos = steps.findIndex((st) => st.id === stopId);
   const step = steps[pos];

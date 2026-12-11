@@ -11,12 +11,19 @@ import mapNeutrals from "./mapNeutrals.json";
 /** Commands with one entry in CustomKeys for every unit that has them. */
 export const COMMON = [
   "cmdmove", "cmdstop", "cmdholdpos", "cmdattack", "cmdpatrol",
-  "cmdselectskill", "cmdcancel", "cmdrally",
+  "cmdselectskill", "cmdcancel", "cmdrally", "cmdattackground", "cmdcancelbuild",
 ];
 export const COMMON_SET = new Set(COMMON);
 export const COMMON_STEP = "common";
 /** A unit that has each common command, for reading and editing it. */
-export const COMMON_OWNER = { cmdselectskill: "hamg", cmdcancel: "hamg", cmdrally: "htow" };
+export const COMMON_OWNER = {
+  cmdselectskill: "hamg", cmdcancel: "hamg", cmdrally: "htow", cmdattackground: "hmtm", cmdcancelbuild: "htow",
+};
+export const COMMON_NAMES = {
+  cmdmove: "Move", cmdstop: "Stop", cmdholdpos: "Hold Position", cmdattack: "Attack", cmdpatrol: "Patrol",
+  cmdselectskill: "Hero Abilities", cmdcancel: "Cancel (menus)", cmdrally: "Set Rally Point",
+  cmdattackground: "Attack Ground", cmdcancelbuild: "Cancel (buildings)",
+};
 export const commonOwner = (id) => COMMON_OWNER[id] || "hfoo";
 
 const own = (id) => {
