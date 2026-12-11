@@ -609,7 +609,10 @@
 .wk-where { font-style: italic; color: var(--grey-light); }
 .wk-who .hud-good, .wk-who .hud-bad { font: var(--text-xxs) var(--font-mono); }
 
+.wk-cards { display: flex; gap: var(--space-8); align-items: flex-start; }
 .wk-card { display: flex; flex-direction: column; gap: var(--space-2); }
+.wk-card .hk-card-title { display: none; }
+.wk-cards.has-2 .hk-card { grid-template-columns: repeat(4, 64px); grid-template-rows: repeat(3, 64px); }
 .wk-card .hk-card {
   grid-template-columns: repeat(4, 76px);
   grid-template-rows: repeat(3, 76px);
@@ -625,7 +628,7 @@
 .hk-btn.is-common { opacity: 0.35; filter: grayscale(0.6); }
 .hk-btn.is-common:hover { opacity: 0.7; }
 
-.wk-side { min-width: 0; max-width: 380px; }
+.wk-side { min-width: 0; max-width: 340px; }
 .wk-side .hk-panel { position: static; width: auto; max-height: none; }
 .wk-say { margin: 0; font: italic var(--text-sm)/1.6 var(--font-body); color: var(--grey-light); max-width: 34ch; }
 .wk-own { max-width: 320px; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -689,4 +692,5 @@
 @media (max-width: 500px) {
   .wk-card .hk-card { grid-template-columns: repeat(4, 64px); grid-template-rows: repeat(3, 64px); }
   .wk-who h2 { font-size: var(--text-xl); }
+  .wk-cards { flex-direction: column; }
 }

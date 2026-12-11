@@ -502,25 +502,13 @@ function CommonCard({ cmds, selected, onSelect }) {
 
 /** One unit at a time, in build order: who, their card, and what's on it. */
 function Walk(p) {
-  const { steps, stopId, step, prev, next, visited, clashing, goTo, isCommon, cmds, version, options } = p;
-  const { lay, conflicts, cards, shownCard, setCard, selected, setSelected, select, onMove, unitId, hotKey, setHotKey, clashCount, changed } = p;
+  const { steps, stopId, step, prev, next, visited, clashing, goTo, isCommon, cmds, options } = p;
+  const { lay, conflicts, cards, selected, setSelected, select, onMove, unitId, hotKey, setHotKey, clashCount, changed } = p;
 
   const where = !step ? "Not in this walk" : [
     step.of > 1 ? `${step.chapter}, ${step.index} of ${step.of}` : step.chapter,
     step.maps != null && `on ${step.maps} of ${poolSize} pool maps`,
   ].filter(Boolean).join(", ");
-
-  // the unit's own buttons, for the summary when nothing is selected
-  const own = [];
-  if (!isCommon && lay) {
-    for (const n of cards) {
-      for (const cell of lay.cells[n]) {
-        if (COMMON_SET.has(cell.id)) continue;
-        const { key, passive } = buttonKey(cmds, cell, n);
-        own.push({ n, cell, key, passive, clash: conflicts[n].has(cell.key) || conflicts[n].has(cell.id) });
-      }
-    }
-  }
 
   const nav = (st, dir) => st && (
     <button type="button" className={`wk-nav wk-${dir}`} onClick={() => goTo(st.id)}>
@@ -545,32 +533,25 @@ function Walk(p) {
             : <span className="hud-good">No clashes</span>)}
         </div>
 
-        <div className="wk-card">
+        <div className={`wk-cards${!isCommon && cards.length > 1 ? " has-2" : ""}`}>
           {isCommon ? (
-            <CommonCard cmds={cmds} selected={selected} onSelect={select} />
-          ) : (
-            <>
-              <div className="hud-card-tabs">
-                {cards.length > 1 ? cards.map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    className={`hk-link${shownCard === n ? " is-active" : ""}`}
-                    onClick={() => setCard(n)}
-                  >
-                    {CARD_TITLES[n] || "Commands"}
-                  </button>
-                )) : <span className="hk-label">Commands</span>}
-              </div>
+            <div className="wk-card">
+              <span className="hk-label">Commands</span>
+              <CommonCard cmds={cmds} selected={selected} onSelect={select} />
+            </div>
+          ) : cards.map((n) => (
+            // every card the unit has, side by side, like opening each in game
+            <div className="wk-card" key={n}>
+              <span className="hk-label">{CARD_TITLES[n] || "Commands"}</span>
               <CommandCard
-                n={shownCard}
+                n={n}
                 {...{ lay, cmds, conflicts, selected, unitId, onMove }}
                 onSelect={select}
                 hotKey={hotKey}
                 onHot={setHotKey}
               />
-            </>
-          )}
+            </div>
+          ))}
         </div>
 
         <div className="wk-side">
@@ -589,29 +570,15 @@ function Walk(p) {
               Move, Stop, Attack and the rest have one key for every unit, so you set them once here.
               On each unit they show dimmed.
             </p>
-          ) : own.length ? (
-            <ul className="wk-own">
-              {own.map(({ n, cell, key, passive, clash }) => (
-                <li key={`${n}-${cell.key}`}>
-                  <button type="button" onClick={() => select({ card: n, key: cell.key, id: cell.id, state: cell.state })}>
-                    <img src={iconUrl(cell.id, n, unitId)} alt="" />
-                    <span className="wk-own-name">{cell.name}</span>
-                    {key
-                      ? <span className={`wk-cap${clash ? " is-clash" : ""}${passive ? " is-passive" : ""}`}>{key}</span>
-                      : <span className="wk-none">no key</span>}
-                  </button>
-                </li>
-              ))}
-            </ul>
           ) : (
-            <p className="wk-say">Only the shared commands. Nothing of its own to set.</p>
+            <p className="wk-say">Click a button, then press the key you want. Dimmed buttons are shared by every unit.</p>
           )}
         </div>
       </div>
 
       <div className="wk-foot">
         {nav(prev, "prev") || <span />}
-        <span className="hk-muted hk-small">Click a button and press a key. Arrow keys walk.</span>
+        <span className="hk-muted hk-small">Arrow keys walk.</span>
         {nav(next, "next")}
       </div>
     </section>
@@ -630,7 +597,6 @@ export default function Hotkeys() {
   const [modal, setModal] = useState(null);
   const [view, setView] = useState("walk");
   const [hotKey, setHotKey] = useState(null);
-  const [card, setCard] = useState(STANDARD);
   const [visited, setVisited] = useState(() => new Set());
 
   const hashUnit = location.hash.replace("#", "");
@@ -638,7 +604,6 @@ export default function Hotkeys() {
   // on the shared-commands stop, read the cards of a unit that has them all
   const stopId = isCommon ? COMMON_STEP : data.units[hashUnit] ? hashUnit : DEFAULT_UNIT;
   const unitId = isCommon ? commonOwner(selected?.id) : stopId;
-  const unit = data.units[unitId];
   const [race, setRace] = useState(() => raceOf(unitId) || "human");
 
   useEffect(() => {
@@ -658,7 +623,6 @@ export default function Hotkeys() {
     const r = raceOf(stopId);
     if (r) setRace(r);
     setSelected(null);
-    setCard(STANDARD);
     setHotKey(null);
     setVisited((v) => (v.has(stopId) ? v : new Set(v).add(stopId)));
   }, [stopId]);
@@ -700,7 +664,6 @@ export default function Hotkeys() {
       return;
     }
     setSelected(sel);
-    setCard(sel.card);
   };
 
   // arrows walk; a key box swallows its own presses (preventDefault)
@@ -722,7 +685,6 @@ export default function Hotkeys() {
 
   const changedCount = cmds ? Object.keys(cmds.list).length : 0;
   const cards = lay ? [STANDARD, lay.showResearch && RESEARCH, lay.showBuild && BUILD].filter((n) => n !== false) : [];
-  const shownCard = cards.includes(card) ? card : STANDARD;
   const clashCount = conflicts ? conflicts.reduce((s, set) => s + set.size, 0) : 0;
 
   return (
@@ -835,7 +797,7 @@ export default function Hotkeys() {
           {view === "walk" ? (
             <Walk
               {...{ steps, stopId, step, prev, next, visited, clashing, goTo, isCommon, cmds, version, options }}
-              {...{ lay, conflicts, cards, shownCard, setCard, selected, setSelected, select, onMove, unitId, hotKey, setHotKey, clashCount, changed }}
+              {...{ lay, conflicts, cards, selected, setSelected, select, onMove, unitId, hotKey, setHotKey, clashCount, changed }}
             />
           ) : (
             <section className="hud-field" aria-label="Keyboard">
