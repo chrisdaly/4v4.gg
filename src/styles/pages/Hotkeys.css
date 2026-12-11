@@ -625,19 +625,6 @@
 .hk-btn.is-common { opacity: 0.35; filter: grayscale(0.6); }
 .hk-btn.is-common:hover { opacity: 0.7; }
 
-.wk-common { display: grid; grid-template-columns: repeat(4, 76px); gap: var(--space-8) 6px; }
-.wk-common-btn { width: 76px; height: 76px; overflow: visible; }
-.wk-common-name {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: -8px;
-  right: -8px;
-  font: var(--text-xxxs) var(--font-mono);
-  color: var(--grey-light);
-  text-align: center;
-  line-height: 1.2;
-}
-
 .wk-side { min-width: 0; max-width: 380px; }
 .wk-side .hk-panel { position: static; width: auto; max-height: none; }
 .wk-say { margin: 0; font: italic var(--text-sm)/1.6 var(--font-body); color: var(--grey-light); max-width: 34ch; }
@@ -701,7 +688,5 @@
 }
 @media (max-width: 500px) {
   .wk-card .hk-card { grid-template-columns: repeat(4, 64px); grid-template-rows: repeat(3, 64px); }
-  .wk-common { grid-template-columns: repeat(4, 64px); }
-  .wk-common-btn { width: 64px; height: 64px; }
   .wk-who h2 { font-size: var(--text-xl); }
 }

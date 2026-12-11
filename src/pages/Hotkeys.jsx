@@ -468,26 +468,34 @@ function WalkPath({ steps, stopId, visited, clashing, goTo }) {
   );
 }
 
-/** The "Every unit" stop: commands with one key for the whole game. */
-function CommonCard({ cmds, selected, onSelect, version }) {
+/**
+ * The "Every unit" stop: commands with one key for the whole game, each in
+ * its real Buttonpos. Hero Abilities and Rally never share a card in game but
+ * share a slot, so a later one takes the next free slot.
+ */
+function CommonCard({ cmds, selected, onSelect }) {
+  const slots = Array.from({ length: ROWS * COLS }, () => null);
+  for (const id of COMMON) {
+    const owner = data.units[commonOwner(id)];
+    const [x, y] = (cmds.get(id, "Buttonpos", owner) || "0,0").split(",").map(Number);
+    let i = Math.min(ROWS - 1, y) * COLS + Math.min(COLS - 1, x);
+    while (slots[i]) i = (i + 1) % slots.length;
+    slots[i] = { id, key: keySymbol(cmds.get(id, "Hotkey", owner).split(",")[0]) };
+  }
   return (
-    <div className="wk-common">
-      {COMMON.map((id) => {
-        const owner = data.units[commonOwner(id)];
-        const key = keySymbol(cmds.get(id, "Hotkey", owner).split(",")[0]);
-        return (
-          <button
-            key={id}
-            type="button"
-            className={`hk-btn wk-common-btn${selected?.id === id ? " is-selected" : ""}`}
-            onClick={() => onSelect({ card: STANDARD, key: id, id, state: true })}
-          >
-            <img src={iconUrl(id, STANDARD, commonOwner(id))} alt="" />
-            {key && <span className="hk-key">{key}</span>}
-            <span className="wk-common-name">{COMMON_NAMES[id] || id}</span>
-          </button>
-        );
-      })}
+    <div className="hk-card">
+      {slots.map((c, i) => (c ? (
+        <button
+          key={c.id}
+          type="button"
+          className={`hk-btn${selected?.id === c.id ? " is-selected" : ""}`}
+          title={COMMON_NAMES[c.id] || c.id}
+          onClick={() => onSelect({ card: STANDARD, key: c.id, id: c.id, state: true })}
+        >
+          <img src={iconUrl(c.id, STANDARD, commonOwner(c.id))} alt="" />
+          {c.key && <span className="hk-key">{c.key}</span>}
+        </button>
+      ) : <div key={i} className="hk-slot" />))}
     </div>
   );
 }
@@ -539,7 +547,7 @@ function Walk(p) {
 
         <div className="wk-card">
           {isCommon ? (
-            <CommonCard cmds={cmds} selected={selected} onSelect={select} version={version} />
+            <CommonCard cmds={cmds} selected={selected} onSelect={select} />
           ) : (
             <>
               <div className="hud-card-tabs">
