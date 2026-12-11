@@ -433,11 +433,10 @@ function WalkPath({ steps, stopId, visited, clashing, goTo }) {
   useEffect(() => {
     here.current?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   }, [stopId]);
-  const out = [];
+  const groups = [];
   steps.forEach((st, i) => {
-    if (i === 0 || steps[i - 1].chapter !== st.chapter) {
-      out.push(<span key={`c-${st.chapter}`} className="wk-chapter">{st.chapter}</span>);
-    }
+    if (i === 0 || steps[i - 1].chapter !== st.chapter) groups.push({ chapter: st.chapter, items: [] });
+    const out = groups[groups.length - 1].items;
     const cls = [
       "wk-step",
       st.id === stopId && "is-here",
@@ -457,7 +456,16 @@ function WalkPath({ steps, stopId, visited, clashing, goTo }) {
       </button>,
     );
   });
-  return <nav className="wk-path" aria-label="Walk">{out}</nav>;
+  return (
+    <nav className="wk-path" aria-label="Walk">
+      {groups.map((g) => (
+        <div key={g.chapter} className="wk-group">
+          <span className="wk-chapter">{g.chapter}</span>
+          <div className="wk-steps">{g.items}</div>
+        </div>
+      ))}
+    </nav>
+  );
 }
 
 /** The "Every unit" stop: commands with one key for the whole game. */
@@ -500,8 +508,8 @@ function Walk(p) {
     for (const n of cards) {
       for (const cell of lay.cells[n]) {
         if (COMMON_SET.has(cell.id)) continue;
-        const { key } = buttonKey(cmds, cell, n);
-        own.push({ n, cell, key, clash: conflicts[n].has(cell.key) || conflicts[n].has(cell.id) });
+        const { key, passive } = buttonKey(cmds, cell, n);
+        own.push({ n, cell, key, passive, clash: conflicts[n].has(cell.key) || conflicts[n].has(cell.id) });
       }
     }
   }
@@ -575,12 +583,14 @@ function Walk(p) {
             </p>
           ) : own.length ? (
             <ul className="wk-own">
-              {own.map(({ n, cell, key, clash }) => (
+              {own.map(({ n, cell, key, passive, clash }) => (
                 <li key={`${n}-${cell.key}`}>
                   <button type="button" onClick={() => select({ card: n, key: cell.key, id: cell.id, state: cell.state })}>
                     <img src={iconUrl(cell.id, n, unitId)} alt="" />
                     <span className="wk-own-name">{cell.name}</span>
-                    <span className={`wk-cap${clash ? " is-clash" : ""}`}>{key || "-"}</span>
+                    {key
+                      ? <span className={`wk-cap${clash ? " is-clash" : ""}${passive ? " is-passive" : ""}`}>{key}</span>
+                      : <span className="wk-none">no key</span>}
                   </button>
                 </li>
               ))}
