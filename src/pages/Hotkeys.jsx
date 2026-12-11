@@ -6,7 +6,7 @@ import { Button, Select, RaceIcon } from "../components/ui";
 import PeonLoader from "../components/PeonLoader";
 import {
   data, Commands, parseKeys, serializeKeys, layout, conflictsFor,
-  buttonKey, hotkeyFields, editHotkey, resetCommand, moveButton, iconUrl, unitLabel, searchUnits,
+  buttonKey, hotkeyFields, tipLines, editHotkey, resetCommand, moveButton, iconUrl, unitLabel, searchUnits,
   raceOf, keySymbol, getCommands, DEFAULT_OPTIONS, hasConflict,
   applyGrid, GRID_LAYOUTS, STANDARD, RESEARCH, BUILD, COLS, ROWS,
 } from "../lib/hotkeys/model";
@@ -63,6 +63,14 @@ function fetchPreset(file) {
 
 /* ------------------------------------------------------------------ */
 
+/** Off-state buttons (Back to Work) have their own icon and name. */
+const cellIcon = (cell) => (!cell.state && data.icons[cell.key] ? cell.key : cell.id);
+function cellName(cmds, cell) {
+  if (cell.state) return cell.name;
+  const line = tipLines(cmds.get(cell.id, "Untip", cell.owner))[0];
+  return line ? line.map((r) => r.text).join("").replace(/\s*\(.*\)\s*$/, "") : cell.name;
+}
+
 function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unitId, hotKey, onHot }) {
   const [over, setOver] = useState(null);
   const byKey = new Map(lay.cells[n].map((c) => [c.key, c]));
@@ -102,11 +110,12 @@ function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unit
             cell.displaced && "is-displaced",
             COMMON_SET.has(cell.id) && "is-common",
             !cell.state && "is-off",
-            hotKey && label && label.toUpperCase() === hotKey && "is-hot",
+            // same key on another card is fine (different menu), so only this card lights up
+            hotKey && label && hotKey === `${n}:${label.toUpperCase()}` && "is-hot",
           ].filter(Boolean).join(" ")}
-          onMouseEnter={() => onHot?.(label ? label.toUpperCase() : null)}
+          onMouseEnter={() => onHot?.(label ? `${n}:${label.toUpperCase()}` : null)}
           onMouseLeave={() => onHot?.(null)}
-          title={COMMON_SET.has(cell.id) ? `${cell.name}: shared by every unit` : cell.state ? cell.name : `${cell.name} (off)`}
+          title={COMMON_SET.has(cell.id) ? `${cell.name}: shared by every unit` : cellName(cmds, cell)}
           onClick={() => onSelect({ card: n, key: cell.key, id: cell.id, state: cell.state })}
           onDragStart={(e) => {
             e.dataTransfer.setData("text/x-hk", `${n}:${cell.key}`);
@@ -114,7 +123,7 @@ function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unit
           }}
           {...dropProps}
         >
-          <img src={iconUrl(cell.id, n, unitId)} alt="" draggable={false} />
+          <img src={iconUrl(cellIcon(cell), n, unitId)} alt="" draggable={false} />
           {label && (
             <span className={`hk-key${clash ? " is-clash" : ""}${passive ? " is-passive" : ""}`}>{label}</span>
           )}
@@ -161,7 +170,10 @@ function KeyEditor({ cmds, unitId, selected, options, onChange, onClose }) {
   const id = selected.id;
   let owner = data.units[unitId];
   if (selected.card === BUILD && owner.build) owner = data.units[owner.build];
-  const name = getCommands(owner).get(id) || id;
+  const off = !selected.state && selected.key.endsWith("_");
+  const name = off
+    ? cellName(cmds, { id, state: false, owner, name: getCommands(owner).get(id) })
+    : getCommands(owner).get(id) || COMMON_NAMES[id] || id;
   const fields = hotkeyFields(cmds, id, owner);
 
   // first field to take keys: Researchhotkey on the hero card or for passives
@@ -175,9 +187,28 @@ function KeyEditor({ cmds, unitId, selected, options, onChange, onClose }) {
   // linked keys move together, so one box is enough
   const shown = options.spiritLink ? fields.filter((f) => f.type === focusType) : fields;
 
+  // a key pressed anywhere sets the selected button, so it works after a drag
+  // or a second click has taken focus off the box (the box handles its own)
+  const edit = (code) => {
+    if (fields.some((f) => f.type === focusType) && editHotkey(cmds, id, owner, focusType, 0, code, options)) onChange();
+  };
+  const editRef = useRef(edit);
+  editRef.current = edit;
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (["Tab", "Escape", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Shift"].includes(e.key)) return;
+      if (e.target.closest?.("input, textarea, select, [contenteditable]")) return;
+      e.preventDefault();
+      editRef.current(e.keyCode);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <div className="wk-edit">
-      <img src={iconUrl(id, selected.card, unitId)} alt="" />
+      <img src={iconUrl(off && data.icons[selected.key] ? selected.key : id, selected.card, unitId)} alt="" />
       <span className="wk-edit-name">{name}</span>
       {fields.length === 0 && <span className="hk-muted hk-small">No hotkey</span>}
       {shown.map(({ type, keys }) => (
