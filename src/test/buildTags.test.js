@@ -41,9 +41,9 @@ describe('build tags', () => {
     expect(buildTags({ timed: times(buche, 4) }).tags).toEqual([]);
   });
 
-  it('calls out mass Batriders, a Chimaera rush, and an unusual unit', () => {
-    const bats = buildTags({ units: [...times({ opeo: 20, otbr: 12, ohun: 2 }, 5), ...times({ ohun: 8, oshm: 4 }, 5)] });
-    expect(bats.tags.find((t) => t.key === 'mass-otbr')).toMatchObject({ label: 'Mass Batriders', games: 5, of: 10 });
+  it('calls out a base raider, a Chimaera rush, and an unusual unit', () => {
+    const bats = buildTags({ units: [...times({ opeo: 20, otbr: 6, orai: 6, ohun: 4 }, 5), ...times({ ohun: 8, oshm: 4 }, 5)] });
+    expect(bats.tags.find((t) => t.key === 'base-raider')).toMatchObject({ units: ['orai', 'otbr'], games: 5, of: 10 });
 
     const chim = buildTags({ units: [...times({ echm: 7, earc: 2 }, 2), ...times({ earc: 10, ehip: 4 }, 8)] });
     expect(chim.tags.find((t) => t.key === 'chimaera')).toMatchObject({ games: 2, of: 10 });
@@ -92,5 +92,13 @@ describe('build tags', () => {
     expect(chim.tags.map((t) => t.key)).toEqual(['chimaera']);
     const cast = buildTags({ units: times({ hmpr: 4, hsor: 2, hfoo: 10 }, 10) });
     expect(cast.tags.find((t) => t.key === 'casters')).toMatchObject({ armyShare: 38 });
+  });
+
+  it('tags a Shredder habit, and an unpredictable opener spread', () => {
+    const shred = buildTags({ units: [...times({ ngir: 1, hfoo: 8 }, 4), ...times({ hfoo: 8 }, 6)] });
+    expect(shred.tags.find((t) => t.key === 'shredder')).toMatchObject({ games: 4, of: 10 });
+    const ids = ['Hamg', 'Hmkg', 'Hpal', 'Obla', 'Ofar', 'Ekee', 'Edem', 'Udea', 'Ulic', 'Udre'];
+    const spread = buildTags({ openers: ids.flatMap((hero) => times({ hero, race: hero[0].toLowerCase() }, 2)) });
+    expect(spread.tags.find((t) => t.key === 'unpredictable')).toMatchObject({ distinct: 10, topShare: 10 });
   });
 });
