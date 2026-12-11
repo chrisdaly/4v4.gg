@@ -609,13 +609,15 @@
 .wk-where { font-style: italic; color: var(--grey-light); }
 .wk-who .hud-good, .wk-who .hud-bad { font: var(--text-xxs) var(--font-mono); }
 
-.wk-cards { display: flex; gap: var(--space-8); align-items: flex-start; }
+/* room for two cards on every stop, so walking from a one-card unit to a
+   two-card one never moves the portrait or the first card */
+.wk-cards { --wk-btn: 72px; display: flex; gap: var(--space-8); align-items: flex-start; width: calc(8 * var(--wk-btn) + 6 * 6px + var(--space-8)); }
 .wk-card { display: flex; flex-direction: column; gap: var(--space-2); }
 .wk-card .hk-card-title { display: none; }
-.wk-cards.has-2 .hk-card { grid-template-columns: repeat(4, 64px); grid-template-rows: repeat(3, 64px); }
+
 .wk-card .hk-card {
-  grid-template-columns: repeat(4, 76px);
-  grid-template-rows: repeat(3, 76px);
+  grid-template-columns: repeat(4, var(--wk-btn));
+  grid-template-rows: repeat(3, var(--wk-btn));
   gap: 6px;
   padding: 0;
   background: none;
@@ -629,7 +631,9 @@
 .hk-btn.is-common:hover { opacity: 0.7; }
 
 .wk-main { display: flex; flex-direction: column; gap: var(--space-4); }
-.wk-editrow { min-height: 44px; display: flex; align-items: center; }
+/* width 0 + min-width 100%: the row takes the cards' width and never sets it,
+   so selecting a button cannot shift the layout */
+.wk-editrow { width: 0; min-width: 100%; min-height: 48px; display: flex; align-items: center; }
 .wk-edit { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 .wk-edit > img { width: 36px; height: 36px; border: 1px solid #000; }
 .wk-edit-name { font: var(--text-base) var(--font-display); color: #fff; }
@@ -660,7 +664,7 @@
   .wk-who { align-items: center; text-align: center; }
 }
 @media (max-width: 500px) {
-  .wk-card .hk-card { grid-template-columns: repeat(4, 64px); grid-template-rows: repeat(3, 64px); }
+  .wk-cards { --wk-btn: 64px; width: auto; }
   .wk-who h2 { font-size: var(--text-xl); }
-  .wk-cards { flex-direction: column; }
+  .wk-cards { flex-direction: column; width: auto; }
 }
