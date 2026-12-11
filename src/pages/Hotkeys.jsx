@@ -7,7 +7,7 @@ import PeonLoader from "../components/PeonLoader";
 import {
   data, Commands, parseKeys, serializeKeys, layout, conflictsFor,
   buttonKey, hotkeyFields, tipLines, editHotkey, resetCommand, moveButton, iconUrl, unitLabel, searchUnits,
-  raceOf, keySymbol, getCommands, DEFAULT_OPTIONS, hasConflict,
+  raceOf, keySymbol, DEFAULT_OPTIONS, hasConflict,
   applyGrid, GRID_LAYOUTS, STANDARD, RESEARCH, BUILD, COLS, ROWS,
 } from "../lib/hotkeys/model";
 import RaceKeyboard from "../components/hotkeys/RaceKeyboard";
@@ -33,11 +33,6 @@ const RACES = [
   { id: "neutral", label: "Neutral" },
 ];
 const CARD_TITLES = { [STANDARD]: null, [RESEARCH]: "Hero abilities", [BUILD]: "Build" };
-const FIELD_LABELS = {
-  Hotkey: "Hotkey",
-  Unhotkey: "Off-state key",
-  Researchhotkey: "Learn key",
-};
 
 function loadStored() {
   try {
@@ -140,100 +135,47 @@ function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unit
   );
 }
 
-function KeyBox({ symbol, onKey, autoFocus }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    if (autoFocus) ref.current?.focus({ preventScroll: true });
-  }, [autoFocus]);
-  return (
-    <button
-      ref={ref}
-      type="button"
-      className="hk-keybox"
-      onKeyDown={(e) => {
-        if (e.ctrlKey || e.altKey || e.metaKey || e.key === "Tab") return;
-        e.preventDefault();
-        onKey(e.keyCode);
-      }}
-      title="Focus and press a key"
-    >
-      {symbol || "-"}
-    </button>
-  );
-}
-
 /**
- * The selected button's keys, in one line under the cards. The first box
- * takes focus, so clicking a button then pressing a key is the whole edit.
- * Tooltips follow the new key on their own (Options).
+ * No editor to look at: with a button selected, the next key pressed is its
+ * new hotkey, and Backspace puts it back to the default. Linked keys (off
+ * state, learn key) follow; tooltips follow too (Options).
  */
-function KeyEditor({ cmds, unitId, selected, options, onChange, onClose }) {
+function KeyCapture({ cmds, unitId, selected, options, onChange }) {
   const id = selected.id;
   let owner = data.units[unitId];
   if (selected.card === BUILD && owner.build) owner = data.units[owner.build];
-  const off = !selected.state && selected.key.endsWith("_");
-  const name = off
-    ? cellName(cmds, { id, state: false, owner, name: getCommands(owner).get(id) })
-    : getCommands(owner).get(id) || COMMON_NAMES[id] || id;
   const fields = hotkeyFields(cmds, id, owner);
 
-  // first field to take keys: Researchhotkey on the hero card or for passives
-  let focusType = "Hotkey";
+  // which key this button shows: Researchhotkey on the hero card or for passives
+  let type = "Hotkey";
   if (selected.card === STANDARD) {
-    if (!fields.some((f) => f.type === "Hotkey")) focusType = "Researchhotkey";
-    else if (!selected.state && fields.some((f) => f.type === "Unhotkey")) focusType = "Unhotkey";
+    if (!fields.some((f) => f.type === "Hotkey")) type = "Researchhotkey";
+    else if (!selected.state && fields.some((f) => f.type === "Unhotkey")) type = "Unhotkey";
   } else if (selected.card === RESEARCH && fields.some((f) => f.type === "Researchhotkey") && id !== "cmdcancel") {
-    focusType = "Researchhotkey";
+    type = "Researchhotkey";
   }
-  // linked keys move together, so one box is enough
-  const shown = options.spiritLink ? fields.filter((f) => f.type === focusType) : fields;
 
-  // a key pressed anywhere sets the selected button, so it works after a drag
-  // or a second click has taken focus off the box (the box handles its own)
-  const edit = (code) => {
-    if (fields.some((f) => f.type === focusType) && editHotkey(cmds, id, owner, focusType, 0, code, options)) onChange();
+  const handle = (e) => {
+    if (e.key === "Backspace" || e.key === "Delete") {
+      if (cmds.isChanged(id)) { resetCommand(cmds, id); onChange(); }
+      return;
+    }
+    if (fields.some((f) => f.type === type) && editHotkey(cmds, id, owner, type, 0, e.keyCode, options)) onChange();
   };
-  const editRef = useRef(edit);
-  editRef.current = edit;
+  const ref = useRef(handle);
+  ref.current = handle;
   useEffect(() => {
     const onKey = (e) => {
       if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
       if (["Tab", "Escape", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Shift"].includes(e.key)) return;
       if (e.target.closest?.("input, textarea, select, [contenteditable]")) return;
       e.preventDefault();
-      editRef.current(e.keyCode);
+      ref.current(e);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-
-  return (
-    <div className="wk-edit">
-      <img src={iconUrl(off && data.icons[selected.key] ? selected.key : id, selected.card, unitId)} alt="" />
-      <span className="wk-edit-name">{name}</span>
-      {fields.length === 0 && <span className="hk-muted hk-small">No hotkey</span>}
-      {shown.map(({ type, keys }) => (
-        <span className="wk-edit-field" key={type}>
-          {shown.length > 1 && <span className="hk-label">{FIELD_LABELS[type]}</span>}
-          {keys.map((k, i) => (
-            <KeyBox
-              key={`${id}-${type}-${i}`}
-              symbol={keySymbol(k)}
-              autoFocus={type === focusType && i === 0}
-              onKey={(code) => {
-                if (editHotkey(cmds, id, owner, type, i, code, options)) onChange();
-              }}
-            />
-          ))}
-        </span>
-      ))}
-      {fields.length > 0 && <span className="hk-muted hk-small">press a key</span>}
-      {cmds.isChanged(id) && (
-        <button type="button" className="hk-link" onClick={() => { resetCommand(cmds, id); onChange(); }}>Reset</button>
-      )}
-      <button type="button" className="hk-close" onClick={onClose} aria-label="Close">×</button>
-    </div>
-  );
+  return null;
 }
 
 function Modal({ title, onClose, children }) {
@@ -455,7 +397,7 @@ function CommonCard({ cmds, selected, onSelect, clash }) {
 /** One unit at a time, in build order: who, their card, and what's on it. */
 function Walk(p) {
   const { commonClash, steps, stopId, step, prev, next, visited, clashing, goTo, isCommon, cmds, options } = p;
-  const { lay, conflicts, cards, selected, setSelected, select, onMove, unitId, hotKey, setHotKey, clashCount, changed } = p;
+  const { lay, conflicts, cards, selected, select, onMove, unitId, hotKey, setHotKey, clashCount, changed } = p;
 
   const nav = (st, dir) => st && (
     <button type="button" className={`wk-nav wk-${dir}`} onClick={() => goTo(st.id)}>
@@ -506,31 +448,22 @@ function Walk(p) {
               </div>
             ))}
           </div>
-          <div className="wk-editrow">
-            {selected ? (
-              <KeyEditor
-                key={`${unitId}-${selected.card}-${selected.key}`}
-                cmds={cmds}
-                unitId={unitId}
-                selected={selected}
-                options={options}
-                onChange={changed}
-                onClose={() => setSelected(null)}
-              />
-            ) : (
-              <span className="hk-muted hk-small">
-                {isCommon
-                  ? "Move, Stop, Attack and the rest have one key for every unit. Set them once here."
-                  : "Click a button, then press a key. Dimmed buttons are shared by every unit."}
-              </span>
-            )}
-          </div>
+          {selected && (
+            <KeyCapture
+              key={`${unitId}-${selected.card}-${selected.key}`}
+              cmds={cmds}
+              unitId={unitId}
+              selected={selected}
+              options={options}
+              onChange={changed}
+            />
+          )}
         </div>
       </div>
 
       <div className="wk-foot">
         {nav(prev, "prev") || <span />}
-        <span className="hk-muted hk-small">Arrow keys walk.</span>
+        <span className="hk-muted hk-small">Click a button, press a key. Backspace resets it. Arrows walk.</span>
         {nav(next, "next")}
       </div>
     </section>
