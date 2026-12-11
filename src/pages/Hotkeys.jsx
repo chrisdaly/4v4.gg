@@ -12,9 +12,12 @@ import {
   applyGrid, GRID_LAYOUTS, STANDARD, RESEARCH, BUILD, COLS, ROWS,
 } from "../lib/hotkeys/model";
 import KeyboardMap from "../components/hotkeys/KeyboardMap";
-import RaceOverview from "../components/hotkeys/RaceOverview";
-import UnitGrid from "../components/hotkeys/UnitGrid";
-import { tree, neutralGroups, mapsFor, poolSize } from "../lib/hotkeys/pool";
+import TechTreeView from "../components/hotkeys/TechTreeView";
+import RaceKeyboard from "../components/hotkeys/RaceKeyboard";
+import { Tile } from "../components/hotkeys/Tile";
+import { mapsFor, poolSize } from "../lib/hotkeys/pool";
+import { techTree, neutralTree, poolMaps } from "../lib/hotkeys/techtree";
+import { getMapImageUrl } from "../lib/formatters";
 import "../styles/pages/Hotkeys.css";
 
 const STORAGE_KEY = "4v4gg-hotkeys";
@@ -433,12 +436,11 @@ export default function Hotkeys() {
   const [options, setOptions] = useState(() => ({ ...DEFAULT_OPTIONS, ...(loadStored().options || {}) }));
   const [selected, setSelected] = useState(null);
   const [query, setQuery] = useState("");
-  const [poolOnly, setPoolOnly] = useState(true);
-  const [showCampaign, setShowCampaign] = useState(false);
   const [modal, setModal] = useState(null);
-  const [view, setView] = useState("editor");
+  const [view, setView] = useState("tree");
   const [hotKey, setHotKey] = useState(null);
-  const [kbCard, setKbCard] = useState(STANDARD);
+  const [card, setCard] = useState(STANDARD);
+  const [mapId, setMapId] = useState(null);
 
   const hashUnit = location.hash.replace("#", "");
   const unitId = data.units[hashUnit] ? hashUnit : DEFAULT_UNIT;
@@ -457,19 +459,14 @@ export default function Hotkeys() {
     return () => { live = false; };
   }, []);
 
-  // follow the unit's race when it changes by link or search
+  // follow the unit's race when it changes by link, search or the keyboard view
   useEffect(() => {
     const r = raceOf(unitId);
     if (r) setRace(r);
     setSelected(null);
-    setKbCard(STANDARD);
+    setCard(STANDARD);
     setHotKey(null);
   }, [unitId]);
-
-  const select = (sel) => {
-    setSelected(sel);
-    setKbCard(sel.card);
-  };
 
   const cmds = cmdsRef.current;
 
@@ -484,26 +481,45 @@ export default function Hotkeys() {
 
   const lay = useMemo(() => (cmds ? layout(cmds, unitId) : null), [cmds, unitId, version]);
   const conflicts = useMemo(() => (cmds ? conflictsFor(cmds, unitId) : null), [cmds, unitId, version]);
-
-  const groups = useMemo(() => {
-    if (race === "neutral") return neutralGroups(poolOnly);
-    return tree[race].filter((g) => showCampaign || g.heading !== "Campaign");
-  }, [race, poolOnly, showCampaign]);
-
+  const t = useMemo(() => (race === "neutral" ? neutralTree(mapId) : techTree(race)), [race, mapId]);
+  const raceUnits = useMemo(() => {
+    if (!t) return [];
+    return [...new Set([t.worker, ...t.rows.flatMap((r) => [...r.chain, ...r.trains]), ...t.support, ...t.others].filter(Boolean))];
+  }, [t]);
   const results = useMemo(() => searchUnits(query).slice(0, 40), [query]);
 
   const goTo = (id) => {
     history.push({ pathname: location.pathname, search: location.search, hash: id });
     setQuery("");
   };
-
+  const select = (sel) => {
+    setSelected(sel);
+    setCard(sel.card);
+  };
   const onMove = (n, from, to, x, y) => {
     moveButton(cmds, unitId, n, lay.grid, from, to, x, y);
     changed();
   };
 
   const changedCount = cmds ? Object.keys(cmds.list).length : 0;
+  const map = poolMaps.find((m) => m.id === mapId);
   const unitMaps = unit.race === "neutral" ? mapsFor(unitId) : [];
+  const cards = lay ? [STANDARD, lay.showResearch && RESEARCH, lay.showBuild && BUILD].filter((n) => n !== false) : [];
+  const shownCard = cards.includes(card) ? card : STANDARD;
+  const clashCount = conflicts ? conflicts.reduce((s, set) => s + set.size, 0) : 0;
+  const theme = raceOf(unitId) || "neutral";
+
+  const root = race === "neutral" ? (
+    <div className="tt-maproot">
+      {map ? <img src={getMapImageUrl(map.name)} alt="" /> : <span className="tt-maproot-all">{poolMaps.length}</span>}
+      <span className="tt-name">{map ? map.name : "All pool maps"}</span>
+    </div>
+  ) : t && (
+    <div className="tt-node">
+      <Tile id={t.worker} current={unitId} cmds={cmds} version={version} />
+      <span className="tt-name">{unitLabel(t.worker)}</span>
+    </div>
+  );
 
   return (
     <PageLayout
@@ -511,7 +527,7 @@ export default function Hotkeys() {
       header={
         <PageHero
           title="Hotkeys"
-          lead="Edit your Warcraft III hotkeys and export a CustomKeys.txt. Neutrals are cut to what the current 4v4 map pool has."
+          lead="Edit your Warcraft III hotkeys and export a CustomKeys.txt. Neutrals follow the current 4v4 map pool."
           actions={
             <div className="hk-row">
               <Button $ghost type="button" onClick={() => setModal("import")}>Load</Button>
@@ -526,12 +542,33 @@ export default function Hotkeys() {
       {error && <p className="hk-muted">Could not load the default hotkeys ({error}).</p>}
       {!cmds && !error && <PeonLoader />}
       {cmds && (
-        <div className={`hk-layout${view === "overview" ? " is-wide" : ""}`}>
-          <nav className="hk-side">
-            <div className="hk-search">
+        <div className="hud">
+          <div className="hud-bar">
+            <div className="hk-races" role="tablist" aria-label="Race">
+              {RACES.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={race === r.id}
+                  className={`hk-race${race === r.id ? " is-active" : ""}`}
+                  onClick={() => setRace(r.id)}
+                  title={r.label}
+                >
+                  {r.id === "neutral" ? <img src={iconUrl("ntav")} alt="" /> : <RaceIcon race={r.id} />}
+                  <span>{r.label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="hk-row">
+              <Button $pill type="button" data-active={view === "tree"} onClick={() => setView("tree")}>Tree</Button>
+              <Button $pill type="button" data-active={view === "keyboard"} onClick={() => setView("keyboard")}>Keyboard</Button>
+            </div>
+            <div className="hk-search hud-search">
               <input
                 className="hk-search-input"
                 placeholder="Search any unit"
+                aria-label="Search any unit"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => {
@@ -553,168 +590,151 @@ export default function Hotkeys() {
                 </ul>
               )}
             </div>
-            <div className="hk-races" role="tablist">
-              {RACES.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={race === r.id}
-                  className={`hk-race${race === r.id ? " is-active" : ""}`}
-                  onClick={() => setRace(r.id)}
-                  title={r.label}
-                >
-                  {r.id === "neutral" ? <img src={iconUrl("ntav")} alt="" /> : <RaceIcon race={r.id} />}
-                  <span>{r.label}</span>
-                </button>
-              ))}
-            </div>
-            {race === "neutral" ? (
-              <label className="hk-toggle">
-                <input type="checkbox" checked={!poolOnly} onChange={(e) => setPoolOnly(!e.target.checked)} />
-                Show every neutral, not just the {poolSize} pool maps
-              </label>
-            ) : (
-              <label className="hk-toggle">
-                <input type="checkbox" checked={showCampaign} onChange={(e) => setShowCampaign(e.target.checked)} />
-                Show campaign units
-              </label>
-            )}
-            <UnitGrid groups={groups} current={unitId} cmds={cmds} version={version} />
-          </nav>
-
-          <section className="hk-main">
-            <div className="hk-row hk-spread hk-toolbar">
-              <div className="hk-row">
-                <Button $pill type="button" data-active={view === "editor"} onClick={() => setView("editor")}>
-                  Editor
-                </Button>
-                <Button $pill type="button" data-active={view === "overview"} onClick={() => { setView("overview"); setSelected(null); }}>
-                  {RACES.find((r) => r.id === race)?.label} overview
-                </Button>
-              </div>
+            <div className="hk-row hud-tools">
               <Button $pill type="button" onClick={() => setModal("grid")}>Grid every key</Button>
-            </div>
-
-            {view === "overview" ? (
-              <RaceOverview
-                groups={groups}
-                cmds={cmds}
-                version={version}
-                onOpen={(id) => { setView("editor"); goTo(id); }}
-              />
-            ) : (
-              <>
-                <div className={`hk-console hk-theme-${raceOf(unitId) || "neutral"}`}>
-                  <header className="hk-unit">
-                    <img src={iconUrl(unitId)} alt="" />
-                    <div>
-                      <h2>{unitLabel(unitId)}</h2>
-                      {unitMaps.length > 0 && (
-                        <div className="hk-unit-maps">
-                          {unitMaps.length === poolSize ? "On every pool map" : `On ${unitMaps.join(", ")}`}
-                        </div>
-                      )}
-                    </div>
-                  </header>
-
-                  <div className="hk-cards">
-                    {[STANDARD, lay.showResearch && RESEARCH, lay.showBuild && BUILD]
-                      .filter((n) => n !== false)
-                      .map((n) => (
-                        <CommandCard
-                          key={n}
-                          n={n}
-                          {...{ lay, cmds, conflicts, selected, unitId, onMove }}
-                          onSelect={select}
-                          hotKey={kbCard === n ? hotKey : null}
-                          onHot={(k) => { setKbCard(n); setHotKey(k); }}
-                        />
-                      ))}
-                  </div>
-                </div>
-
-                <div className="hk-kb-head">
-                  <span className="hk-label">Keys used</span>
-                  {(lay.showResearch || lay.showBuild) && (
+              <details className="hud-options">
+                <summary>Options</summary>
+                <div className="hud-options-pop">
+                  <label className="hk-toggle">
+                    <input
+                      type="checkbox"
+                      checked={options.spiritLink}
+                      onChange={(e) => setOptions({ ...options, spiritLink: e.target.checked })}
+                    />
+                    Linked keys: one press sets the hotkey, off-state and learn keys together
+                  </label>
+                  <label className="hk-toggle">
+                    <input
+                      type="checkbox"
+                      checked={options.tooltips}
+                      onChange={(e) => setOptions({ ...options, tooltips: e.target.checked })}
+                    />
+                    Rewrite tooltips to show the new key
+                  </label>
+                  {options.tooltips && (
                     <div className="hk-row">
-                      {[STANDARD, lay.showResearch && RESEARCH, lay.showBuild && BUILD]
-                        .filter((n) => n !== false)
-                        .map((n) => (
-                          <button
-                            key={n}
-                            type="button"
-                            className={`hk-link${kbCard === n ? " is-active" : ""}`}
-                            onClick={() => setKbCard(n)}
-                          >
-                            {CARD_TITLES[n] || "Commands"}
-                          </button>
-                        ))}
+                      <span className="hk-label">Key in tooltip</span>
+                      <Select
+                        value={options.position}
+                        onChange={(e) => setOptions({ ...options, position: e.target.value })}
+                      >
+                        <option value="end">At the end: Attack (A)</option>
+                        <option value="start">At the start: (A) Attack</option>
+                      </Select>
                     </div>
                   )}
                 </div>
+              </details>
+            </div>
+          </div>
+
+          <section className="hud-field" aria-label={view === "tree" ? "Tech tree" : "Keyboard"}>
+            {view === "tree" ? (
+              <TechTreeView t={t} root={root} current={unitId} cmds={cmds} version={version} />
+            ) : (
+              <RaceKeyboard
+                unitIds={raceUnits}
+                cmds={cmds}
+                version={version}
+                onOpen={(uid, c) => {
+                  goTo(uid);
+                  // the unit effect clears selection; select after it runs
+                  setTimeout(() => select({ card: c.card, key: c.key, id: c.id, state: !c.key.endsWith("_") }), 0);
+                }}
+              />
+            )}
+          </section>
+
+          <div className={`hud-console hk-theme-${theme}`}>
+            {selected && (
+              <CommandPanel
+                key={`${unitId}-${selected.card}-${selected.key}`}
+                cmds={cmds}
+                unitId={unitId}
+                selected={selected}
+                options={options}
+                onChange={changed}
+                onClose={() => setSelected(null)}
+              />
+            )}
+
+            <div className="hud-map">
+              <div className="hud-minimap">
+                {map ? (
+                  <img src={getMapImageUrl(map.name)} alt={`${map.name} minimap`} />
+                ) : (
+                  <span className="hud-minimap-all">{poolMaps.length} pool maps</span>
+                )}
+              </div>
+              <Select value={mapId ?? ""} onChange={(e) => setMapId(e.target.value ? Number(e.target.value) : null)}>
+                <option value="">All pool maps</option>
+                {poolMaps.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </Select>
+              {map && race !== "neutral" && (
+                <button type="button" className="hk-link" onClick={() => setRace("neutral")}>
+                  Its neutrals
+                </button>
+              )}
+            </div>
+
+            <div className="hud-unit">
+              <img className="hud-portrait" src={iconUrl(unitId)} alt="" />
+              <div className="hud-unit-info">
+                <h2>{unitLabel(unitId)}</h2>
+                <div className="hud-status">
+                  {clashCount ? (
+                    <span className="hud-bad">{clashCount} buttons clash</span>
+                  ) : (
+                    <span className="hud-good">No clashes</span>
+                  )}
+                </div>
+                {unitMaps.length > 0 && (
+                  <div className="hk-unit-maps">
+                    {unitMaps.length === poolSize ? "On every pool map" : `On ${unitMaps.join(", ")}`}
+                  </div>
+                )}
+              </div>
+              <div className="hud-kb">
                 <KeyboardMap
                   cmds={cmds}
                   lay={lay}
                   conflicts={conflicts}
-                  card={kbCard}
+                  card={shownCard}
                   unitId={unitId}
                   hotKey={hotKey}
                   onHot={setHotKey}
-                  onPick={(cell) => select({ card: kbCard, key: cell.key, id: cell.id, state: cell.state })}
+                  onPick={(cell) => select({ card: shownCard, key: cell.key, id: cell.id, state: cell.state })}
                 />
+              </div>
+            </div>
 
-                <p className="hk-muted hk-small">
-                  Click a button to change its key. Drag a button to move it; dropping on another button swaps them.
-                  Red keys clash with another button on the same card.
-                </p>
-              </>
-            )}
-
-            <details className="hk-options">
-              <summary>Options</summary>
-              <label className="hk-toggle">
-                <input
-                  type="checkbox"
-                  checked={options.spiritLink}
-                  onChange={(e) => setOptions({ ...options, spiritLink: e.target.checked })}
-                />
-                Linked keys: one press sets the hotkey, off-state and learn keys together
-              </label>
-              <label className="hk-toggle">
-                <input
-                  type="checkbox"
-                  checked={options.tooltips}
-                  onChange={(e) => setOptions({ ...options, tooltips: e.target.checked })}
-                />
-                Rewrite tooltips to show the new key
-              </label>
-              {options.tooltips && (
-                <div className="hk-row">
-                  <span className="hk-label">Key in tooltip</span>
-                  <Select
-                    value={options.position}
-                    onChange={(e) => setOptions({ ...options, position: e.target.value })}
-                  >
-                    <option value="end">At the end: Attack (A)</option>
-                    <option value="start">At the start: (A) Attack</option>
-                  </Select>
+            <div className="hud-card">
+              {cards.length > 1 && (
+                <div className="hud-card-tabs">
+                  {cards.map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      className={`hk-link${shownCard === n ? " is-active" : ""}`}
+                      onClick={() => setCard(n)}
+                    >
+                      {CARD_TITLES[n] || "Commands"}
+                    </button>
+                  ))}
                 </div>
               )}
-            </details>
-          </section>
-
-          {selected && view === "editor" && (
-            <CommandPanel
-              key={`${unitId}-${selected.card}-${selected.key}`}
-              cmds={cmds}
-              unitId={unitId}
-              selected={selected}
-              options={options}
-              onChange={changed}
-              onClose={() => setSelected(null)}
-            />
-          )}
+              <CommandCard
+                n={shownCard}
+                {...{ lay, cmds, conflicts, selected, unitId, onMove }}
+                onSelect={select}
+                hotKey={hotKey}
+                onHot={setHotKey}
+              />
+            </div>
+          </div>
+          <p className="hk-muted hk-small hud-help">
+            Click a button and press a key. Drag a button to move it; dropping on another swaps them.
+          </p>
         </div>
       )}
 

@@ -79,36 +79,3 @@ function prune(items) {
   }
   return out;
 }
-
-/**
- * Neutral groups for the unit list. With poolOnly, buildings are cut to the
- * ones on current maps and the units they hire are listed under each camp;
- * creeps and other camps are left to search.
- */
-export function neutralGroups(poolOnly) {
-  if (!poolOnly) return tree.neutral;
-  const passive = tree.neutral.find((g) => g.heading === "Neutral Passive");
-  const items = [];
-  for (const section of passive.items) {
-    if (section.label === "Buildings") {
-      items.push({ ...section, children: prune(section.children) });
-    } else if (section.label !== "Items") {
-      items.push(section);
-    }
-  }
-  // hired units, one entry per building that sells units
-  const hires = [];
-  for (const b of poolBuildings) {
-    const u = data.units[b];
-    if (b === "ntav" || b === "ngad") continue; // heroes and goblin units are listed above
-    const units = (u.commands || []).filter(([c]) => hasOwnCommands(c));
-    if (!units.length) continue;
-    hires.push({
-      label: u.suffix ? `${u.suffix} camp` : u.name,
-      children: units.map(([c]) => ({ id: c, label: unitLabel(c) })),
-    });
-  }
-  hires.sort((a, b) => a.label.localeCompare(b.label));
-  items.splice(2, 0, { label: "Mercenaries", children: hires });
-  return [{ heading: "In the 4v4 pool", subheading: null, items }];
-}

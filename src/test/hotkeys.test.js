@@ -5,7 +5,8 @@ import {
   editHotkey, moveButton, resetCommand, tipLines, tipToText, textToTip,
   searchUnits, applyGrid, GRID_LAYOUTS, STANDARD, RESEARCH, BUILD, DEFAULT_OPTIONS,
 } from "../lib/hotkeys/model";
-import { neutralGroups, mapsFor, tree } from "../lib/hotkeys/pool";
+import { mapsFor, tree } from "../lib/hotkeys/pool";
+import { techTree, neutralTree, poolMaps } from "../lib/hotkeys/techtree";
 
 const defaultsText = fs.readFileSync(
   path.join(__dirname, "../../public/hotkeys/presets/default.txt"),
@@ -143,14 +144,46 @@ describe("unit list", () => {
   });
 });
 
+describe("tech tree", () => {
+  const row = (t, b) => t.rows.find((r) => r.building === b);
+
+  it("builds each race from the worker's build card", () => {
+    const human = techTree("human");
+    expect(human.worker).toBe("hpea");
+    expect(row(human, "hbar").trains).toEqual(["hfoo", "hrif", "hkni"]);
+    expect(row(human, "htow").chain).toEqual(["htow", "hkee", "hcas"]);
+    expect(row(human, "halt").trains).toHaveLength(4);
+    expect(human.support).toContain("hbla");
+    for (const r of ["orc", "undead", "nightelf"]) expect(techTree(r).rows.length).toBeGreaterThan(4);
+  });
+
+  it("keeps tower upgrades as branches, not tiers", () => {
+    expect(row(techTree("human"), "hwtw").chain).toEqual(["hwtw"]);
+    expect(row(techTree("human"), "hwtw").trains).toEqual(["hgtw", "hctw", "hatw"]);
+  });
+
+  it("leaves no listed melee unit unreachable", () => {
+    for (const race of ["human", "orc", "undead", "nightelf"]) {
+      const t = techTree(race);
+      const placed = new Set([t.worker, ...t.rows.flatMap((r) => [...r.chain, ...r.trains]), ...t.support, ...t.others]);
+      const listed = tree[race].filter((g) => g.heading !== "Campaign").flatMap((g) => g.items);
+      const ids = (items) => items.flatMap((i) => [i.id, ...(i.children ? ids(i.children) : [])]).filter(Boolean);
+      expect(ids(listed).filter((id) => !placed.has(id))).toEqual([]);
+    }
+  });
+});
+
 describe("4v4 pool", () => {
-  it("lists only pool buildings and their mercenaries", () => {
-    const [group] = neutralGroups(true);
-    const labels = group.items.map((i) => i.label);
-    expect(labels).toContain("Mercenaries");
-    const mercs = group.items.find((i) => i.label === "Mercenaries").children.map((c) => c.label);
-    expect(mercs).toContain("Sunken Ruins camp");
-    expect(mercs).not.toContain("Felwood camp");
+  it("cuts the neutral tree to one map's buildings", () => {
+    const all = neutralTree(null);
+    const camps = all.rows.map((r) => r.building).filter((b) => b.startsWith("nmr") || b === "nmer");
+    expect(camps).toContain("nmrc"); // Sunken Ruins
+    expect(camps).not.toContain("nmr6"); // Felwood is in no pool map
+    const wellspring = poolMaps.find((m) => m.name === "Wellspring Temple");
+    const one = neutralTree(wellspring.id);
+    expect(one.rows.map((r) => r.building)).toEqual(expect.arrayContaining(["ntav", "nmrc"]));
+    expect(one.rows.map((r) => r.building)).not.toContain("nmer");
+    expect(one.support).toContain("ngme");
   });
 
   it("knows which maps hire a mercenary", () => {
