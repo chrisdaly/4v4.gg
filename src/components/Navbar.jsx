@@ -205,6 +205,7 @@ const Navbar = () => {
     { to: "/observatory", label: "Observatory" },
     { to: "/search", label: "Chat Search" },
     { to: "/clips", label: "Clips" },
+    { to: "/hotkeys", label: "Hotkeys" },
     { to: "/overlay", label: "Overlay" },
     { to: "/upload", label: "Upload" },
     { to: "/themes", label: "Themes" },
