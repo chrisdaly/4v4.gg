@@ -24,9 +24,23 @@ const UNIT_PLURALS = { unec: "Necromancers", umtw: "Meat Wagons", uban: "Banshee
   hdhw: "Dragonhawks", odoc: "Witch Doctors", ospm: "Spirit Walkers", ocat: "Demolishers", owyv: "Wind Riders", otau: "Tauren",
   edry: "Dryads", edoc: "Druids of the Claw", edot: "Druids of the Talon", efdr: "Faerie Dragons", emtg: "Mountain Giants", ebal: "Glaive Throwers" };
 
+const HERO_NAMES = {
+  Hamg: "Archmage", Hmkg: "Mountain King", Hpal: "Paladin", Hblm: "Blood Mage",
+  Obla: "Blademaster", Ofar: "Far Seer", Otch: "Tauren Chieftain", Oshd: "Shadow Hunter",
+  Ekee: "Keeper", Edem: "Demon Hunter", Ewar: "Warden", Emoo: "Priestess",
+  Udea: "Death Knight", Ulic: "Lich", Udre: "Dreadlord", Ucrl: "Crypt Lord",
+  Nalc: "Alchemist", Nbrn: "Dark Ranger", Nbst: "Beastmaster", Nfir: "Firelord", Nngs: "Naga",
+  Npbm: "Brewmaster", Nplh: "Pit Lord", Ntin: "Tinker",
+};
+const heroName = (id) => HERO_NAMES[id] || SHORT_NAMES[id] || id;
+
 // A tag, as the relay sends it, in words
 function tagText(t) {
-  if (t.key === "fast-expand") return { text: "Fast expand", sub: mmss(t.value), title: `Expands before 5:00 in ${t.games} of ${t.of} games` };
+  if (t.key === "tavern") return { heroes: t.heroes, text: "Tavern first", sub: `${t.games} of ${t.of} games`, title: `Opens with ${t.heroes.map(heroName).join(", ")}` };
+  if (t.key.startsWith("offmeta-")) return { heroes: [t.hero], text: `${heroName(t.hero)} first`, sub: `${t.games} of ${t.of} games`, title: `Off meta: ${t.raceShare}% of that race's games open with it ladder-wide` };
+  if (t.key === "fast-t3") return { text: "Fast Tier 3", sub: mmss(t.value), title: `Tier 3 before 6:00 in ${t.games} of ${t.of} games` };
+  if (t.key === "casters") return { text: "Caster heavy", sub: `${t.armyShare}% of army`, title: "Priests, Sorceresses, Shamans, Druids, Necromancers and the like" };
+  if (t.key === "fast-expand") return { text: "Fast expand", sub: mmss(t.value), title: `Expands before 4:00 in ${t.games} of ${t.of} games` };
   if (t.key === "fast-tech") return { text: "Fast tech", sub: `Tier 2 ${mmss(t.value)}`, title: `Tier 2 before barracks in ${t.games} of ${t.of} games` };
   if (t.kind === "rare") return { text: UNIT_PLURALS[t.unit] || name(t.unit), sub: `${t.armyShare}% of army`, title: `In ${t.raceShare}% of that race's games ladder-wide` };
   return { text: t.label, sub: `${t.games} of ${t.of} games`, title: null };
@@ -37,9 +51,10 @@ export function BuildTags({ tags }) {
   return (
     <span className="pbd-tags">
       {tags.map((t) => {
-        const { text, sub, title } = tagText(t);
+        const { text, sub, title, heroes } = tagText(t);
         return (
           <span key={t.key} className="pbd-tag" data-kind={t.kind} title={title || undefined}>
+            {heroes?.map((id) => heroImg(id) && <img key={id} src={heroImg(id)} alt="" />)}
             <b>{text}</b> {sub}
           </span>
         );
@@ -48,7 +63,7 @@ export function BuildTags({ tags }) {
   );
 }
 
-// Median timings on a 0-10 minute line, the first five minutes shaded
+// Median timings on a 0-10 minute line, the first four minutes shaded
 const AXIS = 600;
 function Timeline({ timings }) {
   const marks = [
@@ -76,8 +91,8 @@ function Timeline({ timings }) {
         </span>
       ))}
       <span className="pbd-axis">
-        {[0, 120, 240, 300, 360, 480, 600].map((t) => (
-          <span key={t} style={{ left: `${(t / AXIS) * 100}%` }} data-fast={t === 300 ? "true" : undefined}>{mmss(t)}</span>
+        {[0, 120, 240, 360, 480, 600].map((t) => (
+          <span key={t} style={{ left: `${(t / AXIS) * 100}%` }} data-fast={t === 240 ? "true" : undefined}>{mmss(t)}</span>
         ))}
       </span>
     </span>

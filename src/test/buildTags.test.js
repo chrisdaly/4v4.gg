@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildTimings, milestones, buildTags, unitBaseline } from '../../server/src/buildTags.js';
+import { buildTimings, milestones, buildTags, unitBaseline, firstHeroId, raceOf, heroBaseline } from '../../server/src/buildTags.js';
 
 // Real openings from 10 Dec replays, as the click log stores them
 const alanHarper = { halt: 7, hhou: 19, hbar: 19, hwtw: 101, hatw: 156, hvlt: 196, htow: 267, hkee: 355 };
@@ -24,9 +24,9 @@ describe('build timings', () => {
 });
 
 describe('build tags', () => {
-  it('tags a fast expand when most games expand before 5:00, with the median', () => {
-    const { tags, medians } = buildTags({ timed: [...times(alanHarper, 4), ...times({ ...alanHarper, htow: 330 }, 2)] });
-    expect(tags.find((t) => t.key === 'fast-expand')).toMatchObject({ value: 267, games: 4, of: 6 });
+  it('tags a fast expand when most games expand before 4:00, with the median', () => {
+    const { tags, medians } = buildTags({ timed: [...times({ ...alanHarper, htow: 215 }, 4), ...times(alanHarper, 2)] });
+    expect(tags.find((t) => t.key === 'fast-expand')).toMatchObject({ value: 215, games: 4, of: 6 });
     expect(medians.games).toBe(6);
   });
 
@@ -59,5 +59,38 @@ describe('build tags', () => {
   it('gives a standard build no tags', () => {
     const { tags } = buildTags({ timed: times(shocker, 10), units: times({ ugho: 10, ucry: 8, uobs: 6 }, 10), baseline: { ugho: 1, ucry: 0.9, uobs: 0.8 } });
     expect(tags).toEqual([]);
+  });
+
+  it('tags fast Tier 3 before 6:00', () => {
+    const tags = buildTags({ timed: times({ ...buche, ofrt: 340 }, 5) }).tags;
+    expect(tags.find((t) => t.key === 'fast-t3')).toMatchObject({ value: 340, games: 5 });
+    expect(buildTags({ timed: times({ ...buche, ofrt: 450 }, 5) }).tags.map((t) => t.key)).not.toContain('fast-t3');
+  });
+
+  it('tags a tavern opener, and an off-meta race hero against the ladder', () => {
+    const heroShare = heroBaseline([
+      ...times({ hero: 'Obla', race: 'o' }, 50), ...times({ hero: 'Ofar', race: 'o' }, 45), ...times({ hero: 'Otch', race: 'o' }, 5),
+    ]);
+    expect(heroShare.o.Otch).toBeCloseTo(0.05);
+    const tc = buildTags({ openers: [...times({ hero: 'Otch', race: 'o' }, 6), ...times({ hero: 'Obla', race: 'o' }, 4)], heroShare });
+    expect(tc.tags).toEqual([expect.objectContaining({ key: 'offmeta-Otch', hero: 'Otch', games: 6, of: 10, raceShare: 5 })]);
+    const tink = buildTags({ openers: [...times({ hero: 'Ntin', race: 'h' }, 3), ...times({ hero: 'Hamg', race: 'h' }, 7)], heroShare });
+    expect(tink.tags).toEqual([expect.objectContaining({ key: 'tavern', heroes: ['Ntin'], games: 3, of: 10 })]);
+    expect(buildTags({ openers: times({ hero: 'Obla', race: 'o' }, 10), heroShare }).tags).toEqual([]);
+  });
+
+  it('reads the first hero by first skill point, and the race by units', () => {
+    expect(firstHeroId([{ id: 'Hamg', abilityOrder: [{ time: 9000 }] }, { id: 'Ntin', abilityOrder: [{ time: 4000 }] }])).toBe('Ntin');
+    expect(raceOf({ hpea: 5, hfoo: 4, ogru: 1 }, 'Ntin')).toBe('h');
+    expect(raceOf({}, 'Udea')).toBe('u');
+  });
+
+  it('tags an air army and a caster-heavy one, but not air on top of a Chimaera rush', () => {
+    const air = buildTags({ units: [...times({ hgry: 8, hfoo: 4 }, 5), ...times({ hfoo: 10 }, 5)] });
+    expect(air.tags.map((t) => t.key)).toEqual(['air']);
+    const chim = buildTags({ units: times({ echm: 8, earc: 2 }, 10) });
+    expect(chim.tags.map((t) => t.key)).toEqual(['chimaera']);
+    const cast = buildTags({ units: times({ hmpr: 4, hsor: 2, hfoo: 10 }, 10) });
+    expect(cast.tags.find((t) => t.key === 'casters')).toMatchObject({ armyShare: 38 });
   });
 });
