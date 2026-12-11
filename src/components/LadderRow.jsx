@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { rowCountryCode, rowChosenCountry } from "../lib/ladderExtras";
 import { Link } from "react-router-dom";
 import { GiCrossedSwords } from "react-icons/gi";
 import { FaTwitch } from "react-icons/fa";
@@ -54,8 +55,9 @@ const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming,
   const raceIcon = raceMapping[race];
   const rankNumber = rank.rankNumber;
   const info = rank.playersInfo?.[0];
-  const countryCode = (info?.countryCode || info?.location || "").toUpperCase();
+  const countryCode = rowCountryCode(rank) || "";
   const countryName = countryNameOf(countryCode);
+  const chosenCountry = rowChosenCountry(rank);
   // The filter matches the ladder's race, not the sparkline-detected one.
   const ladderRace = playerRace ?? info?.calculatedRace;
   const tier = division ? leagueTier(division.order) : null;
@@ -105,7 +107,7 @@ const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming,
           <button
             type="button"
             className={`ladder-chip ladder-flag-chip ${activeCountry === countryCode ? "active" : ""}`}
-            title={activeCountry === countryCode ? "Show all countries" : `${countryName}: show players from here`}
+            title={`${activeCountry === countryCode ? "Show all countries" : `Plays from ${countryName}: show players from here`}${chosenCountry ? ` (flag set to ${countryNameOf(chosenCountry)})` : ""}`}
             onClick={() => onCountryClick?.(countryCode)}
           >
             <CountryFlag name={countryCode} />

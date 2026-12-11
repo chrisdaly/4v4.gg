@@ -139,7 +139,7 @@ export default function ProfileBanner({
                 >
                   <CountryFlag name={country.toLowerCase()} className="pb-flag" />
                   {countryName(country)}
-                  {countryRank && (
+                  {countryRank && countryRank.code === country.toUpperCase() && (
                     <span className="pb-country-rank" title={`${countryRank.rank} of ${countryRank.total} ranked 4v4 players from here this season, by MMR`}>
                       #{countryRank.rank} of {countryRank.total}
                     </span>

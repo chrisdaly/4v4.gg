@@ -16,7 +16,7 @@ import { getLiveStreamers } from "../lib/twitchService";
 import { leagueTier, divisionLabel, DEFAULT_LEAGUE_DIVISIONS, raceMapping } from "../lib/constants";
 import { countryNameOf } from "../lib/chat/regions";
 import { formTrend } from "../lib/ladderForm";
-import { useAltClusters, useFreshAccounts, useFollowing, useWatchlist, freshFromTimeline, summarizeRows } from "../lib/ladderExtras";
+import { useAltClusters, useFreshAccounts, useFollowing, useWatchlist, freshFromTimeline, summarizeRows, rowCountryCode } from "../lib/ladderExtras";
 import useAdmin from "../lib/useAdmin";
 import "../styles/pages/Ladder.css";
 
@@ -51,11 +51,7 @@ const QUICK_FILTERS = [
 // fetches (three calls each) in all-leagues mode.
 const PLAYER_DATA_LIMIT = 120;
 
-// Chosen flag first, else W3C's auto-detected connection country.
-export const rowCountry = (rank) => {
-  const info = rank.playersInfo?.[0];
-  return (info?.countryCode || info?.location || "").toUpperCase() || null;
-};
+export const rowCountry = rowCountryCode;
 
 export const rowRace = (rank) => rank.player?.race ?? rank.playersInfo?.[0]?.calculatedRace ?? null;
 

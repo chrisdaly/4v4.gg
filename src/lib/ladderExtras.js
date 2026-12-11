@@ -119,10 +119,18 @@ export function useFreshAccounts() {
   return fresh;
 }
 
-// Same country rule as the ladder rows: chosen flag, else connection country
-const rowCountryCode = (r) => {
+// Where the player connects from (W3C's IP-based location). The chosen flag
+// is self-selected and often a joke, so it is only a fallback.
+export const rowCountryCode = (r) => {
   const info = r.playersInfo?.[0];
-  return (info?.countryCode || info?.location || "").toUpperCase() || null;
+  return (info?.location || info?.countryCode || "").toUpperCase() || null;
+};
+
+// The flag the player picked, when it differs from where they connect from.
+export const rowChosenCountry = (r) => {
+  const info = r.playersInfo?.[0];
+  const chosen = (info?.countryCode || "").toUpperCase();
+  return chosen && chosen !== rowCountryCode(r) ? chosen : null;
 };
 
 /**
