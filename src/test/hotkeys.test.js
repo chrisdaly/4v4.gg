@@ -7,6 +7,7 @@ import {
 } from "../lib/hotkeys/model";
 import { mapsFor, tree } from "../lib/hotkeys/pool";
 import { techTree, neutralTree, poolMaps } from "../lib/hotkeys/techtree";
+import { walkSteps, COMMON_STEP } from "../lib/hotkeys/walk";
 
 const defaultsText = fs.readFileSync(
   path.join(__dirname, "../../public/hotkeys/presets/default.txt"),
@@ -192,5 +193,23 @@ describe("4v4 pool", () => {
 
   it("searches every unit, pool or not", () => {
     expect(searchUnits("felwood").length).toBeGreaterThan(0);
+  });
+});
+
+describe("walk", () => {
+  it("starts at the shared commands, then goes building by building", () => {
+    const steps = walkSteps("human").map((s) => s.id);
+    expect(steps[0]).toBe(COMMON_STEP);
+    expect(steps.indexOf("hbar")).toBeLessThan(steps.indexOf("hfoo"));
+    expect(new Set(steps).size).toBe(steps.length);
+  });
+
+  it("walks neutrals through the pool: tavern, mercenaries, then creeps by map count", () => {
+    const steps = walkSteps("neutral");
+    const chapters = [...new Set(steps.map((s) => s.chapter))];
+    expect(chapters.slice(0, 3)).toEqual(["Every unit", "Tavern", "Mercenaries"]);
+    const creeps = steps.filter((s) => s.chapter === "Creeps to charm");
+    expect(creeps.length).toBeGreaterThan(20);
+    for (let i = 1; i < creeps.length; i++) expect(creeps[i - 1].maps).toBeGreaterThanOrEqual(creeps[i].maps);
   });
 });

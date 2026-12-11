@@ -8,15 +8,13 @@ import {
   data, Commands, parseKeys, serializeKeys, layout, conflictsFor,
   buttonKey, hotkeyFields, editHotkey, resetCommand, moveButton, tipLines,
   tipToText, textToTip, TIP_TYPES, iconUrl, unitLabel, searchUnits,
-  unitsWithCommand, raceOf, keySymbol, getCommands, DEFAULT_OPTIONS,
+  unitsWithCommand, raceOf, keySymbol, getCommands, DEFAULT_OPTIONS, hasConflict,
   applyGrid, GRID_LAYOUTS, STANDARD, RESEARCH, BUILD, COLS, ROWS,
 } from "../lib/hotkeys/model";
-import KeyboardMap from "../components/hotkeys/KeyboardMap";
-import TechTreeView from "../components/hotkeys/TechTreeView";
 import RaceKeyboard from "../components/hotkeys/RaceKeyboard";
-import { mapsFor, poolSize } from "../lib/hotkeys/pool";
-import { techTree, neutralTree, poolMaps } from "../lib/hotkeys/techtree";
-import { getMapImageUrl } from "../lib/formatters";
+import {
+  walkSteps, COMMON, COMMON_SET, COMMON_STEP, commonOwner, poolSize,
+} from "../lib/hotkeys/walk";
 import "../styles/pages/Hotkeys.css";
 
 const STORAGE_KEY = "4v4gg-hotkeys";
@@ -108,12 +106,13 @@ function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unit
             isSel && "is-selected",
             isOver && "is-over",
             cell.displaced && "is-displaced",
+            COMMON_SET.has(cell.id) && "is-common",
             !cell.state && "is-off",
             hotKey && label && label.toUpperCase() === hotKey && "is-hot",
           ].filter(Boolean).join(" ")}
           onMouseEnter={() => onHot?.(label ? label.toUpperCase() : null)}
           onMouseLeave={() => onHot?.(null)}
-          title={cell.state ? cell.name : `${cell.name} (off)`}
+          title={COMMON_SET.has(cell.id) ? `${cell.name}: shared by every unit` : cell.state ? cell.name : `${cell.name} (off)`}
           onClick={() => onSelect({ card: n, key: cell.key, id: cell.id, state: cell.state })}
           onDragStart={(e) => {
             e.dataTransfer.setData("text/x-hk", `${n}:${cell.key}`);
@@ -426,6 +425,181 @@ function GridModal({ onApply, onClose }) {
 
 /* ------------------------------------------------------------------ */
 
+const COMMON_NAMES = Object.fromEntries([...data.common.hero, ["cmdrally", "Set Rally Point"]]);
+
+/** The path along the top: every stop of the race, chapter by chapter. */
+function WalkPath({ steps, stopId, visited, clashing, goTo }) {
+  const here = useRef(null);
+  useEffect(() => {
+    here.current?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }, [stopId]);
+  const out = [];
+  steps.forEach((st, i) => {
+    if (i === 0 || steps[i - 1].chapter !== st.chapter) {
+      out.push(<span key={`c-${st.chapter}`} className="wk-chapter">{st.chapter}</span>);
+    }
+    const cls = [
+      "wk-step",
+      st.id === stopId && "is-here",
+      visited.has(st.id) && "is-done",
+      clashing.has(st.id) && "is-clash",
+    ].filter(Boolean).join(" ");
+    out.push(
+      <button
+        key={st.id}
+        ref={st.id === stopId ? here : undefined}
+        type="button"
+        className={cls}
+        onClick={() => goTo(st.id)}
+        title={st.id === COMMON_STEP ? "Shared commands" : unitLabel(st.id)}
+      >
+        <img src={iconUrl(st.id === COMMON_STEP ? "cmdmove" : st.id)} alt="" loading="lazy" />
+      </button>,
+    );
+  });
+  return <nav className="wk-path" aria-label="Walk">{out}</nav>;
+}
+
+/** The "Every unit" stop: commands with one key for the whole game. */
+function CommonCard({ cmds, selected, onSelect, version }) {
+  return (
+    <div className="wk-common">
+      {COMMON.map((id) => {
+        const owner = data.units[commonOwner(id)];
+        const key = keySymbol(cmds.get(id, "Hotkey", owner).split(",")[0]);
+        return (
+          <button
+            key={id}
+            type="button"
+            className={`hk-btn wk-common-btn${selected?.id === id ? " is-selected" : ""}`}
+            onClick={() => onSelect({ card: STANDARD, key: id, id, state: true })}
+          >
+            <img src={iconUrl(id, STANDARD, commonOwner(id))} alt="" />
+            {key && <span className="hk-key">{key}</span>}
+            <span className="wk-common-name">{COMMON_NAMES[id] || id}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One unit at a time, in build order: who, their card, and what's on it. */
+function Walk(p) {
+  const { steps, stopId, step, prev, next, visited, clashing, goTo, isCommon, cmds, version, options } = p;
+  const { lay, conflicts, cards, shownCard, setCard, selected, setSelected, select, onMove, unitId, hotKey, setHotKey, clashCount, changed } = p;
+
+  const where = !step ? "Not in this walk" : [
+    step.of > 1 ? `${step.chapter}, ${step.index} of ${step.of}` : step.chapter,
+    step.maps != null && `on ${step.maps} of ${poolSize} pool maps`,
+  ].filter(Boolean).join(", ");
+
+  // the unit's own buttons, for the summary when nothing is selected
+  const own = [];
+  if (!isCommon && lay) {
+    for (const n of cards) {
+      for (const cell of lay.cells[n]) {
+        if (COMMON_SET.has(cell.id)) continue;
+        const { key } = buttonKey(cmds, cell, n);
+        own.push({ n, cell, key, clash: conflicts[n].has(cell.key) || conflicts[n].has(cell.id) });
+      }
+    }
+  }
+
+  const nav = (st, dir) => st && (
+    <button type="button" className={`wk-nav wk-${dir}`} onClick={() => goTo(st.id)}>
+      {dir === "prev" && <span className="wk-arrow">&larr;</span>}
+      <img src={iconUrl(st.id === COMMON_STEP ? "cmdmove" : st.id)} alt="" />
+      <span>{st.id === COMMON_STEP ? "Every unit" : unitLabel(st.id)}</span>
+      {dir === "next" && <span className="wk-arrow">&rarr;</span>}
+    </button>
+  );
+
+  return (
+    <section className="wk" aria-label="Walk">
+      <WalkPath steps={steps} stopId={stopId} visited={visited} clashing={clashing} goTo={goTo} />
+
+      <div className="wk-focus">
+        <div className="wk-who">
+          <img className="wk-portrait" src={iconUrl(isCommon ? "cmdmove" : unitId)} alt="" />
+          <h2>{isCommon ? "Every unit" : unitLabel(unitId)}</h2>
+          <span className="wk-where">{isCommon ? "One key each, for the whole game" : where}</span>
+          {!isCommon && (clashCount
+            ? <span className="hud-bad">{clashCount} buttons clash</span>
+            : <span className="hud-good">No clashes</span>)}
+        </div>
+
+        <div className="wk-card">
+          {isCommon ? (
+            <CommonCard cmds={cmds} selected={selected} onSelect={select} version={version} />
+          ) : (
+            <>
+              <div className="hud-card-tabs">
+                {cards.length > 1 ? cards.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className={`hk-link${shownCard === n ? " is-active" : ""}`}
+                    onClick={() => setCard(n)}
+                  >
+                    {CARD_TITLES[n] || "Commands"}
+                  </button>
+                )) : <span className="hk-label">Commands</span>}
+              </div>
+              <CommandCard
+                n={shownCard}
+                {...{ lay, cmds, conflicts, selected, unitId, onMove }}
+                onSelect={select}
+                hotKey={hotKey}
+                onHot={setHotKey}
+              />
+            </>
+          )}
+        </div>
+
+        <div className="wk-side">
+          {selected ? (
+            <CommandPanel
+              key={`${unitId}-${selected.card}-${selected.key}`}
+              cmds={cmds}
+              unitId={unitId}
+              selected={selected}
+              options={options}
+              onChange={changed}
+              onClose={() => setSelected(null)}
+            />
+          ) : isCommon ? (
+            <p className="wk-say">
+              Move, Stop, Attack and the rest have one key for every unit, so you set them once here.
+              On each unit they show dimmed.
+            </p>
+          ) : own.length ? (
+            <ul className="wk-own">
+              {own.map(({ n, cell, key, clash }) => (
+                <li key={`${n}-${cell.key}`}>
+                  <button type="button" onClick={() => select({ card: n, key: cell.key, id: cell.id, state: cell.state })}>
+                    <img src={iconUrl(cell.id, n, unitId)} alt="" />
+                    <span className="wk-own-name">{cell.name}</span>
+                    <span className={`wk-cap${clash ? " is-clash" : ""}`}>{key || "-"}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="wk-say">Only the shared commands. Nothing of its own to set.</p>
+          )}
+        </div>
+      </div>
+
+      <div className="wk-foot">
+        {nav(prev, "prev") || <span />}
+        <span className="hk-muted hk-small">Click a button and press a key. Arrow keys walk.</span>
+        {nav(next, "next")}
+      </div>
+    </section>
+  );
+}
+
 export default function Hotkeys() {
   const location = useLocation();
   const history = useHistory();
@@ -436,13 +610,16 @@ export default function Hotkeys() {
   const [selected, setSelected] = useState(null);
   const [query, setQuery] = useState("");
   const [modal, setModal] = useState(null);
-  const [view, setView] = useState("tree");
+  const [view, setView] = useState("walk");
   const [hotKey, setHotKey] = useState(null);
   const [card, setCard] = useState(STANDARD);
-  const [mapId, setMapId] = useState(null);
+  const [visited, setVisited] = useState(() => new Set());
 
   const hashUnit = location.hash.replace("#", "");
-  const unitId = data.units[hashUnit] ? hashUnit : DEFAULT_UNIT;
+  const isCommon = hashUnit === COMMON_STEP;
+  // on the shared-commands stop, read the cards of a unit that has them all
+  const stopId = isCommon ? COMMON_STEP : data.units[hashUnit] ? hashUnit : DEFAULT_UNIT;
+  const unitId = isCommon ? commonOwner(selected?.id) : stopId;
   const unit = data.units[unitId];
   const [race, setRace] = useState(() => raceOf(unitId) || "human");
 
@@ -460,12 +637,13 @@ export default function Hotkeys() {
 
   // follow the unit's race when it changes by link, search or the keyboard view
   useEffect(() => {
-    const r = raceOf(unitId);
+    const r = raceOf(stopId);
     if (r) setRace(r);
     setSelected(null);
     setCard(STANDARD);
     setHotKey(null);
-  }, [unitId]);
+    setVisited((v) => (v.has(stopId) ? v : new Set(v).add(stopId)));
+  }, [stopId]);
 
   const cmds = cmdsRef.current;
 
@@ -480,11 +658,16 @@ export default function Hotkeys() {
 
   const lay = useMemo(() => (cmds ? layout(cmds, unitId) : null), [cmds, unitId, version]);
   const conflicts = useMemo(() => (cmds ? conflictsFor(cmds, unitId) : null), [cmds, unitId, version]);
-  const t = useMemo(() => (race === "neutral" ? neutralTree(mapId) : techTree(race)), [race, mapId]);
-  const raceUnits = useMemo(() => {
-    if (!t) return [];
-    return [...new Set([t.worker, ...t.rows.flatMap((r) => [...r.chain, ...r.trains]), ...t.support, ...t.others].filter(Boolean))];
-  }, [t]);
+  const steps = walkSteps(race);
+  const raceUnits = useMemo(() => steps.map((st) => st.id).filter((id) => data.units[id]), [steps]);
+  const pos = steps.findIndex((st) => st.id === stopId);
+  const step = steps[pos];
+  const prev = pos > 0 ? steps[pos - 1] : null;
+  const next = pos >= 0 && pos < steps.length - 1 ? steps[pos + 1] : steps[0];
+  const clashing = useMemo(
+    () => (cmds ? new Set(raceUnits.filter((id) => hasConflict(cmds, id))) : new Set()),
+    [cmds, raceUnits, version],
+  );
   const results = useMemo(() => searchUnits(query).slice(0, 40), [query]);
 
   const goTo = (id) => {
@@ -492,21 +675,37 @@ export default function Hotkeys() {
     setQuery("");
   };
   const select = (sel) => {
+    // a shared command belongs to the "Every unit" stop, not to this unit
+    if (!isCommon && COMMON_SET.has(sel.id)) {
+      goTo(COMMON_STEP);
+      setTimeout(() => setSelected({ card: STANDARD, key: sel.id, id: sel.id, state: true }), 0);
+      return;
+    }
     setSelected(sel);
     setCard(sel.card);
   };
+
+  // arrows walk; a key box swallows its own presses (preventDefault)
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.target.closest?.("input, textarea, select, [contenteditable]")) return;
+      if (e.key === "ArrowRight" && next) { e.preventDefault(); goTo(next.id); }
+      if (e.key === "ArrowLeft" && prev) { e.preventDefault(); goTo(prev.id); }
+      if (e.key === "Escape") setSelected(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   const onMove = (n, from, to, x, y) => {
     moveButton(cmds, unitId, n, lay.grid, from, to, x, y);
     changed();
   };
 
   const changedCount = cmds ? Object.keys(cmds.list).length : 0;
-  const map = poolMaps.find((m) => m.id === mapId);
-  const unitMaps = unit.race === "neutral" ? mapsFor(unitId) : [];
   const cards = lay ? [STANDARD, lay.showResearch && RESEARCH, lay.showBuild && BUILD].filter((n) => n !== false) : [];
   const shownCard = cards.includes(card) ? card : STANDARD;
   const clashCount = conflicts ? conflicts.reduce((s, set) => s + set.size, 0) : 0;
-  const theme = raceOf(unitId) || "neutral";
 
   return (
     <PageLayout
@@ -539,7 +738,7 @@ export default function Hotkeys() {
                   role="tab"
                   aria-selected={race === r.id}
                   className={`hk-race${race === r.id ? " is-active" : ""}`}
-                  onClick={() => setRace(r.id)}
+                  onClick={() => { setRace(r.id); goTo(COMMON_STEP); }}
                   title={r.label}
                 >
                   {r.id === "neutral" ? <img src={iconUrl("ntav")} alt="" /> : <RaceIcon race={r.id} />}
@@ -548,18 +747,9 @@ export default function Hotkeys() {
               ))}
             </div>
             <div className="hk-row">
-              <Button $pill type="button" data-active={view === "tree"} onClick={() => setView("tree")}>Tree</Button>
+              <Button $pill type="button" data-active={view === "walk"} onClick={() => setView("walk")}>Walk</Button>
               <Button $pill type="button" data-active={view === "keyboard"} onClick={() => setView("keyboard")}>Keyboard</Button>
             </div>
-            {race === "neutral" && (
-              <div className="hud-mappick">
-                {map && <img src={getMapImageUrl(map.name)} alt="" />}
-                <Select value={mapId ?? ""} onChange={(e) => setMapId(e.target.value ? Number(e.target.value) : null)}>
-                  <option value="">All {poolMaps.length} pool maps</option>
-                  {poolMaps.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                </Select>
-              </div>
-            )}
             <div className="hk-search hud-search">
               <input
                 className="hk-search-input"
@@ -624,93 +814,26 @@ export default function Hotkeys() {
             </div>
           </div>
 
-          <section className="hud-field" aria-label={view === "tree" ? "Tech tree" : "Keyboard"}>
-            {view === "tree" ? (
-              <TechTreeView t={t} current={unitId} cmds={cmds} version={version} />
-            ) : (
+          {view === "walk" ? (
+            <Walk
+              {...{ steps, stopId, step, prev, next, visited, clashing, goTo, isCommon, cmds, version, options }}
+              {...{ lay, conflicts, cards, shownCard, setCard, selected, setSelected, select, onMove, unitId, hotKey, setHotKey, clashCount, changed }}
+            />
+          ) : (
+            <section className="hud-field" aria-label="Keyboard">
               <RaceKeyboard
                 unitIds={raceUnits}
                 cmds={cmds}
                 version={version}
                 onOpen={(uid, c) => {
+                  setView("walk");
                   goTo(uid);
-                  // the unit effect clears selection; select after it runs
+                  // the stop effect clears selection; select after it runs
                   setTimeout(() => select({ card: c.card, key: c.key, id: c.id, state: !c.key.endsWith("_") }), 0);
                 }}
               />
-            )}
-          </section>
-
-          <div className={`hud-console hk-theme-${theme}`}>
-            {selected && (
-              <CommandPanel
-                key={`${unitId}-${selected.card}-${selected.key}`}
-                cmds={cmds}
-                unitId={unitId}
-                selected={selected}
-                options={options}
-                onChange={changed}
-                onClose={() => setSelected(null)}
-              />
-            )}
-
-            <div className="hud-unit">
-              <img className="hud-portrait" src={iconUrl(unitId)} alt="" />
-              <div className="hud-unit-info">
-                <h2>{unitLabel(unitId)}</h2>
-                <div className="hud-status">
-                  {clashCount ? (
-                    <span className="hud-bad">{clashCount} buttons clash</span>
-                  ) : (
-                    <span className="hud-good">No clashes</span>
-                  )}
-                </div>
-                {unitMaps.length > 0 && (
-                  <div className="hk-unit-maps">
-                    {unitMaps.length === poolSize ? "On every pool map" : `On ${unitMaps.join(", ")}`}
-                  </div>
-                )}
-              </div>
-              <div className="hud-kb">
-                <KeyboardMap
-                  cmds={cmds}
-                  lay={lay}
-                  conflicts={conflicts}
-                  card={shownCard}
-                  unitId={unitId}
-                  hotKey={hotKey}
-                  onHot={setHotKey}
-                  onPick={(cell) => select({ card: shownCard, key: cell.key, id: cell.id, state: cell.state })}
-                />
-              </div>
-            </div>
-
-            <div className="hud-card">
-              {/* always there, so the console keeps one height from unit to unit */}
-              <div className="hud-card-tabs">
-                {cards.length > 1 ? cards.map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    className={`hk-link${shownCard === n ? " is-active" : ""}`}
-                    onClick={() => setCard(n)}
-                  >
-                    {CARD_TITLES[n] || "Commands"}
-                  </button>
-                )) : <span className="hk-label">Commands</span>}
-              </div>
-              <CommandCard
-                n={shownCard}
-                {...{ lay, cmds, conflicts, selected, unitId, onMove }}
-                onSelect={select}
-                hotKey={hotKey}
-                onHot={setHotKey}
-              />
-            </div>
-          </div>
-          <p className="hk-muted hk-small hud-help">
-            Click a button and press a key. Drag a button to move it; dropping on another swaps them.
-          </p>
+            </section>
+          )}
         </div>
       )}
 
