@@ -389,3 +389,176 @@
   .hk-card { grid-template-columns: repeat(4, 48px); grid-template-rows: repeat(3, 48px); }
   .hk-slot, .hk-btn { width: 48px; height: 48px; }
 }
+
+/* ---------- toolbar / views ---------- */
+
+.hk-toolbar { margin-bottom: var(--space-4); flex-wrap: wrap; }
+.hk-layout.is-wide { grid-template-columns: 240px minmax(0, 1fr); }
+.hk-link.is-active { color: var(--gold); text-decoration: none; }
+.hk-btn.is-hot { outline: 2px solid #fff; outline-offset: 1px; }
+
+/* ---------- in-game console, one skin per race ---------- */
+/* Panel colours echo each race's WC3 interface: stone, wood, bone, bark. */
+
+.hk-console {
+  --hk-frame: #6b6f78;
+  --hk-frame-hi: #a9adb5;
+  --hk-panel: #17181b;
+  --hk-panel-2: #0b0c0e;
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+  max-width: 100%;
+  background:
+    radial-gradient(ellipse at top, rgba(255, 255, 255, 0.06), transparent 70%),
+    linear-gradient(180deg, var(--hk-panel), var(--hk-panel-2));
+  border: 3px solid var(--hk-frame);
+  outline: 1px solid var(--hk-frame-hi);
+  outline-offset: -6px;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.8), 0 4px 18px rgba(0, 0, 0, 0.6);
+  box-sizing: border-box;
+}
+.hk-theme-human    { --hk-frame: #8c7a48; --hk-frame-hi: #d9c27a; --hk-panel: #24262c; --hk-panel-2: #121318; }
+.hk-theme-orc      { --hk-frame: #6e4524; --hk-frame-hi: #b07a3e; --hk-panel: #2a1a10; --hk-panel-2: #140c07; }
+.hk-theme-undead   { --hk-frame: #6f7a5e; --hk-frame-hi: #b8c59a; --hk-panel: #171c1a; --hk-panel-2: #0a0d0c; }
+.hk-theme-nightelf { --hk-frame: #5c4a86; --hk-frame-hi: #a690d8; --hk-panel: #1a1530; --hk-panel-2: #0c0a18; }
+
+.hk-console .hk-unit { margin-bottom: 0; }
+.hk-console .hk-unit img { border: 2px solid var(--hk-frame-hi); border-radius: 0; box-shadow: 0 0 0 2px #000; }
+.hk-console .hk-card {
+  background: rgba(0, 0, 0, 0.6);
+  border: 2px solid var(--hk-frame);
+  border-radius: 0;
+  box-shadow: inset 0 0 10px #000;
+}
+.hk-console .hk-btn { border-color: #000; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.hk-console .hk-card-title { color: var(--hk-frame-hi); }
+
+/* WC3-style tooltip */
+.hk-tip {
+  background: rgba(0, 0, 0, 0.82);
+  border: 1px solid #6b6f78;
+  box-shadow: inset 0 0 0 1px #000, 0 2px 8px rgba(0, 0, 0, 0.6);
+  border-radius: 0;
+}
+
+/* ---------- keyboard ---------- */
+
+.hk-kb-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); max-width: 520px; }
+
+.hk-kb {
+  --hk-kb-key: 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: var(--space-4);
+  overflow-x: auto;
+}
+.hk-kb-row { display: flex; gap: 4px; }
+.hk-kb-extra { margin-top: var(--space-1); }
+
+.hk-kb-key {
+  position: relative;
+  flex: 0 0 auto;
+  width: calc(var(--hk-kb-key) - 4px);
+  height: calc(var(--hk-kb-key) - 4px);
+  padding: 0;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom-width: 3px;
+  border-radius: var(--radius-md);
+  color: var(--grey-mid);
+  cursor: default;
+}
+.hk-kb-cap {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font: var(--text-xxxs) var(--font-mono);
+}
+.hk-kb-icons { position: absolute; right: 3px; bottom: 3px; display: flex; gap: 1px; }
+.hk-kb-icons img { width: 18px; height: 18px; border: 1px solid #000; }
+.hk-kb-icons img + img { margin-left: -8px; }
+
+.hk-kb-key.is-bound {
+  cursor: pointer;
+  color: var(--gold);
+  background: var(--gold-tint-subtle);
+  border-color: rgba(var(--gold-muted-rgb), 0.45);
+}
+.hk-kb-key.is-clash { color: #fff; background: var(--red-tint); border-color: var(--red); }
+.hk-kb-key.is-hot { border-color: #fff; background: rgba(255, 255, 255, 0.12); }
+
+/* ---------- race overview ---------- */
+
+.hk-overview section { margin-bottom: var(--space-6); }
+.hk-overview .hk-card-title { margin-bottom: var(--space-3); }
+.hk-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+.hk-overview-unit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-md);
+  color: #ddd;
+  text-align: left;
+  cursor: pointer;
+}
+.hk-overview-unit:hover { border-color: var(--gold); }
+.hk-overview-unit.has-clash { border-color: var(--red); }
+.hk-overview-name { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-xxs); min-width: 0; }
+.hk-overview-name img { width: 20px; height: 20px; flex-shrink: 0; }
+.hk-overview-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hk-overview-cards { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.hk-mini-card {
+  display: grid;
+  grid-template-columns: repeat(4, 30px);
+  grid-template-rows: repeat(3, 30px);
+  gap: 2px;
+}
+.hk-mini-slot { background: rgba(255, 255, 255, 0.03); }
+.hk-mini-btn { position: relative; }
+.hk-mini-btn img { width: 100%; height: 100%; display: block; }
+.hk-mini-btn b {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 2px;
+  font: bold 10px/12px var(--font-mono);
+  color: var(--gold);
+  background: rgba(0, 0, 0, 0.85);
+}
+.hk-mini-btn b.is-clash { color: #fff; background: var(--red); }
+
+/* ---------- grid modal ---------- */
+
+.hk-grid-preview {
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  gap: 4px;
+}
+.hk-grid-preview span {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: bold var(--text-base) var(--font-mono);
+  color: var(--gold);
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--grey-mid);
+}
+
+@media (max-width: 700px) {
+  .hk-layout.is-wide { grid-template-columns: 1fr; }
+  .hk-kb { --hk-kb-key: 32px; }
+  .hk-kb-icons img { width: 12px; height: 12px; }
+}

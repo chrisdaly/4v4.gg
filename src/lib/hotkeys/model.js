@@ -456,6 +456,49 @@ export function editHotkey(cmds, id, unit, type, index, keyCode, options) {
   return true;
 }
 
+/** Keys per command card row, for grid mode. */
+export const GRID_LAYOUTS = {
+  qwerty: { label: "QWERTY", rows: ["QWER", "ASDF", "ZXCV"] },
+  azerty: { label: "AZERTY", rows: ["AZER", "QSDF", "WXCV"] },
+};
+
+/**
+ * Grid mode: every button's key becomes the key under its slot, for every
+ * command at once. Upgrade tiers ("A,A,A") get the slot key on each tier.
+ * Per-unit position overrides (a handful of shop variants) keep their keys.
+ */
+export function applyGrid(cmds, rows, options) {
+  const keyAt = (pos) => {
+    const [x, y] = pos.split(DELIMITER).map(Number);
+    return rows[y]?.[x];
+  };
+  const pairs = [
+    ["Hotkey", "Buttonpos"],
+    ["Unhotkey", "Unbuttonpos"],
+    ["Researchhotkey", "Researchbuttonpos"],
+  ];
+  let changed = 0;
+  for (const id of Object.keys(cmds.defaults)) {
+    for (const [hkType, posType] of pairs) {
+      const current = cmds.get(id, hkType);
+      if (current === "") continue;
+      // an unbutton in the same slot as its button shares that key
+      const pos = cmds.get(id, posType) || (hkType === "Unhotkey" ? cmds.get(id, "Buttonpos") : "");
+      if (!pos) continue;
+      const key = keyAt(pos);
+      if (!key) continue;
+      const tiers = current.split(DELIMITER).length;
+      const fields = Array(tiers).fill(key);
+      const value = fields.join(DELIMITER);
+      if (value === current) continue;
+      cmds.set(id, hkType, undefined, value);
+      if (options.tooltips) retip(cmds, id, undefined, hkType, fields, options);
+      changed++;
+    }
+  }
+  return changed;
+}
+
 export function resetCommand(cmds, id) {
   cmds.clear(id);
   const build = data.buildCommands[id];

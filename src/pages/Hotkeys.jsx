@@ -9,8 +9,10 @@ import {
   buttonKey, hotkeyFields, editHotkey, resetCommand, moveButton, tipLines,
   tipToText, textToTip, TIP_TYPES, iconUrl, unitLabel, searchUnits,
   unitsWithCommand, raceOf, keySymbol, getCommands, DEFAULT_OPTIONS,
-  STANDARD, RESEARCH, BUILD, COLS, ROWS,
+  applyGrid, GRID_LAYOUTS, STANDARD, RESEARCH, BUILD, COLS, ROWS,
 } from "../lib/hotkeys/model";
+import KeyboardMap from "../components/hotkeys/KeyboardMap";
+import RaceOverview from "../components/hotkeys/RaceOverview";
 import { tree, neutralGroups, mapsFor, poolSize } from "../lib/hotkeys/pool";
 import "../styles/pages/Hotkeys.css";
 
@@ -101,7 +103,7 @@ const UnitFlags = React.memo(function UnitFlags({ id, cmds }) {
   return hasConflict(cmds, id) ? <span className="hk-flag-conflict" title="Hotkey conflict" /> : null;
 });
 
-function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unitId }) {
+function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unitId, hotKey, onHot }) {
   const [over, setOver] = useState(null);
   const byKey = new Map(lay.cells[n].map((c) => [c.key, c]));
   const rows = [];
@@ -139,7 +141,10 @@ function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unit
             isOver && "is-over",
             cell.displaced && "is-displaced",
             !cell.state && "is-off",
+            hotKey && label && label.toUpperCase() === hotKey && "is-hot",
           ].filter(Boolean).join(" ")}
+          onMouseEnter={() => onHot?.(label ? label.toUpperCase() : null)}
+          onMouseLeave={() => onHot?.(null)}
           title={cell.state ? cell.name : `${cell.name} (off)`}
           onClick={() => onSelect({ card: n, key: cell.key, id: cell.id, state: cell.state })}
           onDragStart={(e) => {
@@ -424,6 +429,33 @@ function ExportModal({ text, onClose }) {
   );
 }
 
+function GridModal({ onApply, onClose }) {
+  const [layoutId, setLayoutId] = useState("qwerty");
+  const rows = GRID_LAYOUTS[layoutId].rows;
+  return (
+    <Modal title="Grid every key" onClose={onClose}>
+      <p className="hk-muted">
+        Every button gets the key under its slot on the card, for every unit at once. Learn keys follow the hero
+        abilities card. Edits you made to those keys are replaced; positions stay as they are.
+      </p>
+      <div className="hk-row">
+        {Object.entries(GRID_LAYOUTS).map(([id, g]) => (
+          <Button key={id} $pill type="button" data-active={layoutId === id} onClick={() => setLayoutId(id)}>
+            {g.label}
+          </Button>
+        ))}
+      </div>
+      <div className="hk-grid-preview">
+        {rows.join("").split("").map((k, i) => <span key={i}>{k}</span>)}
+      </div>
+      <div className="hk-row hk-spread">
+        <Button $ghost type="button" onClick={onClose}>Cancel</Button>
+        <Button $primary type="button" onClick={() => onApply(rows)}>Apply grid</Button>
+      </div>
+    </Modal>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 
 export default function Hotkeys() {
@@ -438,6 +470,9 @@ export default function Hotkeys() {
   const [poolOnly, setPoolOnly] = useState(true);
   const [showCampaign, setShowCampaign] = useState(false);
   const [modal, setModal] = useState(null);
+  const [view, setView] = useState("editor");
+  const [hotKey, setHotKey] = useState(null);
+  const [kbCard, setKbCard] = useState(STANDARD);
 
   const hashUnit = location.hash.replace("#", "");
   const unitId = data.units[hashUnit] ? hashUnit : DEFAULT_UNIT;
@@ -461,7 +496,14 @@ export default function Hotkeys() {
     const r = raceOf(unitId);
     if (r) setRace(r);
     setSelected(null);
+    setKbCard(STANDARD);
+    setHotKey(null);
   }, [unitId]);
+
+  const select = (sel) => {
+    setSelected(sel);
+    setKbCard(sel.card);
+  };
 
   const cmds = cmdsRef.current;
 
@@ -518,7 +560,7 @@ export default function Hotkeys() {
       {error && <p className="hk-muted">Could not load the default hotkeys ({error}).</p>}
       {!cmds && !error && <PeonLoader />}
       {cmds && (
-        <div className="hk-layout">
+        <div className={`hk-layout${view === "overview" ? " is-wide" : ""}`}>
           <nav className="hk-side">
             <div className="hk-search">
               <input
@@ -574,31 +616,92 @@ export default function Hotkeys() {
           </nav>
 
           <section className="hk-main">
-            <header className="hk-unit">
-              <img src={iconUrl(unitId)} alt="" />
-              <div>
-                <h2>{unitLabel(unitId)}</h2>
-                {unitMaps.length > 0 && (
-                  <div className="hk-unit-maps">
-                    {unitMaps.length === poolSize ? "On every pool map" : `On ${unitMaps.join(", ")}`}
-                  </div>
-                )}
+            <div className="hk-row hk-spread hk-toolbar">
+              <div className="hk-row">
+                <Button $pill type="button" data-active={view === "editor"} onClick={() => setView("editor")}>
+                  Editor
+                </Button>
+                <Button $pill type="button" data-active={view === "overview"} onClick={() => { setView("overview"); setSelected(null); }}>
+                  {RACES.find((r) => r.id === race)?.label} overview
+                </Button>
               </div>
-            </header>
-
-            <div className="hk-cards">
-              <CommandCard n={STANDARD} {...{ lay, cmds, conflicts, selected, unitId, onMove }} onSelect={setSelected} />
-              {lay.showResearch && (
-                <CommandCard n={RESEARCH} {...{ lay, cmds, conflicts, selected, unitId, onMove }} onSelect={setSelected} />
-              )}
-              {lay.showBuild && (
-                <CommandCard n={BUILD} {...{ lay, cmds, conflicts, selected, unitId, onMove }} onSelect={setSelected} />
-              )}
+              <Button $pill type="button" onClick={() => setModal("grid")}>Grid every key</Button>
             </div>
-            <p className="hk-muted hk-small">
-              Click a button to change its key. Drag a button to move it; dropping on another button swaps them.
-              Red keys clash with another button on the same card.
-            </p>
+
+            {view === "overview" ? (
+              <RaceOverview
+                groups={groups}
+                cmds={cmds}
+                version={version}
+                onOpen={(id) => { setView("editor"); goTo(id); }}
+              />
+            ) : (
+              <>
+                <div className={`hk-console hk-theme-${raceOf(unitId) || "neutral"}`}>
+                  <header className="hk-unit">
+                    <img src={iconUrl(unitId)} alt="" />
+                    <div>
+                      <h2>{unitLabel(unitId)}</h2>
+                      {unitMaps.length > 0 && (
+                        <div className="hk-unit-maps">
+                          {unitMaps.length === poolSize ? "On every pool map" : `On ${unitMaps.join(", ")}`}
+                        </div>
+                      )}
+                    </div>
+                  </header>
+
+                  <div className="hk-cards">
+                    {[STANDARD, lay.showResearch && RESEARCH, lay.showBuild && BUILD]
+                      .filter((n) => n !== false)
+                      .map((n) => (
+                        <CommandCard
+                          key={n}
+                          n={n}
+                          {...{ lay, cmds, conflicts, selected, unitId, onMove }}
+                          onSelect={select}
+                          hotKey={kbCard === n ? hotKey : null}
+                          onHot={(k) => { setKbCard(n); setHotKey(k); }}
+                        />
+                      ))}
+                  </div>
+                </div>
+
+                <div className="hk-kb-head">
+                  <span className="hk-label">Keys used</span>
+                  {(lay.showResearch || lay.showBuild) && (
+                    <div className="hk-row">
+                      {[STANDARD, lay.showResearch && RESEARCH, lay.showBuild && BUILD]
+                        .filter((n) => n !== false)
+                        .map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            className={`hk-link${kbCard === n ? " is-active" : ""}`}
+                            onClick={() => setKbCard(n)}
+                          >
+                            {CARD_TITLES[n] || "Commands"}
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                </div>
+                <KeyboardMap
+                  cmds={cmds}
+                  lay={lay}
+                  conflicts={conflicts}
+                  card={kbCard}
+                  unitId={unitId}
+                  hotKey={hotKey}
+                  onHot={setHotKey}
+                  onPick={(cell) => select({ card: kbCard, key: cell.key, id: cell.id, state: cell.state })}
+                />
+
+                <p className="hk-muted hk-small">
+                  Click a button to change its key. Drag a button to move it; dropping on another button swaps them.
+                  Red keys clash with another button on the same card.
+                </p>
+              </>
+            )}
 
             <details className="hk-options">
               <summary>Options</summary>
@@ -633,7 +736,7 @@ export default function Hotkeys() {
             </details>
           </section>
 
-          {selected && (
+          {selected && view === "editor" && (
             <CommandPanel
               key={`${unitId}-${selected.card}-${selected.key}`}
               cmds={cmds}
@@ -658,6 +761,17 @@ export default function Hotkeys() {
           }}
           onReset={() => {
             cmdsRef.current = new Commands(cmds.defaults, {});
+            setSelected(null);
+            changed();
+            setModal(null);
+          }}
+        />
+      )}
+      {modal === "grid" && (
+        <GridModal
+          onClose={() => setModal(null)}
+          onApply={(rows) => {
+            applyGrid(cmds, rows, options);
             setSelected(null);
             changed();
             setModal(null);

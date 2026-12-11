@@ -3,7 +3,7 @@ import path from "node:path";
 import {
   data, Commands, parseKeys, serializeKeys, layout, conflictsFor, hasConflict,
   editHotkey, moveButton, resetCommand, tipLines, tipToText, textToTip,
-  searchUnits, STANDARD, RESEARCH, BUILD, DEFAULT_OPTIONS,
+  searchUnits, applyGrid, GRID_LAYOUTS, STANDARD, RESEARCH, BUILD, DEFAULT_OPTIONS,
 } from "../lib/hotkeys/model";
 import { neutralGroups, mapsFor, tree } from "../lib/hotkeys/pool";
 
@@ -84,6 +84,29 @@ describe("editing", () => {
     const after = layout(cmds, "hfoo");
     expect([at(after, STANDARD, "cmdmove").x, at(after, STANDARD, "cmdmove").y]).toEqual([stop.x, stop.y]);
     expect([at(after, STANDARD, "cmdstop").x, at(after, STANDARD, "cmdstop").y]).toEqual([move.x, move.y]);
+  });
+});
+
+describe("grid mode", () => {
+  it("gives every button the key under its slot", () => {
+    const cmds = fresh();
+    const n = applyGrid(cmds, GRID_LAYOUTS.qwerty.rows, DEFAULT_OPTIONS);
+    expect(n).toBeGreaterThan(100);
+    const lay = layout(cmds, "hamg");
+    const blizzard = at(lay, STANDARD, "ahbz");
+    expect(cmds.get("ahbz", "Hotkey", data.units.hamg)).toBe("QWER"[blizzard.x] && "ZXCV"[blizzard.x]);
+    expect(cmds.get("ahbz", "Researchhotkey", data.units.hamg)).toBe("Q");
+    expect(cmds.get("cmdmove", "Hotkey")).toBe("Q");
+    // upgrade tiers keep their count
+    expect(cmds.get("rhme", "Hotkey").split(",").length).toBe(3);
+  });
+
+  it("leaves the main melee cards free of clashes", () => {
+    const cmds = fresh();
+    applyGrid(cmds, GRID_LAYOUTS.qwerty.rows, DEFAULT_OPTIONS);
+    for (const id of ["hpea", "hfoo", "hamg", "ogru", "opeo", "uaco", "ugho", "ewsp", "earc", "htow"]) {
+      expect([id, hasConflict(cmds, id)]).toEqual([id, false]);
+    }
   });
 });
 
