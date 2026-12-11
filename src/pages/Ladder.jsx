@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { useHistory, useLocation } from "react-router-dom";
+import { Link, useHistory, useLocation } from "react-router-dom";
 
 import LadderRow from "../components/LadderRow";
 import PeonLoader from "../components/PeonLoader";
@@ -13,9 +13,10 @@ import { cache } from "../lib/cache";
 import useSeasons from "../lib/useSeasons";
 import useOngoingMatches from "../lib/useOngoingMatches";
 import { getLiveStreamers } from "../lib/twitchService";
-import { leagueTier, divisionLabel, DEFAULT_LEAGUE_DIVISIONS } from "../lib/constants";
+import { leagueTier, divisionLabel, DEFAULT_LEAGUE_DIVISIONS, raceMapping } from "../lib/constants";
 import { countryNameOf } from "../lib/chat/regions";
 import { formTrend } from "../lib/ladderForm";
+import { useAltClusters, useFreshAccounts, useFollowing, freshFromTimeline, summarizeRows } from "../lib/ladderExtras";
 import "../styles/pages/Ladder.css";
 
 // Initialize rankings from cache for instant UI on navigation
@@ -33,6 +34,15 @@ export const RACE_OPTIONS = [
   { id: 4, name: "Night Elf" },
   { id: 8, name: "Undead" },
   { id: 0, name: "Random" },
+];
+
+// One-click filters. Each is a whole-ladder question, so turning one on
+// switches to All leagues.
+const QUICK_FILTERS = [
+  { key: "live", label: "In game" },
+  { key: "fresh", label: "New & returning", title: "First game, or first after 60+ days away, in the last 21 days" },
+  { key: "alts", label: "Known smurfs", title: "Accounts in a confirmed main/smurf pair" },
+  { key: "following", label: "Following", title: "Players you follow (star on hover), saved in this browser" },
 ];
 
 // Above this many rows, skip the per-player sparkline/session/profile
@@ -58,7 +68,9 @@ const readFilters = (search) => {
   else if (league !== null && !Number.isNaN(+league)) leagueId = +league;
   // A country or race link with no league scans the whole ladder.
   else if (country || hasRace) leagueId = ALL_LEAGUES;
-  return { country, race: hasRace ? +race : null, league: leagueId };
+  const only = new Set((q.get("only") || "").split(",").filter((k) => QUICK_FILTERS.some((f) => f.key === k)));
+  if (only.size && league === null && !country && !hasRace) leagueId = ALL_LEAGUES;
+  return { country, race: hasRace ? +race : null, league: leagueId, only };
 };
 
 const Ladder = () => {
@@ -69,6 +81,11 @@ const Ladder = () => {
   const [selectedLeague, setSelectedLeague] = useState(initialFilters.league);
   const [countryFilter, setCountryFilter] = useState(initialFilters.country);
   const [raceFilter, setRaceFilter] = useState(initialFilters.race);
+  const [quick, setQuick] = useState(initialFilters.only);
+  const [groupAlts, setGroupAlts] = useState(false);
+  const altClusters = useAltClusters();
+  const relayFresh = useFreshAccounts();
+  const [following, toggleFollow] = useFollowing();
   const [divisions, setDivisions] = useState(DEFAULT_LEAGUE_DIVISIONS);
   const { seasons: availableSeasons, currentSeason } = useSeasons();
 
@@ -337,14 +354,25 @@ const Ladder = () => {
     const q = new URLSearchParams();
     if (countryFilter) q.set("country", countryFilter);
     if (raceFilter !== null) q.set("race", String(raceFilter));
+    if (quick.size) q.set("only", [...quick].join(","));
+    const implicitAll = countryFilter || raceFilter !== null || quick.size;
     if (selectedLeague === ALL_LEAGUES) {
-      if (!countryFilter && raceFilter === null) q.set("league", "all");
-    } else if (selectedLeague !== 0 || countryFilter || raceFilter !== null) {
+      if (!implicitAll) q.set("league", "all");
+    } else if (selectedLeague !== 0 || implicitAll) {
       q.set("league", String(selectedLeague));
     }
     const next = q.toString() ? `?${q}` : "";
     if (next !== location.search) history.replace({ pathname: location.pathname, search: next });
-  }, [countryFilter, raceFilter, selectedLeague]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [countryFilter, raceFilter, selectedLeague, quick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggleQuick = (key) => {
+    setQuick((cur) => {
+      const next = new Set(cur);
+      if (next.has(key)) next.delete(key);
+      else { next.add(key); setSelectedLeague(ALL_LEAGUES); }
+      return next;
+    });
+  };
 
   // Clicking a flag shows that country across every league; clicking the
   // active flag clears it. A race click filters the current view.
@@ -374,10 +402,46 @@ const Ladder = () => {
 
   // Use search results if searching, otherwise use current league rankings
   const unfilteredRankings = searchResults !== null ? searchResults : rankings;
-  const displayRankings = useMemo(() => unfilteredRankings.filter((r) =>
-    (!countryFilter || rowCountry(r) === countryFilter) &&
-    (raceFilter === null || rowRace(r) === raceFilter)
-  ), [unfilteredRankings, countryFilter, raceFilter]);
+  // New or back after a long break: the relay's list when deployed, else
+  // whatever the loaded season timelines show.
+  const freshOf = useCallback((tag) => {
+    const k = (tag || "").toLowerCase();
+    if (relayFresh?.has(k)) return relayFresh.get(k);
+    return freshFromTimeline(sparklineData[tag]);
+  }, [relayFresh, sparklineData]);
+
+  const displayRankings = useMemo(() => {
+    const tagOf = (r) => r.playersInfo?.[0]?.battleTag || "";
+    let rows = unfilteredRankings.filter((r) =>
+      (!countryFilter || rowCountry(r) === countryFilter) &&
+      (raceFilter === null || rowRace(r) === raceFilter) &&
+      (!quick.has("live") || ongoingPlayers.has(tagOf(r).toLowerCase())) &&
+      (!quick.has("fresh") || freshOf(tagOf(r))) &&
+      (!quick.has("alts") || altClusters.has(tagOf(r).toLowerCase())) &&
+      (!quick.has("following") || following.has(tagOf(r).toLowerCase()))
+    );
+    if (groupAlts && altClusters.size) {
+      // Keep the highest-rated account of each cluster in view
+      const best = new Map();
+      rows.forEach((r) => {
+        const cluster = altClusters.get(tagOf(r).toLowerCase());
+        if (!cluster) return;
+        const key = cluster[0].toLowerCase();
+        const cur = best.get(key);
+        if (!cur || (r.player?.mmr || 0) > (cur.player?.mmr || 0)) best.set(key, r);
+      });
+      rows = rows.filter((r) => {
+        const cluster = altClusters.get(tagOf(r).toLowerCase());
+        return !cluster || best.get(cluster[0].toLowerCase()) === r;
+      });
+    }
+    return rows;
+  }, [unfilteredRankings, countryFilter, raceFilter, quick, ongoingPlayers, freshOf, altClusters, following, groupAlts]);
+
+  const countrySummary = useMemo(
+    () => (countryFilter && searchResults === null ? summarizeRows(displayRankings, rowRace) : null),
+    [countryFilter, searchResults, displayRankings]
+  );
 
   // Countries in the loaded rows, most players first. The active filter
   // stays listed even when the current view has none of them.
@@ -393,12 +457,21 @@ const Ladder = () => {
     return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   }, [unfilteredRankings, countryFilter]);
 
+  // Which players are on screen, as a string: the fetch below keys on it, so
+  // timelines landing (which rebuild displayRankings) do not restart it.
+  const visibleKey = useMemo(
+    () => displayRankings.map((r) => r.playersInfo?.[0]?.battleTag || "").join(","),
+    [displayRankings]
+  );
+
   // In all-leagues mode, fetch sparklines/sessions for the filtered rows only.
   useEffect(() => {
     if (selectedLeague !== ALL_LEAGUES || selectedSeason === null || searchResults !== null) return;
     if (displayRankings.length === 0 || displayRankings.length > PLAYER_DATA_LIMIT) return;
     let cancelled = false;
-    const key = `ladderPlayerData:v3:all:${selectedSeason}:${countryFilter || ""}:${raceFilter ?? ""}`;
+    let h = 0;
+    for (let i = 0; i < visibleKey.length; i++) h = (h * 31 + visibleKey.charCodeAt(i)) | 0;
+    const key = `ladderPlayerData:v3:all:${selectedSeason}:${displayRankings.length}:${h}`;
     const cached = cache.get(key);
     if (cached) {
       setSparklineData((p) => ({ ...p, ...cached.sparklines }));
@@ -409,7 +482,7 @@ const Ladder = () => {
     }
     fetchPlayerData(displayRankings, selectedSeason, key, () => cancelled);
     return () => { cancelled = true; };
-  }, [displayRankings, selectedLeague, selectedSeason]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visibleKey, selectedLeague, selectedSeason]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Helper to calculate momentum (session MMR change or sparkline trend)
   const getMomentum = (rank) => {
@@ -489,6 +562,20 @@ const Ladder = () => {
         aVal = isPlayerLive(a);
         bVal = isPlayerLive(b);
         break;
+      case "peak": {
+        // Distance below the season peak; 0 = at their best right now
+        const gap = (r) => {
+          const pts = sparklineData[r.playersInfo?.[0]?.battleTag];
+          if (!pts?.length) return null;
+          return (r.player?.mmr || 0) - Math.max(...pts.map((p) => p.mmr), r.player?.mmr || 0);
+        };
+        const aG = gap(a);
+        const bG = gap(b);
+        if ((aG == null) !== (bG == null)) return aG == null ? 1 : -1;
+        aVal = aG ?? 0;
+        bVal = bG ?? 0;
+        break;
+      }
       case "form": {
         // Players without enough games sink to the bottom either way
         const aT = formTrend(sparklineData[a.playersInfo?.[0]?.battleTag]);
@@ -512,7 +599,7 @@ const Ladder = () => {
   }).length, [rankings, ongoingPlayers]);
 
   const isAll = selectedLeague === ALL_LEAGUES;
-  const isFiltered = countryFilter !== null || raceFilter !== null;
+  const isFiltered = countryFilter !== null || raceFilter !== null || quick.size > 0;
   const currentDivision = divisions.find((d) => d.id === selectedLeague) || divisions[0];
   const currentLeague = isAll ? null : leagueTier(currentDivision?.order);
   const countryName = countryOptions.find((c) => c.code === countryFilter)?.name;
@@ -608,6 +695,50 @@ const Ladder = () => {
             </>
           )}
         </div>
+        {countrySummary && (
+          <div className="ladder-summary">
+            <span>
+              Best{" "}
+              <Link to={`/player/${encodeURIComponent(countrySummary.best.battleTag || "")}`} className="ladder-summary-name">
+                {countrySummary.best.name}
+              </Link>{" "}
+              {countrySummary.best.mmr}
+            </span>
+            <span>Average {countrySummary.avg} MMR</span>
+            <span className="ladder-summary-races">
+              {countrySummary.races.map(([race, n]) => (
+                <span key={race} title={RACE_OPTIONS.find((r) => r.id === race)?.name}>
+                  {raceMapping[race] && <img src={raceMapping[race]} alt="" />}
+                  {n}
+                </span>
+              ))}
+            </span>
+          </div>
+        )}
+        <div className="ladder-quick" role="group" aria-label="Quick filters">
+          {QUICK_FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              className={`ladder-quick-chip ${quick.has(f.key) ? "active" : ""}`}
+              aria-pressed={quick.has(f.key)}
+              title={f.title}
+              onClick={() => toggleQuick(f.key)}
+            >
+              {f.key === "live" && <span className="live-dot" />}
+              {f.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`ladder-quick-chip ghost ${groupAlts ? "active" : ""}`}
+            aria-pressed={groupAlts}
+            title="Show one row per confirmed player: the highest-rated account, with its alts listed"
+            onClick={() => setGroupAlts((g) => !g)}
+          >
+            Group alts
+          </button>
+        </div>
       </PageHero>
     </>
   );
@@ -630,7 +761,7 @@ const Ladder = () => {
             </div>
             <div className={`col-session sortable ${sortField === "momentum" ? "active" : ""}`} onClick={() => handleSort("momentum")}>Session</div>
             <div className="col-form">
-              <span className="form-head-range" title="Season low, current and peak MMR">Season MMR</span>
+              <span className={`form-head-range sortable ${sortField === "peak" ? "active" : ""}`} onClick={() => handleSort("peak")} title="Season low, current and peak MMR; sorts by distance below peak">Season MMR</span>
               <span className={`form-head-trend sortable ${sortField === "form" ? "active" : ""}`} onClick={() => handleSort("form")} title="MMR over the last 30 games; sorts by its trend">Trend</span>
             </div>
           </div>
@@ -666,6 +797,11 @@ const Ladder = () => {
                     onRaceClick={handleRaceClick}
                     activeCountry={countryFilter}
                     activeRace={raceFilter}
+                    alts={altClusters.get((battleTag || "").toLowerCase()) || null}
+                    altsGrouped={groupAlts}
+                    freshAccount={freshOf(battleTag)}
+                    followed={following.has((battleTag || "").toLowerCase())}
+                    onToggleFollow={toggleFollow}
                   />
                 );
               })

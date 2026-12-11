@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { GiCrossedSwords } from "react-icons/gi";
 import { FaTwitch } from "react-icons/fa";
@@ -11,7 +11,42 @@ import MmrRangeBar from "./MmrRangeBar";
 import { formTrend, smoothSeries, FORM_GAMES } from "../lib/ladderForm";
 import { isSessionFresh, isIdle, formatAgo } from "../lib/session";
 
-const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming, streamInfo, isLive, division, divisions, onCountryClick, onRaceClick, activeCountry, activeRace }) => {
+// "+2" after a name: other accounts confirmed as the same player. Click
+// lists them as profile links.
+function AltsChip({ tags, grouped }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+  return (
+    <span className="ladder-alts" ref={ref}>
+      <button
+        type="button"
+        className={`ladder-badge alts ${grouped ? "grouped" : ""}`}
+        title={`Confirmed same player as ${tags.join(", ")}`}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        +{tags.length} {tags.length === 1 ? "alt" : "alts"}
+      </button>
+      {open && (
+        <span className="ladder-alts-list" role="menu">
+          {tags.map((t) => (
+            <Link key={t} to={`/player/${encodeURIComponent(t)}`} role="menuitem">
+              {t}
+            </Link>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming, streamInfo, isLive, division, divisions, onCountryClick, onRaceClick, activeCountry, activeRace, alts, altsGrouped, freshAccount, followed, onToggleFollow }) => {
   const { name, mmr, wins, losses, winrate, race: playerRace } = rank.player || {};
   const battleTag = rank.playersInfo?.[0]?.battleTag || rank.player?.playerIds?.[0]?.battleTag || "";
   // Use detected race from sparkline data (most accurate), then player.race, then calculatedRace
@@ -24,6 +59,7 @@ const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming,
   // The filter matches the ladder's race, not the sparkline-detected one.
   const ladderRace = playerRace ?? info?.calculatedRace;
   const tier = division ? leagueTier(division.order) : null;
+  const otherAlts = (alts || []).filter((t) => t.toLowerCase() !== battleTag.toLowerCase());
   // Season low/peak over every game; the line shows the last 50, placed by
   // time so it stops where the player stopped.
   const points = timeline || [];
@@ -75,6 +111,15 @@ const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming,
             <CountryFlag name={countryCode} />
           </button>
         )}
+        {freshAccount && (
+          <span
+            className={`ladder-badge ${freshAccount.returning ? "back" : "new"}`}
+            title={`${freshAccount.returning ? "Back after 60+ days away" : "First game"} on ${new Date(freshAccount.since).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
+          >
+            {freshAccount.returning ? "Back" : "New"}
+          </span>
+        )}
+        {otherAlts.length > 0 && <AltsChip tags={otherAlts} grouped={altsGrouped} />}
         {twitch && isStreaming && (
           <a
             href={`https://twitch.tv/${twitch}`}
@@ -86,9 +131,24 @@ const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming,
             <FaTwitch className="twitch-icon" />
           </a>
         )}
+        <button
+          type="button"
+          className={`ladder-follow ${followed ? "on" : ""}`}
+          aria-pressed={followed}
+          title={followed ? "Unfollow" : "Follow (saved in this browser)"}
+          onClick={() => onToggleFollow?.(battleTag)}
+        >
+          {followed ? "\u2605" : "\u2606"}
+        </button>
       </div>
       <div className="col-mmr">
         <span className="mmr-value">{mmr}</span>
+        {/* Trend for phones, where the Trend column is hidden */}
+        {trend != null && Math.abs(trend) >= 10 && (
+          <span className={`mmr-trend-chip ${trend > 0 ? "up" : "down"}`} title={`${trend > 0 ? "+" : ""}${trend} over the last 30 games`}>
+            {trend > 0 ? "\u25B2" : "\u25BC"}
+          </span>
+        )}
         {/* Today's swing, for phones where the Session column is hidden */}
         {fresh && session?.mmrChange ? (
           <span className={`mmr-session-chip ${session.mmrChange > 0 ? "positive" : "negative"}`}>

@@ -1592,6 +1592,12 @@ a.pb-country:hover {
   color: var(--gold);
 }
 
+.pb-country-rank {
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  color: var(--grey-light);
+}
+
 .pb-flag {
   width: 24px;
   height: auto;

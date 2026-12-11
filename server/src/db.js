@@ -1565,6 +1565,32 @@ export function getNewPlayersForWeek(weekStart, weekEnd) {
   `).all(weekStart, weekEnd, weekStart);
 }
 
+/**
+ * Accounts whose current run of play started within the window: first ever
+ * seen on or after since, or back after more than gapDays without a
+ * game. The ladder's "Fresh" filter (new and returning accounts, which is
+ * where smurfs and reactivated alts show up).
+ */
+export const FRESH_SQL = `
+  WITH recent AS (
+    SELECT battle_tag, MIN(date) AS first_recent, MAX(current_mmr) AS max_mmr,
+           SUM(wins + losses) AS games
+    FROM daily_player_stats WHERE date >= ? GROUP BY battle_tag
+  ),
+  prev AS (
+    SELECT battle_tag, MAX(date) AS prev_date
+    FROM daily_player_stats WHERE date < ? GROUP BY battle_tag
+  )
+  SELECT r.battle_tag, r.first_recent, p.prev_date, r.max_mmr, r.games
+  FROM recent r LEFT JOIN prev p ON p.battle_tag = r.battle_tag
+  WHERE p.prev_date IS NULL OR julianday(r.first_recent) - julianday(p.prev_date) > ?
+  ORDER BY r.max_mmr DESC
+`;
+
+export function getFreshPlayers(since, gapDays) {
+  return db.prepare(FRESH_SQL).all(since, since, gapDays);
+}
+
 export function getFirstAppearanceDate(battleTag) {
   const row = db.prepare('SELECT MIN(date) as first_date FROM daily_player_stats WHERE battle_tag = ?').get(battleTag);
   return row?.first_date || null;

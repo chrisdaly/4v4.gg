@@ -659,8 +659,9 @@ a.neighbor-name:hover {
   border-color: var(--grey-mid);
 }
 
+/* Active filter: no box (every row would get one), just full strength */
 .ladder-chip.active {
-  border-color: var(--gold);
+  opacity: 1;
 }
 
 /* The flag is a quiet suffix to the name, not a headline */
@@ -715,5 +716,206 @@ a.neighbor-name:hover {
 @media (max-width: 768px) {
   .rank-league-icon {
     display: none;
+  }
+}
+
+/* ---- Quick filters, country summary ---- */
+.ladder-quick {
+  flex-basis: 100%;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.ladder-quick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px var(--space-3);
+  background: none;
+  border: 1px solid var(--grey-mid);
+  border-radius: var(--radius-full);
+  color: var(--grey-light);
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.ladder-quick-chip:hover {
+  color: #fff;
+  border-color: rgba(var(--gold-muted-rgb), 0.6);
+}
+
+.ladder-quick-chip.active {
+  color: var(--gold);
+  border-color: var(--gold);
+  background: var(--gold-tint-subtle);
+}
+
+.ladder-quick-chip.ghost {
+  border-style: dashed;
+}
+
+.ladder-quick-chip .live-dot {
+  width: 6px;
+  height: 6px;
+}
+
+.ladder-summary {
+  flex-basis: 100%;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--grey-light);
+}
+
+.ladder-summary-name {
+  font-family: var(--font-display);
+  color: var(--gold);
+  text-decoration: none;
+}
+
+.ladder-summary-races {
+  display: inline-flex;
+  gap: var(--space-3);
+}
+
+.ladder-summary-races > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ladder-summary-races img {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---- Row badges: New / Back / +N alts ---- */
+.ladder-badge {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border: 1px solid var(--grey-mid);
+  border-radius: var(--radius-sm);
+  background: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-xxxs);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--grey-light);
+  line-height: 1.4;
+}
+
+.ladder-badge.new,
+.ladder-badge.back {
+  color: var(--cyan);
+  border-color: rgba(0, 188, 212, 0.35);
+}
+
+.ladder-badge.alts {
+  cursor: pointer;
+  color: var(--at-purple);
+  border-color: currentColor;
+  text-transform: none;
+}
+
+.ladder-badge.alts.grouped {
+  background: rgba(139, 92, 246, 0.12);
+}
+
+.ladder-alts {
+  position: relative;
+  display: inline-flex;
+}
+
+.ladder-alts-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: var(--space-1) 0;
+  background: var(--grey-dark);
+  border: 1px solid var(--grey-mid);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.ladder-alts-list a {
+  padding: 6px var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  color: var(--gold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ladder-alts-list a:hover {
+  background: var(--surface-2);
+}
+
+/* ---- Follow star: shows on row hover, stays when on ---- */
+.ladder-follow {
+  margin-left: auto;
+  padding: 0 4px;
+  background: none;
+  border: none;
+  color: var(--grey-light);
+  font-size: var(--text-sm);
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s;
+}
+
+.ladder-row:hover .ladder-follow,
+.ladder-follow:focus-visible {
+  opacity: 0.6;
+}
+
+.ladder-follow:hover {
+  color: var(--gold);
+  opacity: 1;
+}
+
+.ladder-follow.on {
+  color: var(--gold);
+  opacity: 1;
+}
+
+/* Trend arrow: phones only (Trend column hidden there) */
+.mmr-trend-chip {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mmr-trend-chip {
+    display: block;
+    font-size: 8px;
+    line-height: 1;
+  }
+
+  .mmr-trend-chip.up { color: var(--green); }
+  .mmr-trend-chip.down { color: var(--red); }
+
+  /* No hover on touch: keep the star visible but faint */
+  .ladder-follow {
+    opacity: 0.35;
+  }
+
+  .ladder-badge {
+    font-size: 9px;
+    padding: 0 3px;
   }
 }

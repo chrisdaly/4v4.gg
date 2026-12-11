@@ -4,6 +4,7 @@ import { FaTwitch } from "react-icons/fa";
 import { FiLink } from "react-icons/fi";
 import { GiCrossedSwords } from "react-icons/gi";
 import { CountryFlag, RaceIcon, Select, SkeletonCircle } from "../ui";
+import { useCountryRank } from "../../lib/ladderExtras";
 
 // Race id -> banner art in public/backgrounds. Random (0) has no art of its
 // own and falls back to the theme panel.
@@ -81,6 +82,7 @@ export default function ProfileBanner({
   onPickSeason,
 }) {
   const bg = RACE_BACKGROUND[mostPlayedRace];
+  const countryRank = useCountryRank(battleTag);
   const homeLabel = homePage ? homePage.replace(/^https?:\/\//, "").replace(/\/$/, "") : null;
   const homeHref = homePage ? (/^https?:\/\//.test(homePage) ? homePage : `https://${homePage}`) : null;
 
@@ -137,6 +139,11 @@ export default function ProfileBanner({
                 >
                   <CountryFlag name={country.toLowerCase()} className="pb-flag" />
                   {countryName(country)}
+                  {countryRank && (
+                    <span className="pb-country-rank" title={`${countryRank.rank} of ${countryRank.total} ranked 4v4 players from here this season, by MMR`}>
+                      #{countryRank.rank} of {countryRank.total}
+                    </span>
+                  )}
                 </Link>
               )}
               {lastSeen && (

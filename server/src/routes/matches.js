@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { publicLimiter } from '../middleware/rateLimit.js';
-import { getMatchPlayerScoresByIds } from '../db.js';
+import { getMatchPlayerScoresByIds, getFreshPlayers } from '../db.js';
 
 const router = Router();
 
@@ -30,6 +30,28 @@ function computeMvp(rows) {
   }
   return best;
 }
+
+// GET /api/matches/fresh?days=21&gap=60
+// -> { since, players: [{ battleTag, firstSeen, returning, prevDate, maxMmr, games }] }
+//
+// Accounts that started playing, or came back after more than `gap` idle
+// days, within the last `days`. Read from daily_player_stats, so it only
+// knows games the importer has seen (4v4, since early 2026).
+router.get('/fresh', (req, res) => {
+  const days = Math.min(90, Math.max(1, parseInt(req.query.days, 10) || 21));
+  const gap = Math.min(365, Math.max(7, parseInt(req.query.gap, 10) || 60));
+  const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  const players = getFreshPlayers(since, gap).map((r) => ({
+    battleTag: r.battle_tag,
+    firstSeen: r.first_recent,
+    returning: r.prev_date != null,
+    prevDate: r.prev_date,
+    maxMmr: r.max_mmr,
+    games: r.games,
+  }));
+  res.set('Cache-Control', 'public, max-age=600');
+  res.json({ since, players });
+});
 
 // GET /api/matches/mvp?ids=a,b,c
 // -> { mvp: { "a": "Tag#123" | null } }
