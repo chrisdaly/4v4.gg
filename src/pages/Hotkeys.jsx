@@ -25,6 +25,7 @@ const PRESETS = [
   { file: "heroes.txt", label: "Hero abilities on QWER" },
 ];
 const RACES = [
+  { id: "general", label: "General" },
   { id: "human", label: "Human" },
   { id: "orc", label: "Orc" },
   { id: "undead", label: "Undead" },
@@ -360,6 +361,9 @@ function GridModal({ onApply, onClose }) {
 /* ------------------------------------------------------------------ */
 
 
+const steps0 = (race) => walkSteps(race)[0]?.id;
+const lastOf = (race) => walkSteps(race).at(-1)?.id;
+
 /** Has at least one button with a key that is not a shared command. */
 function hasOwnKeys(cmds, unitId) {
   const lay = layout(cmds, unitId);
@@ -571,7 +575,7 @@ export default function Hotkeys() {
 
   // follow the unit's race when it changes by link, search or the keyboard view
   useEffect(() => {
-    const r = raceOf(stopId);
+    const r = stopId === COMMON_STEP ? "general" : raceOf(stopId);
     if (r) setRace(r);
     setSelected(null);
     setHotKey(null);
@@ -603,8 +607,11 @@ export default function Hotkeys() {
   const raceUnits = useMemo(() => steps.map((st) => st.id).filter((id) => data.units[id]), [steps]);
   const pos = steps.findIndex((st) => st.id === stopId);
   const step = steps[pos];
-  const prev = pos > 0 ? steps[pos - 1] : null;
-  const next = pos >= 0 && pos < steps.length - 1 ? steps[pos + 1] : steps[0];
+  // the walk runs General, Human, Orc, Undead, Night Elf, Neutral, end to end
+  const order = RACES.map((r) => r.id);
+  const raceAt = (i) => order[(i + order.length) % order.length];
+  const prev = pos > 0 ? steps[pos - 1] : { id: lastOf(raceAt(order.indexOf(race) - 1)) };
+  const next = pos >= 0 && pos < steps.length - 1 ? steps[pos + 1] : { id: steps0(raceAt(order.indexOf(race) + 1)) };
   // a shared key clashes when some unit, of any race, has both buttons on one card
   const commonClash = useMemo(() => {
     const out = new Map();
@@ -696,17 +703,24 @@ export default function Hotkeys() {
                   role="tab"
                   aria-selected={race === r.id}
                   className={`hk-race${race === r.id ? " is-active" : ""}`}
-                  onClick={() => { setRace(r.id); goTo(COMMON_STEP); }}
+                  onClick={() => {
+                    setRace(r.id);
+                    goTo(steps0(r.id));
+                    if (r.id === "general") setView("walk");
+                  }}
                   title={r.label}
                 >
-                  {r.id === "neutral" ? <img src={iconUrl("ntav")} alt="" /> : <RaceIcon race={r.id} />}
+                  {r.id === "neutral" || r.id === "general"
+                    ? <img src={iconUrl(r.id === "neutral" ? "ntav" : "cmdmove")} alt="" />
+                    : <RaceIcon race={r.id} />}
+                  {r.id === "general" && commonClash.size > 0 && <span className="hk-race-dot" aria-label="clash" />}
                   <span>{r.label}</span>
                 </button>
               ))}
             </div>
             <div className="hk-row">
               <Button $pill type="button" data-active={view === "walk"} onClick={() => setView("walk")}>Walk</Button>
-              <Button $pill type="button" data-active={view === "keyboard"} onClick={() => setView("keyboard")}>Keyboard</Button>
+              <Button $pill type="button" data-active={view === "keyboard"} disabled={race === "general"} onClick={() => setView("keyboard")}>Keyboard</Button>
             </div>
             <div className="hk-search hud-search">
               <input

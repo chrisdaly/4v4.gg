@@ -89,11 +89,11 @@ function neutralSteps() {
 }
 
 const cache = {};
-/** Every stop for a race, shared commands first. */
+/** Every stop for a race. "general" is the one stop for the shared commands. */
 export function walkSteps(race) {
   if (!cache[race]) {
-    const rest = race === "neutral" ? neutralSteps() : raceSteps(race);
-    cache[race] = [{ id: COMMON_STEP, chapter: "Every unit", icon: "cmdmove", index: 1, of: 1 }, ...rest];
+    if (race === "general") cache[race] = [{ id: COMMON_STEP, chapter: "Every unit", icon: "cmdmove", index: 1, of: 1 }];
+    else cache[race] = race === "neutral" ? neutralSteps() : raceSteps(race);
   }
   return cache[race];
 }

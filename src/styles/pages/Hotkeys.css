@@ -562,8 +562,8 @@
   padding-bottom: var(--space-4);
   border-bottom: 1px solid rgba(143, 152, 168, 0.15);
 }
-.wk-group { display: flex; flex-direction: column; gap: 6px; }
-.wk-steps { display: flex; gap: 5px; padding-bottom: 8px; }
+.wk-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 100%; }
+.wk-steps { display: flex; flex-wrap: wrap; gap: 12px 5px; padding-bottom: 8px; }
 .wk-chapter {
   font: var(--text-xxxs) var(--font-mono);
   text-transform: uppercase;
@@ -668,3 +668,6 @@
   .wk-who h2 { font-size: var(--text-xl); }
   .wk-cards { flex-direction: column; width: auto; }
 }
+
+.hk-race { position: relative; }
+.hk-race-dot { position: absolute; top: 4px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--red); }

@@ -197,9 +197,10 @@ describe("4v4 pool", () => {
 });
 
 describe("walk", () => {
-  it("starts at the shared commands, then goes building by building", () => {
+  it("keeps the shared commands in General, then goes building by building", () => {
+    expect(walkSteps("general").map((s) => s.id)).toEqual([COMMON_STEP]);
     const steps = walkSteps("human").map((s) => s.id);
-    expect(steps[0]).toBe(COMMON_STEP);
+    expect(steps).not.toContain(COMMON_STEP);
     expect(steps.indexOf("hbar")).toBeLessThan(steps.indexOf("hfoo"));
     expect(new Set(steps).size).toBe(steps.length);
   });
@@ -216,7 +217,7 @@ describe("walk", () => {
   it("walks neutrals through the pool: tavern, mercenaries, then creeps by map count", () => {
     const steps = walkSteps("neutral");
     const chapters = [...new Set(steps.map((s) => s.chapter))];
-    expect(chapters.slice(0, 3)).toEqual(["Every unit", "Tavern", "Mercenaries"]);
+    expect(chapters.slice(0, 2)).toEqual(["Tavern", "Mercenaries"]);
     const creeps = steps.filter((s) => s.chapter === "Creeps to charm");
     expect(creeps.length).toBeGreaterThan(20);
     for (let i = 1; i < creeps.length; i++) expect(creeps[i - 1].maps).toBeGreaterThanOrEqual(creeps[i].maps);
