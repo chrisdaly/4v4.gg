@@ -327,7 +327,7 @@ export function PairRow({ pair, index, open, onToggle, meta, pastMmr, isAdmin, o
         </PairScore>
         <Chevron $open={open}>▾</Chevron>
       </PairHead>
-      {pair.label && !open && <LabelledTag $label={pair.label}>{{ same: "You said: same player", different: "You said: different", unsure: "You said: not sure" }[pair.label]}</LabelledTag>}
+      {pair.label && !open && <LabelledTag $label={pair.label}>{{ same: "You said: same player", different: "You said: different", unsure: "You said: not sure", watch: "Watching" }[pair.label]}</LabelledTag>}
       {open && <PairDrawer pair={pair} detailA={detailA} detailB={detailB} />}
       {open && footer}
       {open && isAdmin && onLabel && (
@@ -335,6 +335,10 @@ export function PairRow({ pair, index, open, onToggle, meta, pastMmr, isAdmin, o
           <LabelPrompt>Your call</LabelPrompt>
           <LabelButton $active={pair.label === "same"} $color="var(--gold)" onClick={() => onLabel(pair, "same")}>
             Same player
+          </LabelButton>
+          <LabelButton $active={pair.label === "watch"} $color="var(--amber)" onClick={() => onLabel(pair, "watch")}
+            title="Not sure yet: keep it on the Watching list">
+            Watch
           </LabelButton>
           <LabelButton $active={pair.label === "different"} $color="var(--grey-light)" onClick={() => onLabel(pair, "different")}>
             Different players

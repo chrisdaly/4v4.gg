@@ -154,6 +154,34 @@ export function useCountryRank(battleTag) {
   return result;
 }
 
+/**
+ * Admin watchlist as Map(lowercase tag -> other tags it is watched with).
+ * Empty until the relay has /watchlist, or for non-admins (not fetched).
+ */
+export function useWatchlist(enabled) {
+  const [watch, setWatch] = useState(() => new Map());
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    fetch(`${RELAY_URL}/api/fingerprints/watchlist`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (cancelled || !d?.pairs) return;
+        const m = new Map();
+        for (const p of d.pairs) {
+          for (const [x, y] of [[p.tagA, p.tagB], [p.tagB, p.tagA]]) {
+            const k = lc(x);
+            m.set(k, [...(m.get(k) || []), y]);
+          }
+        }
+        setWatch(m);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [enabled]);
+  return watch;
+}
+
 const FOLLOW_KEY = "ladder:following";
 
 const readFollowing = () => {

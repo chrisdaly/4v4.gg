@@ -5,12 +5,14 @@ import { Button } from "../../components/ui";
 import useAdmin from "../../lib/useAdmin";
 import SmurfsTab from "./SmurfsTab";
 import ValidationTab from "./ValidationTab";
+import WatchlistView from "./WatchlistView";
 
 // Three jobs, one at a time: what we already know, what the scorer suggests,
 // and pairs known from outside the site. Kept in ?view= so a view can be linked.
 const VIEWS = [
   { key: "confirmed", label: "Confirmed", lead: "Accounts known to be the same player. These are the test cases every model is measured on." },
-  { key: "review", label: "To review", lead: "Pairs the scorer thinks play alike, closest first. Mark each one: Same player moves it to Confirmed, Different players and Not sure take it out of the queue." },
+  { key: "watching", label: "Watching", lead: "Pairs you are keeping an eye on. The score is recomputed as replays come in; call each one once it is clear." },
+  { key: "review", label: "To review", lead: "Pairs the scorer thinks play alike, closest first. Mark each one: Same player moves it to Confirmed, Watch moves it to Watching, Different players and Not sure take it out of the queue." },
   { key: "add", label: "Add a pair", lead: "A pair you know about from outside the site.", admin: true },
 ];
 
@@ -40,6 +42,7 @@ export default function SmurfsHub() {
       </Switcher>
       <Lead>{view.lead}</Lead>
       {view.key === "confirmed" && <ValidationTab part="list" />}
+      {view.key === "watching" && <WatchlistView />}
       {view.key === "review" && <SmurfsTab />}
       {view.key === "add" && <ValidationTab part="add" onAdded={() => go("confirmed")} />}
     </>

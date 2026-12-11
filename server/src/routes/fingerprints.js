@@ -65,6 +65,7 @@ import {
   sequenceHead,
   setPairLabel,
   getPairLabels,
+  getWatchedPairs,
   pairLabelKey,
 } from '../db.js';
 import { groupTransitionCounts } from '../groupTransitions.js';
@@ -2961,6 +2962,33 @@ router.get('/accounts/:battleTag', (req, res) => {
   res.json(getLinkedAccounts(req.params.battleTag));
 });
 
+// GET /api/fingerprints/watchlist - pairs on watch, with how alike they play
+// now (re-scored on every call, so a pair's score moves as replays arrive)
+router.get('/watchlist', (req, res) => {
+  const rows = getWatchedPairs();
+  if (rows.length === 0) return res.json({ pairs: [] });
+  const lookup = {};
+  for (const p of getParsedPlayers()) lookup[p.battleTag] = p;
+  const cal = getCalibration();
+  const usual = usualCountries(rows.flatMap(r => [r.tag_a, r.tag_b]));
+  res.json({
+    pairs: rows.map((r) => {
+      const pA = lookup[r.tag_a];
+      const pB = lookup[r.tag_b];
+      const similarity = pA && pB ? matchScore(pA, pB) : null;
+      return {
+        tagA: r.tag_a, tagB: r.tag_b, notes: r.notes, watchedAt: r.labelled_at,
+        similarity: similarity == null ? null : r3(similarity),
+        percentile: similarity != null && cal ? scoreToPercentile(similarity, cal) : null,
+        replaysA: pA?.replayCount || 0, replaysB: pB?.replayCount || 0,
+        raceA: pA?.race || null, raceB: pB?.race || null,
+        connectionA: usual.get(r.tag_a) || null, connectionB: usual.get(r.tag_b) || null,
+        sharedReplays: getSharedReplayCount(r.tag_a, r.tag_b),
+      };
+    }),
+  });
+});
+
 router.get('/validation', (req, res) => {
   const pairs = getValidationPairs();
   if (pairs.length === 0) {
@@ -3028,18 +3056,19 @@ router.get('/validation', (req, res) => {
 });
 
 // POST /api/fingerprints/pair-label - Admin: mark a suspect pair as the same
-// player, different players, or unsure, which only hides it from review
-// ({tagA, tagB, label: 'same'|'different'|'unsure'|null}).
+// player, different players, unsure (only hides it from review) or watch
+// (on the watchlist until called; notes kept)
+// ({tagA, tagB, label: 'same'|'different'|'unsure'|'watch'|null, notes?}).
 // 'same' also adds a confirmed pair, so it shows on the Confirmed tab.
 router.post('/pair-label', requireApiKey, (req, res) => {
-  const { tagA, tagB, label } = req.body || {};
+  const { tagA, tagB, label, notes } = req.body || {};
   if (!tagA || !tagB || tagA === tagB) return res.status(400).json({ error: 'tagA and tagB required' });
-  if (![ 'same', 'different', 'unsure', null ].includes(label ?? null)) return res.status(400).json({ error: "label must be 'same', 'different', 'unsure' or null" });
-  setPairLabel(tagA, tagB, label ?? null);
+  if (![ 'same', 'different', 'unsure', 'watch', null ].includes(label ?? null)) return res.status(400).json({ error: "label must be 'same', 'different', 'unsure', 'watch' or null" });
+  setPairLabel(tagA, tagB, label ?? null, typeof notes === 'string' ? notes.slice(0, 500) : '');
   if (label === 'same') {
     const known = getValidationPairs().some(v =>
       (v.tag_main === tagA && v.tag_smurf === tagB) || (v.tag_main === tagB && v.tag_smurf === tagA));
-    if (!known) insertValidationPair(tagA, tagB, 'confirmed from the suspects list');
+    if (!known) insertValidationPair(tagA, tagB, (typeof notes === 'string' && notes.trim()) || 'confirmed from the suspects list');
   }
   res.json({ ok: true, label: label ?? null });
 });

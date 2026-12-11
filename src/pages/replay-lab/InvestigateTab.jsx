@@ -3,6 +3,7 @@ import styled from "styled-components";
 import { useHistory, useLocation, Link } from "react-router-dom";
 import { useReplayLabStore } from "../../lib/useReplayLabStore";
 import { ADMIN_KEY_401_EVENT } from "../../lib/useAdmin";
+import PairVerdict, { usePairStatus } from "../../components/replay-lab/PairVerdict";
 import PeonLoader from "../../components/PeonLoader";
 import PlayerIdentityCard, {
   polarToCart, RADAR_GROUPS, RADAR_SIZE, RADAR_CX, RADAR_CY, RADAR_R,
@@ -1144,6 +1145,7 @@ const RELAY_URL_DEFAULT = import.meta.env.VITE_CHAT_RELAY_URL || "https://4v4gg-
 
 export default function InvestigateTab() {
   const { apiKey, RELAY_URL: storeRelay } = useReplayLabStore();
+  const pairStatus = usePairStatus();
   const RELAY_URL = storeRelay || RELAY_URL_DEFAULT;
   const history = useHistory();
   const location = useLocation();
@@ -2310,6 +2312,24 @@ export default function InvestigateTab() {
                           )}
                         </div>
                       </div>
+
+                      {/* ── Verdict: players added by hand (or from a link), else the top match ── */}
+                      {(() => {
+                        const manual = candidates.filter(s => manualCandidates.has(s.battleTag));
+                        const judged = manual.length ? manual : candidates.slice(0, 1);
+                        return judged.map(s => (
+                          <PairVerdict
+                            key={s.battleTag}
+                            query={selectedTag}
+                            candidate={s.battleTag}
+                            queryReplays={queryGames}
+                            candidateReplays={s.replayCount || 0}
+                            labels={pairStatus.labels}
+                            confirmed={pairStatus.confirmed}
+                            onChanged={pairStatus.reload}
+                          />
+                        ));
+                      })()}
 
                       {/* ── REPLAYS TAB ── */}
                       <div style={{ display: resultsTab === 'replays' ? 'block' : 'none' }}>

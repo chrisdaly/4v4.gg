@@ -16,7 +16,8 @@ import { getLiveStreamers } from "../lib/twitchService";
 import { leagueTier, divisionLabel, DEFAULT_LEAGUE_DIVISIONS, raceMapping } from "../lib/constants";
 import { countryNameOf } from "../lib/chat/regions";
 import { formTrend } from "../lib/ladderForm";
-import { useAltClusters, useFreshAccounts, useFollowing, freshFromTimeline, summarizeRows } from "../lib/ladderExtras";
+import { useAltClusters, useFreshAccounts, useFollowing, useWatchlist, freshFromTimeline, summarizeRows } from "../lib/ladderExtras";
+import useAdmin from "../lib/useAdmin";
 import "../styles/pages/Ladder.css";
 
 // Initialize rankings from cache for instant UI on navigation
@@ -43,6 +44,7 @@ const QUICK_FILTERS = [
   { key: "fresh", label: "New & returning", title: "First game, or first after 60+ days away, in the last 21 days" },
   { key: "alts", label: "Known smurfs", title: "Accounts in a confirmed main/smurf pair" },
   { key: "following", label: "Following", title: "Players you follow (star on hover), saved in this browser" },
+  { key: "watching", label: "Watching", title: "Accounts in a pair on the Truesight watchlist", admin: true },
 ];
 
 // Above this many rows, skip the per-player sparkline/session/profile
@@ -86,6 +88,8 @@ const Ladder = () => {
   const altClusters = useAltClusters();
   const relayFresh = useFreshAccounts();
   const [following, toggleFollow] = useFollowing();
+  const { isAdmin } = useAdmin();
+  const watchlist = useWatchlist(isAdmin);
   const [divisions, setDivisions] = useState(DEFAULT_LEAGUE_DIVISIONS);
   const { seasons: availableSeasons, currentSeason } = useSeasons();
 
@@ -418,7 +422,8 @@ const Ladder = () => {
       (!quick.has("live") || ongoingPlayers.has(tagOf(r).toLowerCase())) &&
       (!quick.has("fresh") || freshOf(tagOf(r))) &&
       (!quick.has("alts") || altClusters.has(tagOf(r).toLowerCase())) &&
-      (!quick.has("following") || following.has(tagOf(r).toLowerCase()))
+      (!quick.has("following") || following.has(tagOf(r).toLowerCase())) &&
+      (!quick.has("watching") || watchlist.has(tagOf(r).toLowerCase()))
     );
     if (groupAlts && altClusters.size) {
       // Keep the highest-rated account of each cluster in view
@@ -436,7 +441,7 @@ const Ladder = () => {
       });
     }
     return rows;
-  }, [unfilteredRankings, countryFilter, raceFilter, quick, ongoingPlayers, freshOf, altClusters, following, groupAlts]);
+  }, [unfilteredRankings, countryFilter, raceFilter, quick, ongoingPlayers, freshOf, altClusters, following, groupAlts, watchlist]);
 
   const countrySummary = useMemo(
     () => (countryFilter && searchResults === null ? summarizeRows(displayRankings, rowRace) : null),
@@ -716,7 +721,7 @@ const Ladder = () => {
           </div>
         )}
         <div className="ladder-quick" role="group" aria-label="Quick filters">
-          {QUICK_FILTERS.map((f) => (
+          {QUICK_FILTERS.filter((f) => !f.admin || isAdmin).map((f) => (
             <button
               key={f.key}
               type="button"
@@ -802,6 +807,8 @@ const Ladder = () => {
                     freshAccount={freshOf(battleTag)}
                     followed={following.has((battleTag || "").toLowerCase())}
                     onToggleFollow={toggleFollow}
+                    watchedWith={isAdmin ? watchlist.get((battleTag || "").toLowerCase()) || null : null}
+                    isAdmin={isAdmin}
                   />
                 );
               })

@@ -919,3 +919,28 @@ a.neighbor-name:hover {
     padding: 0 3px;
   }
 }
+
+/* Admin: watchlist badge and the hover Compare link */
+.ladder-badge.watching {
+  color: var(--amber);
+  border-color: rgba(245, 158, 11, 0.45);
+  text-decoration: none;
+}
+
+.ladder-compare {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-xxxs);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--grey-light);
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s;
+}
+
+.ladder-row:hover .ladder-compare { opacity: 0.7; }
+.ladder-compare:hover { color: var(--gold); opacity: 1; }
+
+/* The star sits after Compare when both show */
+.ladder-compare + .ladder-follow { margin-left: 0; }

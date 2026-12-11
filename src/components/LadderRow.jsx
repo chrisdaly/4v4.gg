@@ -46,7 +46,7 @@ function AltsChip({ tags, grouped }) {
   );
 }
 
-const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming, streamInfo, isLive, division, divisions, onCountryClick, onRaceClick, activeCountry, activeRace, alts, altsGrouped, freshAccount, followed, onToggleFollow }) => {
+const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming, streamInfo, isLive, division, divisions, onCountryClick, onRaceClick, activeCountry, activeRace, alts, altsGrouped, freshAccount, followed, onToggleFollow, watchedWith, isAdmin }) => {
   const { name, mmr, wins, losses, winrate, race: playerRace } = rank.player || {};
   const battleTag = rank.playersInfo?.[0]?.battleTag || rank.player?.playerIds?.[0]?.battleTag || "";
   // Use detected race from sparkline data (most accurate), then player.race, then calculatedRace
@@ -120,6 +120,15 @@ const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming,
           </span>
         )}
         {otherAlts.length > 0 && <AltsChip tags={otherAlts} grouped={altsGrouped} />}
+        {watchedWith?.length > 0 && (
+          <Link
+            className="ladder-badge watching"
+            to={`/truesight?tab=identify&q=${encodeURIComponent(battleTag)}&c=${encodeURIComponent(watchedWith[0])}`}
+            title={`On the watchlist with ${watchedWith.join(", ")}: open the comparison`}
+          >
+            Watching
+          </Link>
+        )}
         {twitch && isStreaming && (
           <a
             href={`https://twitch.tv/${twitch}`}
@@ -130,6 +139,15 @@ const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming,
           >
             <FaTwitch className="twitch-icon" />
           </a>
+        )}
+        {isAdmin && !watchedWith?.length && (
+          <Link
+            className="ladder-compare"
+            to={`/truesight?tab=identify&q=${encodeURIComponent(battleTag)}`}
+            title="Open in Truesight: closest-playing accounts and a verdict bar"
+          >
+            Compare
+          </Link>
         )}
         <button
           type="button"
