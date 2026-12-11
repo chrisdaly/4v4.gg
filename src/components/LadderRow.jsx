@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React from "react";
 import { rowCountryCode, rowChosenCountry } from "../lib/ladderExtras";
 import { Link } from "react-router-dom";
 import { GiCrossedSwords } from "react-icons/gi";
@@ -12,42 +12,7 @@ import MmrRangeBar from "./MmrRangeBar";
 import { formTrend, smoothSeries, FORM_GAMES } from "../lib/ladderForm";
 import { isSessionFresh, isIdle, formatAgo } from "../lib/session";
 
-// "+2" after a name: other accounts confirmed as the same player. Click
-// lists them as profile links.
-function AltsChip({ tags, grouped }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
-  return (
-    <span className="ladder-alts" ref={ref}>
-      <button
-        type="button"
-        className={`ladder-badge alts ${grouped ? "grouped" : ""}`}
-        title={`Confirmed same player as ${tags.join(", ")}`}
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        +{tags.length} {tags.length === 1 ? "alt" : "alts"}
-      </button>
-      {open && (
-        <span className="ladder-alts-list" role="menu">
-          {tags.map((t) => (
-            <Link key={t} to={`/player/${encodeURIComponent(t)}`} role="menuitem">
-              {t}
-            </Link>
-          ))}
-        </span>
-      )}
-    </span>
-  );
-}
-
-const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming, streamInfo, isLive, division, divisions, onCountryClick, onRaceClick, activeCountry, activeRace, alts, altsGrouped, freshAccount, followed, onToggleFollow, watchedWith, isAdmin }) => {
+const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming, streamInfo, isLive, division, divisions, onCountryClick, onRaceClick, activeCountry, activeRace, freshAccount, followed, onToggleFollow, watchedWith, isAdmin }) => {
   const { name, mmr, wins, losses, winrate, race: playerRace } = rank.player || {};
   const battleTag = rank.playersInfo?.[0]?.battleTag || rank.player?.playerIds?.[0]?.battleTag || "";
   // Use detected race from sparkline data (most accurate), then player.race, then calculatedRace
@@ -61,7 +26,6 @@ const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming,
   // The filter matches the ladder's race, not the sparkline-detected one.
   const ladderRace = playerRace ?? info?.calculatedRace;
   const tier = division ? leagueTier(division.order) : null;
-  const otherAlts = (alts || []).filter((t) => t.toLowerCase() !== battleTag.toLowerCase());
   // Season low/peak over every game; the line shows the last 50, placed by
   // time so it stops where the player stopped.
   const points = timeline || [];
@@ -121,7 +85,6 @@ const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming,
             {freshAccount.returning ? "Back" : "New"}
           </span>
         )}
-        {otherAlts.length > 0 && <AltsChip tags={otherAlts} grouped={altsGrouped} />}
         {watchedWith?.length > 0 && (
           <Link
             className="ladder-badge watching"
@@ -141,15 +104,6 @@ const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming,
           >
             <FaTwitch className="twitch-icon" />
           </a>
-        )}
-        {isAdmin && !watchedWith?.length && (
-          <Link
-            className="ladder-compare"
-            to={`/truesight?tab=identify&q=${encodeURIComponent(battleTag)}`}
-            title="Open in Truesight: closest-playing accounts and a verdict bar"
-          >
-            Compare
-          </Link>
         )}
         <button
           type="button"

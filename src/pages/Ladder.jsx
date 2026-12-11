@@ -16,7 +16,7 @@ import { getLiveStreamers } from "../lib/twitchService";
 import { leagueTier, divisionLabel, DEFAULT_LEAGUE_DIVISIONS, raceMapping } from "../lib/constants";
 import { countryNameOf } from "../lib/chat/regions";
 import { formTrend } from "../lib/ladderForm";
-import { useAltClusters, useFreshAccounts, useFollowing, useWatchlist, freshFromTimeline, summarizeRows, rowCountryCode } from "../lib/ladderExtras";
+import { useFreshAccounts, useFollowing, useWatchlist, freshFromTimeline, summarizeRows, rowCountryCode } from "../lib/ladderExtras";
 import useAdmin from "../lib/useAdmin";
 import "../styles/pages/Ladder.css";
 
@@ -42,7 +42,6 @@ export const RACE_OPTIONS = [
 const QUICK_FILTERS = [
   { key: "live", label: "In game" },
   { key: "fresh", label: "New & returning", title: "First game, or first after 60+ days away, in the last 21 days" },
-  { key: "alts", label: "Known smurfs", title: "Accounts in a confirmed main/smurf pair" },
   { key: "following", label: "Following", title: "Players you follow (star on hover), saved in this browser" },
   { key: "watching", label: "Watching", title: "Accounts in a pair on the Truesight watchlist", admin: true },
 ];
@@ -80,8 +79,6 @@ const Ladder = () => {
   const [countryFilter, setCountryFilter] = useState(initialFilters.country);
   const [raceFilter, setRaceFilter] = useState(initialFilters.race);
   const [quick, setQuick] = useState(initialFilters.only);
-  const [groupAlts, setGroupAlts] = useState(false);
-  const altClusters = useAltClusters();
   const relayFresh = useFreshAccounts();
   const [following, toggleFollow] = useFollowing();
   const { isAdmin } = useAdmin();
@@ -412,32 +409,16 @@ const Ladder = () => {
 
   const displayRankings = useMemo(() => {
     const tagOf = (r) => r.playersInfo?.[0]?.battleTag || "";
-    let rows = unfilteredRankings.filter((r) =>
+    const rows = unfilteredRankings.filter((r) =>
       (!countryFilter || rowCountry(r) === countryFilter) &&
       (raceFilter === null || rowRace(r) === raceFilter) &&
       (!quick.has("live") || ongoingPlayers.has(tagOf(r).toLowerCase())) &&
       (!quick.has("fresh") || freshOf(tagOf(r))) &&
-      (!quick.has("alts") || altClusters.has(tagOf(r).toLowerCase())) &&
       (!quick.has("following") || following.has(tagOf(r).toLowerCase())) &&
       (!quick.has("watching") || watchlist.has(tagOf(r).toLowerCase()))
     );
-    if (groupAlts && altClusters.size) {
-      // Keep the highest-rated account of each cluster in view
-      const best = new Map();
-      rows.forEach((r) => {
-        const cluster = altClusters.get(tagOf(r).toLowerCase());
-        if (!cluster) return;
-        const key = cluster[0].toLowerCase();
-        const cur = best.get(key);
-        if (!cur || (r.player?.mmr || 0) > (cur.player?.mmr || 0)) best.set(key, r);
-      });
-      rows = rows.filter((r) => {
-        const cluster = altClusters.get(tagOf(r).toLowerCase());
-        return !cluster || best.get(cluster[0].toLowerCase()) === r;
-      });
-    }
     return rows;
-  }, [unfilteredRankings, countryFilter, raceFilter, quick, ongoingPlayers, freshOf, altClusters, following, groupAlts, watchlist]);
+  }, [unfilteredRankings, countryFilter, raceFilter, quick, ongoingPlayers, freshOf, following, watchlist]);
 
   const countrySummary = useMemo(
     () => (countryFilter && searchResults === null ? summarizeRows(displayRankings, rowRace) : null),
@@ -730,15 +711,6 @@ const Ladder = () => {
               {f.label}
             </button>
           ))}
-          <button
-            type="button"
-            className={`ladder-quick-chip ghost ${groupAlts ? "active" : ""}`}
-            aria-pressed={groupAlts}
-            title="Show one row per confirmed player: the highest-rated account, with its alts listed"
-            onClick={() => setGroupAlts((g) => !g)}
-          >
-            Group alts
-          </button>
         </div>
       </PageHero>
     </>
@@ -798,8 +770,6 @@ const Ladder = () => {
                     onRaceClick={handleRaceClick}
                     activeCountry={countryFilter}
                     activeRace={raceFilter}
-                    alts={altClusters.get((battleTag || "").toLowerCase()) || null}
-                    altsGrouped={groupAlts}
                     freshAccount={freshOf(battleTag)}
                     followed={following.has((battleTag || "").toLowerCase())}
                     onToggleFollow={toggleFollow}
