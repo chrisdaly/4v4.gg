@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Which neutral buildings (merc camps, taverns, goblin shops, roosts) each
-map in the current 4v4 pool has, for the /hotkeys neutral list.
+"""Which neutral buildings (merc camps, taverns, goblin shops, roosts) and
+which creeps each map in the current 4v4 pool has, for the /hotkeys neutral
+list. Creeps matter because Charm, Dominate and Possession can make one yours.
 
 The pool comes from W3C's /api/ladder/active-modes. The map files come from
 W3C's public repo w3champions/map-updater-scripts (maps/w3c_maps/clean_maps,
@@ -51,6 +52,10 @@ def main():
         uid for uid, u in data["units"].items()
         if u.get("race") == "neutral" and u.get("type") == 5 and len(uid) == 4
     ]
+    creeps = [
+        uid for uid, u in data["units"].items()
+        if u.get("race") == "neutral" and u.get("type") == 1 and len(uid) == 4
+    ]
 
     modes = json.loads(fetch(API))
     pool = next(m for m in modes if m["teamSize"] == 4 and m["teamCount"] == 2 and m["type"] == "MELEE")
@@ -69,8 +74,9 @@ def main():
             continue
         doo = units_doo(fetch(RAW + urllib.request.quote(path)))
         found = sorted(b for b in buildings if b.encode() in doo)
-        maps.append({"id": m["id"], "name": m["name"], "buildings": found})
-        print(f"{m['name']:24} {', '.join(data['units'][b]['name'] + (' (' + data['units'][b]['suffix'] + ')' if data['units'][b].get('suffix') else '') for b in found)}")
+        units = sorted(c for c in creeps if c.encode() in doo)
+        maps.append({"id": m["id"], "name": m["name"], "buildings": found, "creeps": units})
+        print(f"{m['name']:24} {', '.join(data['units'][b]['name'] + (' (' + data['units'][b]['suffix'] + ')' if data['units'][b].get('suffix') else '') for b in found)}  +{len(units)} creeps")
 
     out = os.path.join(ROOT, "src/lib/hotkeys/mapNeutrals.json")
     json.dump({"pool": pool["name"], "maps": maps}, open(out, "w"), indent=1)
