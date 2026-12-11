@@ -87,6 +87,7 @@ Main user-facing routes (see `src/Router.jsx` for the full list, including inter
 | `/chat` | Chat | W3C chat (via relay) |
 | `/search` | ChatSearch | Chat archive search (relay `/api/chat/search`) |
 | `/clips` | Clips | Video clips |
+| `/hotkeys` | Hotkeys | Hotkey editor, exports CustomKeys.txt (data: `scripts/hotkeys/`, neutrals cut to the 4v4 pool) |
 | `/replay`, `/replay-lab` | Replay, ReplayLab | Replay analysis tools |
 | `/stream`, `/mystream` | PlayerStream, MyStreamPage | Stream-optimized views |
 | `/overlay/*` | OverlayIndex etc. | OBS overlays |

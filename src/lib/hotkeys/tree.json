@@ -1,0 +1,2910 @@
+{
+ "human": [
+  {
+   "heading": "Melee",
+   "subheading": null,
+   "items": [
+    {
+     "label": "Heroes",
+     "children": [
+      {
+       "label": "Paladin",
+       "id": "hpal"
+      },
+      {
+       "label": "Archmage",
+       "id": "hamg"
+      },
+      {
+       "label": "Mountain King",
+       "id": "hmkg"
+      },
+      {
+       "label": "Blood Mage",
+       "id": "hblm"
+      }
+     ]
+    },
+    {
+     "label": "Units",
+     "children": [
+      {
+       "label": "Peasant",
+       "id": "hpea",
+       "children": [
+        {
+         "label": "Militia",
+         "id": "hmil"
+        }
+       ]
+      },
+      {
+       "label": "Footman",
+       "id": "hfoo"
+      },
+      {
+       "label": "Rifleman",
+       "id": "hrif"
+      },
+      {
+       "label": "Knight",
+       "id": "hkni"
+      },
+      {
+       "label": "Priest",
+       "id": "hmpr"
+      },
+      {
+       "label": "Sorceress",
+       "id": "hsor"
+      },
+      {
+       "label": "Spell Breaker",
+       "id": "hspt"
+      },
+      {
+       "label": "Flying Machine",
+       "id": "hgyr"
+      },
+      {
+       "label": "Mortar Team",
+       "id": "hmtm"
+      },
+      {
+       "label": "Siege Engine",
+       "id": "hmtt"
+      },
+      {
+       "label": "Gryphon Rider",
+       "id": "hgry"
+      },
+      {
+       "label": "Dragonhawk Rider",
+       "id": "hdhw"
+      }
+     ]
+    },
+    {
+     "label": "Buildings",
+     "children": [
+      {
+       "label": "Town Hall",
+       "id": "htow",
+       "children": [
+        {
+         "label": "Keep",
+         "id": "hkee",
+         "children": [
+          {
+           "label": "Castle",
+           "id": "hcas"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "label": "Barracks",
+       "id": "hbar"
+      },
+      {
+       "label": "Lumber Mill",
+       "id": "hlum"
+      },
+      {
+       "label": "Blacksmith",
+       "id": "hbla"
+      },
+      {
+       "label": "Farm",
+       "id": "hhou",
+       "nocmds": true
+      },
+      {
+       "label": "Altar of Kings",
+       "id": "halt"
+      },
+      {
+       "label": "Arcane Sanctum",
+       "id": "hars"
+      },
+      {
+       "label": "Workshop",
+       "id": "harm",
+       "children": [
+        {
+         "label": "with Barrage Tank",
+         "id": "harm_barrage"
+        }
+       ]
+      },
+      {
+       "label": "Scout Tower",
+       "id": "hwtw",
+       "children": [
+        {
+         "label": "Guard Tower",
+         "id": "hgtw"
+        },
+        {
+         "label": "Cannon Tower",
+         "id": "hctw"
+        },
+        {
+         "label": "Arcane Tower",
+         "id": "hatw"
+        }
+       ]
+      },
+      {
+       "label": "Gryphon Aviary",
+       "id": "hgra"
+      },
+      {
+       "label": "Arcane Vault",
+       "id": "hvlt"
+      }
+     ]
+    },
+    {
+     "label": "Summons",
+     "children": [
+      {
+       "label": "Water Elemental",
+       "children": [
+        {
+         "label": "Level 1",
+         "id": "hwat",
+         "nocmds": true
+        },
+        {
+         "label": "Level 2",
+         "id": "hwt2",
+         "nocmds": true
+        },
+        {
+         "label": "Level 3",
+         "id": "hwt3",
+         "nocmds": true
+        }
+       ]
+      },
+      {
+       "label": "Phoenix",
+       "id": "hphx"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Campaign",
+   "subheading": null,
+   "items": [
+    {
+     "label": "Heroes",
+     "children": [
+      {
+       "label": "Sylvanas Windrunner",
+       "id": "hvwd"
+      },
+      {
+       "label": "Lord Garithos",
+       "id": "hlgr"
+      }
+     ]
+    },
+    {
+     "label": "Units",
+     "children": [
+      {
+       "label": "Human Transport Ship",
+       "id": "hbot"
+      },
+      {
+       "label": "Human Frigate",
+       "id": "hdes",
+       "nocmds": true
+      },
+      {
+       "label": "Human Battleship",
+       "id": "hbsh",
+       "nocmds": true
+      },
+      {
+       "label": "Captain",
+       "id": "hcth"
+      },
+      {
+       "label": "Hydromancer",
+       "id": "nhym"
+      }
+     ]
+    },
+    {
+     "label": "Buildings",
+     "children": [
+      {
+       "label": "Altar of Kings",
+       "id": "halt_campaign"
+      },
+      {
+       "label": "Human Shipyard",
+       "id": "hshy"
+      },
+      {
+       "label": "Arcane Vault",
+       "id": "hvlt_campaign"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Campaign",
+   "subheading": "Blood Elf",
+   "items": [
+    {
+     "label": "Units",
+     "children": [
+      {
+       "label": "Blood Elf Engineer",
+       "id": "nbee"
+      },
+      {
+       "label": "Swordsman",
+       "id": "hhes"
+      },
+      {
+       "label": "Archer",
+       "id": "nhea",
+       "nocmds": true
+      },
+      {
+       "label": "Blood Elf Lieutenant",
+       "id": "nbel"
+      }
+     ]
+    },
+    {
+     "label": "Buildings",
+     "children": [
+      {
+       "label": "Blood Elf Town Hall",
+       "id": "htow_campaign"
+      },
+      {
+       "label": "Blood Elf Barracks",
+       "id": "hbar_campaign"
+      },
+      {
+       "label": "Energy Tower",
+       "id": "net1"
+      },
+      {
+       "label": "Boulder Tower",
+       "id": "nbt1"
+      },
+      {
+       "label": "Flame Tower",
+       "id": "nft1"
+      },
+      {
+       "label": "Cold Tower",
+       "id": "ndt1"
+      },
+      {
+       "label": "Death Tower",
+       "id": "ntt1"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "orc": [
+  {
+   "heading": "Melee",
+   "subheading": null,
+   "items": [
+    {
+     "label": "Heroes",
+     "children": [
+      {
+       "label": "Blademaster",
+       "id": "obla"
+      },
+      {
+       "label": "Far Seer",
+       "id": "ofar"
+      },
+      {
+       "label": "Tauren Chieftain",
+       "id": "otch"
+      },
+      {
+       "label": "Shadow Hunter",
+       "id": "oshd"
+      }
+     ]
+    },
+    {
+     "label": "Units",
+     "children": [
+      {
+       "label": "Peon",
+       "id": "opeo"
+      },
+      {
+       "label": "Grunt",
+       "id": "ogru"
+      },
+      {
+       "label": "Troll Headhunter / Berserker",
+       "id": "otbk"
+      },
+      {
+       "label": "Demolisher",
+       "id": "ocat"
+      },
+      {
+       "label": "Shaman",
+       "id": "oshm"
+      },
+      {
+       "label": "Witch Doctor",
+       "id": "odoc"
+      },
+      {
+       "label": "Spirit Walker",
+       "id": "ospw"
+      },
+      {
+       "label": "Raider",
+       "id": "orai"
+      },
+      {
+       "label": "Kodo Beast",
+       "id": "okod"
+      },
+      {
+       "label": "Wind Rider",
+       "id": "owyv"
+      },
+      {
+       "label": "Troll Batrider",
+       "id": "otbr"
+      },
+      {
+       "label": "Tauren",
+       "id": "otau"
+      }
+     ]
+    },
+    {
+     "label": "Buildings",
+     "children": [
+      {
+       "label": "Great Hall",
+       "id": "ogre",
+       "children": [
+        {
+         "label": "Stronghold",
+         "id": "ostr",
+         "children": [
+          {
+           "label": "Fortress",
+           "id": "ofrt"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "label": "Barracks",
+       "id": "obar",
+       "children": [
+        {
+         "label": "with Berserkers",
+         "id": "obar_berserkers"
+        }
+       ]
+      },
+      {
+       "label": "War Mill",
+       "id": "ofor"
+      },
+      {
+       "label": "Watch Tower",
+       "id": "owtw"
+      },
+      {
+       "label": "Burrow",
+       "id": "otrb"
+      },
+      {
+       "label": "Altar of Storms",
+       "id": "oalt"
+      },
+      {
+       "label": "Spirit Lodge",
+       "id": "osld"
+      },
+      {
+       "label": "Beastiary",
+       "id": "obea"
+      },
+      {
+       "label": "Tauren Totem",
+       "id": "otto"
+      },
+      {
+       "label": "Voodoo Lounge",
+       "id": "ovln"
+      }
+     ]
+    },
+    {
+     "label": "Summons",
+     "children": [
+      {
+       "label": "Feral Spirit",
+       "children": [
+        {
+         "label": "Spirit Wolf",
+         "id": "osw1",
+         "nocmds": true
+        },
+        {
+         "label": "Dire Wolf",
+         "id": "osw2"
+        },
+        {
+         "label": "Shadow Wolf",
+         "id": "osw3"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Campaign",
+   "subheading": null,
+   "items": [
+    {
+     "label": "Heroes",
+     "children": [
+      {
+       "label": "Rexxar",
+       "id": "orex"
+      },
+      {
+       "label": "Rokhan",
+       "id": "orkn"
+      },
+      {
+       "label": "Chen Stormstout",
+       "id": "nsjs"
+      },
+      {
+       "label": "Cairne Bloodhoof",
+       "id": "ocb2"
+      }
+     ]
+    },
+    {
+     "label": "Units",
+     "children": [
+      {
+       "label": "Orc Transport Ship",
+       "id": "obot"
+      },
+      {
+       "label": "Orc Frigate",
+       "id": "odes",
+       "nocmds": true
+      },
+      {
+       "label": "Orc Juggernaught",
+       "id": "ojgn",
+       "nocmds": true
+      },
+      {
+       "label": "Shaman",
+       "id": "oshm_campaign"
+      },
+      {
+       "label": "Warlock",
+       "id": "nw2w"
+      },
+      {
+       "label": "Fel Warlock",
+       "id": "nchw"
+      },
+      {
+       "label": "Pack Beast",
+       "id": "o002",
+       "nocmds": true
+      },
+      {
+       "label": "Nazgrel",
+       "id": "onzg"
+      },
+      {
+       "label": "Rexxar (Wyvern Form)",
+       "id": "orex_wyvern"
+      },
+      {
+       "label": "Rokhan (Wyvern Form)",
+       "id": "orkn_wyvern"
+      },
+      {
+       "label": "Chen Stormstout (Wyvern Form)",
+       "id": "nsjs_wyvern"
+      },
+      {
+       "label": "Bovan Windtotem",
+       "id": "o004"
+      }
+     ]
+    },
+    {
+     "label": "Buildings",
+     "children": [
+      {
+       "label": "Altar of Storms",
+       "id": "oalt_campaign"
+      },
+      {
+       "label": "Orc Shipyard",
+       "id": "oshy"
+      },
+      {
+       "label": "Fel Great Hall",
+       "id": "ogre_chaos"
+      },
+      {
+       "label": "Fel Barracks",
+       "id": "obar_chaos"
+      },
+      {
+       "label": "Fel Spirit Lodge",
+       "id": "osld_chaos"
+      },
+      {
+       "label": "Fel Beastiary",
+       "id": "obea_chaos"
+      },
+      {
+       "label": "Orgrimmar Barracks",
+       "id": "n000"
+      },
+      {
+       "label": "Orgrimmar Armory",
+       "id": "o001"
+      },
+      {
+       "label": "Voodoo Lounge",
+       "id": "ovln_campaign"
+      },
+      {
+       "label": "Neeloc’s Outpost",
+       "id": "n003"
+      },
+      {
+       "label": "Goblin Storehouse",
+       "id": "n004"
+      },
+      {
+       "label": "Aicila’s Marketplace",
+       "id": "n005"
+      }
+     ]
+    },
+    {
+     "label": "Summons",
+     "children": [
+      {
+       "label": "Misha",
+       "children": [
+        {
+         "label": "Level 1",
+         "id": "ngzc"
+        },
+        {
+         "label": "Level 2",
+         "id": "ngzd"
+        },
+        {
+         "label": "Level 3",
+         "id": "ngza"
+        },
+        {
+         "label": "Level 4",
+         "id": "ngz4"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Campaign",
+   "subheading": "Draenei",
+   "items": [
+    {
+     "label": "Heroes",
+     "children": [
+      {
+       "label": "Akama",
+       "id": "naka"
+      }
+     ]
+    },
+    {
+     "label": "Units",
+     "children": [
+      {
+       "label": "Draenei Vindicator",
+       "id": "ndrn"
+      },
+      {
+       "label": "Draenei Stalker",
+       "id": "ndrt"
+      },
+      {
+       "label": "Draenei Seer",
+       "id": "ndrs"
+      },
+      {
+       "label": "Draenei Harbinger",
+       "id": "ndrh"
+      },
+      {
+       "label": "Draenei Elite Assassin",
+       "id": "ndrd2"
+      },
+      {
+       "label": "Draenei Saboteur",
+       "id": "ndrs2"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "undead": [
+  {
+   "heading": "Melee",
+   "subheading": null,
+   "items": [
+    {
+     "label": "Heroes",
+     "children": [
+      {
+       "label": "Death Knight",
+       "id": "udea"
+      },
+      {
+       "label": "Dreadlord",
+       "id": "udre"
+      },
+      {
+       "label": "Lich",
+       "id": "ulic"
+      },
+      {
+       "label": "Crypt Lord",
+       "id": "ucrl"
+      }
+     ]
+    },
+    {
+     "label": "Units",
+     "children": [
+      {
+       "label": "Acolyte",
+       "id": "uaco",
+       "children": [
+        {
+         "label": "Shade",
+         "id": "ushd"
+        }
+       ]
+      },
+      {
+       "label": "Ghoul",
+       "id": "ugho"
+      },
+      {
+       "label": "Crypt Fiend",
+       "id": "ucry"
+      },
+      {
+       "label": "Gargoyle",
+       "id": "ugar",
+       "children": [
+        {
+         "label": "Stone Form",
+         "id": "ugrm"
+        }
+       ]
+      },
+      {
+       "label": "Abomination",
+       "id": "uabo"
+      },
+      {
+       "label": "Meat Wagon",
+       "id": "umtw"
+      },
+      {
+       "label": "Necromancer",
+       "id": "unec"
+      },
+      {
+       "label": "Banshee",
+       "id": "uban"
+      },
+      {
+       "label": "Frost Wyrm",
+       "id": "ufro"
+      },
+      {
+       "label": "Obsidian Statue",
+       "id": "uobs",
+       "children": [
+        {
+         "label": "Destroyer",
+         "id": "ubsp"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Buildings",
+     "children": [
+      {
+       "label": "Necropolis",
+       "id": "unpl",
+       "children": [
+        {
+         "label": "Halls of the Dead",
+         "id": "unp1",
+         "children": [
+          {
+           "label": "Black Citadel",
+           "id": "unp2"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "label": "Crypt",
+       "id": "usep"
+      },
+      {
+       "label": "Graveyard",
+       "id": "ugrv"
+      },
+      {
+       "label": "Ziggurat",
+       "id": "uzig",
+       "children": [
+        {
+         "label": "Spirit Tower",
+         "id": "uzg1",
+         "nocmds": true
+        },
+        {
+         "label": "Nerubian Tower",
+         "id": "uzg2"
+        }
+       ]
+      },
+      {
+       "label": "Altar of Darkness",
+       "id": "uaod"
+      },
+      {
+       "label": "Temple of the Damned",
+       "id": "utod"
+      },
+      {
+       "label": "Slaughterhouse",
+       "id": "uslh"
+      },
+      {
+       "label": "Sacrificial Pit",
+       "id": "usap"
+      },
+      {
+       "label": "Boneyard",
+       "id": "ubon"
+      },
+      {
+       "label": "Tomb of Relics",
+       "id": "utom"
+      }
+     ]
+    },
+    {
+     "label": "Summons",
+     "children": [
+      {
+       "label": "Infernal",
+       "id": "ninf"
+      },
+      {
+       "label": "Carrion Beetle",
+       "children": [
+        {
+         "label": "Level 1",
+         "id": "ucs1",
+         "nocmds": true
+        },
+        {
+         "label": "Level 2",
+         "id": "ucs2"
+        },
+        {
+         "label": "Level 3",
+         "id": "ucs3"
+        }
+       ]
+      },
+      {
+       "label": "Skeleton Warrior",
+       "id": "uske",
+       "nocmds": true
+      },
+      {
+       "label": "Skeletal Mage",
+       "id": "uskm",
+       "nocmds": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Campaign",
+   "subheading": null,
+   "items": [
+    {
+     "label": "Heroes",
+     "children": [
+      {
+       "label": "Sylvanas Windrunner (Reforged)",
+       "id": "usyl_reforged"
+      }
+     ]
+    },
+    {
+     "label": "Units",
+     "children": [
+      {
+       "label": "Undead Transport Ship",
+       "id": "ubot"
+      },
+      {
+       "label": "Undead Frigate",
+       "id": "udes",
+       "nocmds": true
+      },
+      {
+       "label": "Undead Battleship",
+       "id": "uubs",
+       "nocmds": true
+      },
+      {
+       "label": "Sky Barge",
+       "id": "uarb"
+      },
+      {
+       "label": "Sylvanas Windrunner (Classic)",
+       "id": "uswb"
+      },
+      {
+       "label": "Sapphiron",
+       "id": "ubdd"
+      }
+     ]
+    },
+    {
+     "label": "Buildings",
+     "children": [
+      {
+       "label": "Altar of Darkness",
+       "id": "uaod_campaign"
+      },
+      {
+       "label": "Undead Shipyard",
+       "id": "ushp"
+      },
+      {
+       "label": "Temple of the Damned",
+       "id": "utod_campaign"
+      },
+      {
+       "label": "Tomb of Relics",
+       "id": "utom_campaign"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Campaign",
+   "subheading": "Demon",
+   "items": [
+    {
+     "label": "Heroes",
+     "children": [
+      {
+       "label": "Mal’Ganis",
+       "id": "umal"
+      },
+      {
+       "label": "Mannoroth",
+       "id": "nman"
+      },
+      {
+       "label": "Archimonde",
+       "id": "uwar"
+      },
+      {
+       "label": "Varimathras",
+       "id": "uvar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Campaign",
+   "subheading": "Demon",
+   "items": [
+    {
+     "label": "Units",
+     "children": [
+      {
+       "label": "Pit Lord",
+       "id": "npld"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "nightelf": [
+  {
+   "heading": "Melee",
+   "subheading": null,
+   "items": [
+    {
+     "label": "Heroes",
+     "children": [
+      {
+       "label": "Demon Hunter",
+       "id": "edem"
+      },
+      {
+       "label": "Keeper of the Grove",
+       "id": "ekee"
+      },
+      {
+       "label": "Priestess of the Moon",
+       "id": "emoo"
+      },
+      {
+       "label": "Warden",
+       "id": "ewar"
+      }
+     ]
+    },
+    {
+     "label": "Units",
+     "children": [
+      {
+       "label": "Wisp",
+       "id": "ewsp"
+      },
+      {
+       "label": "Archer",
+       "id": "earc"
+      },
+      {
+       "label": "Huntress",
+       "id": "esen"
+      },
+      {
+       "label": "Glaive Thrower",
+       "id": "ebal"
+      },
+      {
+       "label": "Dryad",
+       "id": "edry"
+      },
+      {
+       "label": "Druid of the Claw",
+       "id": "edoc",
+       "children": [
+        {
+         "label": "Bear Form",
+         "id": "edcm"
+        }
+       ]
+      },
+      {
+       "label": "Mountain Giant",
+       "id": "emtg"
+      },
+      {
+       "label": "Hippogryph",
+       "id": "ehip",
+       "children": [
+        {
+         "label": "Hippogryph Rider",
+         "id": "ehpr"
+        }
+       ]
+      },
+      {
+       "label": "Druid of the Talon",
+       "id": "edot",
+       "children": [
+        {
+         "label": "Storm Crow Form",
+         "id": "edtm"
+        }
+       ]
+      },
+      {
+       "label": "Faerie Dragon",
+       "id": "efdr"
+      },
+      {
+       "label": "Chimaera",
+       "id": "echm"
+      }
+     ]
+    },
+    {
+     "label": "Buildings",
+     "children": [
+      {
+       "label": "Tree of Life",
+       "id": "etol",
+       "children": [
+        {
+         "label": "Tree of Ages",
+         "id": "etoa",
+         "children": [
+          {
+           "label": "Tree of Eternity",
+           "id": "etoe"
+          }
+         ]
+        },
+        {
+         "label": "Entangled Gold Mine",
+         "id": "egol"
+        },
+        {
+         "label": "Uprooted",
+         "id": "aroo"
+        }
+       ]
+      },
+      {
+       "label": "Ancient of War",
+       "id": "eaom"
+      },
+      {
+       "label": "Hunter’s Hall",
+       "id": "edob"
+      },
+      {
+       "label": "Ancient Protector",
+       "id": "etrp"
+      },
+      {
+       "label": "Moon Well",
+       "id": "emow"
+      },
+      {
+       "label": "Altar of Elders",
+       "id": "eate"
+      },
+      {
+       "label": "Ancient of Lore",
+       "id": "eaoe"
+      },
+      {
+       "label": "Ancient of Wind",
+       "id": "eaow"
+      },
+      {
+       "label": "Chimaera Roost",
+       "id": "edos"
+      },
+      {
+       "label": "Ancient of Wonders",
+       "id": "eden"
+      }
+     ]
+    },
+    {
+     "label": "Summons",
+     "children": [
+      {
+       "label": "Treant",
+       "id": "efon",
+       "nocmds": true
+      },
+      {
+       "label": "Owl Scout",
+       "children": [
+        {
+         "label": "Level 1",
+         "id": "nowl"
+        },
+        {
+         "label": "Level 2",
+         "id": "now2"
+        },
+        {
+         "label": "Level 3",
+         "id": "now3"
+        }
+       ]
+      },
+      {
+       "label": "Avatar of Vengeance",
+       "id": "espv",
+       "children": [
+        {
+         "label": "Spirit of Vengeance",
+         "id": "even",
+         "nocmds": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Campaign",
+   "subheading": null,
+   "items": [
+    {
+     "label": "Heroes",
+     "children": [
+      {
+       "label": "Tyrande (Mission 2)",
+       "id": "etyr_instant"
+      },
+      {
+       "label": "Illidan",
+       "id": "eill",
+       "children": [
+        {
+         "label": "Expansion",
+         "id": "eevi"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Units",
+     "children": [
+      {
+       "label": "Night Elf Transport Ship",
+       "id": "etrs"
+      },
+      {
+       "label": "Night Elf Frigate",
+       "id": "edes",
+       "nocmds": true
+      },
+      {
+       "label": "Night Elf Battleship",
+       "id": "ebsh",
+       "nocmds": true
+      },
+      {
+       "label": "Shandris",
+       "id": "eshd",
+       "nocmds": true
+      },
+      {
+       "label": "Naisha",
+       "id": "ensh"
+      },
+      {
+       "label": "Runner",
+       "id": "enec"
+      }
+     ]
+    },
+    {
+     "label": "Buildings",
+     "children": [
+      {
+       "label": "Altar of Elders",
+       "id": "eate_campaign"
+      },
+      {
+       "label": "Night Elf Shipyard",
+       "id": "eshy"
+      },
+      {
+       "label": "Ancient of Wind",
+       "id": "eaow_campaign"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Campaign",
+   "subheading": "Naga",
+   "items": [
+    {
+     "label": "Units",
+     "children": [
+      {
+       "label": "Mur’gul Slave",
+       "id": "nmpe"
+      },
+      {
+       "label": "Mur’gul Reaver",
+       "id": "nnmg",
+       "nocmds": true
+      },
+      {
+       "label": "Naga Myrmidon",
+       "id": "nmyr"
+      },
+      {
+       "label": "Naga Royal Guard",
+       "id": "nnrg"
+      },
+      {
+       "label": "Snap Dragon",
+       "id": "nsnp"
+      },
+      {
+       "label": "Dragon Turtle",
+       "id": "nhyc"
+      },
+      {
+       "label": "Naga Siren",
+       "id": "nnsw"
+      },
+      {
+       "label": "Couatl",
+       "id": "nwgs"
+      }
+     ]
+    },
+    {
+     "label": "Buildings",
+     "children": [
+      {
+       "label": "Temple of the Tides",
+       "id": "nntt"
+      },
+      {
+       "label": "Spawning Grounds",
+       "id": "nnsg"
+      },
+      {
+       "label": "Coral Bed",
+       "id": "nnfm",
+       "nocmds": true
+      },
+      {
+       "label": "Tidal Guardian",
+       "id": "nntg",
+       "nocmds": true
+      },
+      {
+       "label": "Shrine of Azshara",
+       "id": "nnsa"
+      },
+      {
+       "label": "Altar of the Depths",
+       "id": "nnad"
+      }
+     ]
+    },
+    {
+     "label": "Summons",
+     "children": [
+      {
+       "label": "Sea Elemental",
+       "id": "nsel"
+      },
+      {
+       "label": "Watery Minion",
+       "children": [
+        {
+         "label": "Level 1",
+         "id": "ncfs",
+         "nocmds": true
+        },
+        {
+         "label": "Level 2",
+         "id": "ntws",
+         "nocmds": true
+        },
+        {
+         "label": "Level 3",
+         "id": "nsns"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "neutral": [
+  {
+   "heading": "Neutral Passive",
+   "subheading": null,
+   "items": [
+    {
+     "label": "Heroes",
+     "children": [
+      {
+       "label": "Naga Sea Witch",
+       "id": "nngs"
+      },
+      {
+       "label": "Dark Ranger",
+       "id": "nbrn"
+      },
+      {
+       "label": "Pandaren Brewmaster",
+       "id": "npbm"
+      },
+      {
+       "label": "Beastmaster",
+       "id": "nbst"
+      },
+      {
+       "label": "Pit Lord",
+       "id": "nplh"
+      },
+      {
+       "label": "Goblin Tinker",
+       "id": "ntin",
+       "children": [
+        {
+         "label": "Engineering Upgrade 1",
+         "id": "ntin1"
+        },
+        {
+         "label": "Engineering Upgrade 2",
+         "id": "ntin2"
+        },
+        {
+         "label": "Engineering Upgrade 3",
+         "id": "ntin3"
+        }
+       ]
+      },
+      {
+       "label": "Firelord",
+       "id": "nfir"
+      },
+      {
+       "label": "Goblin Alchemist",
+       "id": "nalc"
+      }
+     ]
+    },
+    {
+     "label": "Items",
+     "children": [
+      {
+       "label": "Cloak of Shadows",
+       "id": "clsd"
+      }
+     ]
+    },
+    {
+     "label": "Units",
+     "children": [
+      {
+       "label": "Goblin Sappers",
+       "id": "ngsp"
+      },
+      {
+       "label": "Goblin Zeppelin",
+       "id": "nzep"
+      },
+      {
+       "label": "Goblin Shredder",
+       "id": "ngir"
+      }
+     ]
+    },
+    {
+     "label": "Buildings",
+     "children": [
+      {
+       "label": "Tavern",
+       "id": "ntav"
+      },
+      {
+       "label": "Goblin Merchant",
+       "id": "ngme",
+       "children": [
+        {
+         "label": "Original",
+         "id": "ngme_original"
+        }
+       ]
+      },
+      {
+       "label": "Goblin Laboratory",
+       "id": "ngad"
+      },
+      {
+       "label": "Goblin Shipyard",
+       "id": "nshp"
+      },
+      {
+       "label": "Dragon Roost",
+       "children": [
+        {
+         "label": "Red",
+         "id": "ndrr"
+        },
+        {
+         "label": "Green",
+         "id": "ndrg"
+        },
+        {
+         "label": "Blue",
+         "id": "ndru"
+        },
+        {
+         "label": "Bronze",
+         "id": "ndrz"
+        },
+        {
+         "label": "Black",
+         "id": "ndrk"
+        },
+        {
+         "label": "Nether",
+         "id": "ndro"
+        }
+       ]
+      },
+      {
+       "label": "Mercenary Camp",
+       "children": [
+        {
+         "label": "Lordaeron Summer",
+         "id": "nmer"
+        },
+        {
+         "label": "Lordaeron Fall",
+         "id": "nmr2"
+        },
+        {
+         "label": "Lordaeron Winter",
+         "id": "nmr3"
+        },
+        {
+         "label": "Barrens",
+         "id": "nmr4"
+        },
+        {
+         "label": "Ashenvale",
+         "id": "nmr5"
+        },
+        {
+         "label": "Felwood",
+         "id": "nmr6"
+        },
+        {
+         "label": "Northrend",
+         "id": "nmr7"
+        },
+        {
+         "label": "Cityscape / Dalaran",
+         "id": "nmr8"
+        },
+        {
+         "label": "Village",
+         "id": "nmr0"
+        },
+        {
+         "label": "Dungeon / Underground",
+         "id": "nmra"
+        },
+        {
+         "label": "Sunken Ruins",
+         "id": "nmrc"
+        },
+        {
+         "label": "Icecrown Glacier",
+         "id": "nmrd"
+        },
+        {
+         "label": "Black Citadel / Outland",
+         "id": "nmrf"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Summons",
+     "children": [
+      {
+       "label": "Dark Minion",
+       "children": [
+        {
+         "label": "Lesser Dark Minion",
+         "id": "ndr1",
+         "nocmds": true
+        },
+        {
+         "label": "Dark Minion",
+         "id": "ndr2",
+         "nocmds": true
+        },
+        {
+         "label": "Greater Dark Minion",
+         "id": "ndr3",
+         "nocmds": true
+        }
+       ]
+      },
+      {
+       "label": "Storm, Earth, and Fire",
+       "children": [
+        {
+         "label": "Storm",
+         "id": "npn2"
+        },
+        {
+         "label": "Earth",
+         "id": "npn3"
+        },
+        {
+         "label": "Fire",
+         "id": "npn1"
+        }
+       ]
+      },
+      {
+       "label": "Bear",
+       "children": [
+        {
+         "label": "Bear",
+         "id": "ngz1",
+         "nocmds": true
+        },
+        {
+         "label": "Raging Bear",
+         "id": "ngz2"
+        },
+        {
+         "label": "Spirit Bear",
+         "id": "ngz3"
+        }
+       ]
+      },
+      {
+       "label": "Quilbeast",
+       "children": [
+        {
+         "label": "Quilbeast",
+         "id": "nqb1",
+         "nocmds": true
+        },
+        {
+         "label": "Dire Quilbeast",
+         "id": "nqb2"
+        },
+        {
+         "label": "Raging Quilbeast",
+         "id": "nqb3"
+        }
+       ]
+      },
+      {
+       "label": "Hawk",
+       "children": [
+        {
+         "label": "Hawk",
+         "id": "nwe1"
+        },
+        {
+         "label": "Thunder Hawk",
+         "id": "nwe2"
+        },
+        {
+         "label": "Spirit Hawk",
+         "id": "nwe3"
+        }
+       ]
+      },
+      {
+       "label": "Doom Guard",
+       "id": "nba2"
+      },
+      {
+       "label": "Clockwerk Goblin",
+       "children": [
+        {
+         "label": "Level 1",
+         "id": "ncgb"
+        },
+        {
+         "label": "Level 2",
+         "id": "ncg1"
+        },
+        {
+         "label": "Level 3",
+         "id": "ncg2"
+        }
+       ]
+      },
+      {
+       "label": "Lava Spawn",
+       "children": [
+        {
+         "label": "Level 1",
+         "id": "nlv1",
+         "nocmds": true
+        },
+        {
+         "label": "Level 2",
+         "id": "nlv2",
+         "nocmds": true
+        },
+        {
+         "label": "Level 3",
+         "id": "nlv3",
+         "nocmds": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Neutral Hostile",
+   "subheading": null,
+   "items": [
+    {
+     "label": "Units",
+     "children": [
+      {
+       "label": "Barbed Arachnathid",
+       "id": "nanm"
+      },
+      {
+       "label": "Crystal Arachnathid",
+       "id": "nanc",
+       "nocmds": true
+      },
+      {
+       "label": "Warrior Arachnathid",
+       "id": "nanw",
+       "nocmds": true
+      },
+      {
+       "label": "Arachnathid Earth-borer",
+       "id": "nane"
+      },
+      {
+       "label": "Overlord Arachnathid",
+       "id": "nano"
+      },
+      {
+       "label": "Bandit",
+       "id": "nban",
+       "nocmds": true
+      },
+      {
+       "label": "Brigand",
+       "id": "nbrg",
+       "nocmds": true
+      },
+      {
+       "label": "Rogue",
+       "id": "nrog",
+       "nocmds": true
+      },
+      {
+       "label": "Assassin",
+       "id": "nass"
+      },
+      {
+       "label": "Enforcer",
+       "id": "nenf"
+      },
+      {
+       "label": "Bandit Lord",
+       "id": "nbld"
+      },
+      {
+       "label": "Blue Dragonspawn Meddler",
+       "id": "nbdm"
+      },
+      {
+       "label": "Blue Dragonspawn Apprentice",
+       "id": "nbda"
+      },
+      {
+       "label": "Blue Dragonspawn Warrior",
+       "id": "nbdw"
+      },
+      {
+       "label": "Blue Dragonspawn Sorcerer",
+       "id": "nbds"
+      },
+      {
+       "label": "Blue Dragonspawn Overseer",
+       "id": "nbdo"
+      },
+      {
+       "label": "Centaur Archer",
+       "id": "ncea",
+       "nocmds": true
+      },
+      {
+       "label": "Centaur Drudge",
+       "id": "ncer",
+       "nocmds": true
+      },
+      {
+       "label": "Centaur Impaler",
+       "id": "ncim"
+      },
+      {
+       "label": "Centaur Outrunner",
+       "id": "ncen",
+       "nocmds": true
+      },
+      {
+       "label": "Centaur Sorcerer",
+       "id": "ncks"
+      },
+      {
+       "label": "Centaur Khan",
+       "id": "ncnk"
+      },
+      {
+       "label": "Spider Crab Shorecrawler",
+       "id": "nscb",
+       "nocmds": true
+      },
+      {
+       "label": "Spider Crab Limbripper",
+       "id": "nsc2",
+       "nocmds": true
+      },
+      {
+       "label": "Spider Crab Behemoth",
+       "id": "nsc3",
+       "nocmds": true
+      },
+      {
+       "label": "Dark Troll",
+       "id": "ndtr",
+       "nocmds": true
+      },
+      {
+       "label": "Dark Troll Shadow Priest",
+       "id": "ndtp"
+      },
+      {
+       "label": "Dark Troll Trapper",
+       "id": "ndtt"
+      },
+      {
+       "label": "Dark Troll Berserker",
+       "id": "ndtb",
+       "nocmds": true
+      },
+      {
+       "label": "Dark Troll High Priest",
+       "id": "ndth"
+      },
+      {
+       "label": "Dark Troll Warlord",
+       "id": "ndtw"
+      },
+      {
+       "label": "Draenei Guardian",
+       "id": "ndrf",
+       "nocmds": true
+      },
+      {
+       "label": "Draenei Disciple",
+       "id": "ndrm"
+      },
+      {
+       "label": "Draenei Protector",
+       "id": "ndrp"
+      },
+      {
+       "label": "Draenei Watcher",
+       "id": "ndrw",
+       "nocmds": true
+      },
+      {
+       "label": "Draenei Darkslayer",
+       "id": "ndrd"
+      },
+      {
+       "label": "Red Dragon Whelp",
+       "id": "nrdk",
+       "nocmds": true
+      },
+      {
+       "label": "Red Drake",
+       "id": "nrdr",
+       "nocmds": true
+      },
+      {
+       "label": "Red Dragon",
+       "id": "nrwm"
+      },
+      {
+       "label": "Black Dragon Whelp",
+       "id": "nbdr",
+       "nocmds": true
+      },
+      {
+       "label": "Black Drake",
+       "id": "nbdk",
+       "nocmds": true
+      },
+      {
+       "label": "Black Dragon",
+       "id": "nbwm"
+      },
+      {
+       "label": "Bronze Dragon Whelp",
+       "id": "nbzw",
+       "nocmds": true
+      },
+      {
+       "label": "Bronze Drake",
+       "id": "nbzk",
+       "nocmds": true
+      },
+      {
+       "label": "Bronze Dragon",
+       "id": "nbzd"
+      },
+      {
+       "label": "Green Dragon Whelp",
+       "id": "ngrw",
+       "nocmds": true
+      },
+      {
+       "label": "Green Drake",
+       "id": "ngdk",
+       "nocmds": true
+      },
+      {
+       "label": "Green Dragon",
+       "id": "ngrd"
+      },
+      {
+       "label": "Blue Dragon Whelp",
+       "id": "nadw"
+      },
+      {
+       "label": "Blue Drake",
+       "id": "nadk"
+      },
+      {
+       "label": "Blue Dragon",
+       "id": "nadr"
+      },
+      {
+       "label": "Nether Dragon Hatchling",
+       "id": "nnht",
+       "nocmds": true
+      },
+      {
+       "label": "Nether Drake",
+       "id": "nndk",
+       "nocmds": true
+      },
+      {
+       "label": "Nether Dragon",
+       "id": "nndr"
+      },
+      {
+       "label": "Reef Elemental",
+       "id": "nrel",
+       "nocmds": true
+      },
+      {
+       "label": "Enraged Elemental",
+       "id": "nele"
+      },
+      {
+       "label": "Berserk Elemental",
+       "id": "nelb"
+      },
+      {
+       "label": "Corrupted Treant",
+       "id": "nenc",
+       "nocmds": true
+      },
+      {
+       "label": "Poison Treant",
+       "id": "nenp"
+      },
+      {
+       "label": "Plague Treant",
+       "id": "nepl"
+      },
+      {
+       "label": "Eredar Sorcerer",
+       "id": "ners"
+      },
+      {
+       "label": "Eredar Diabolist",
+       "id": "nerd"
+      },
+      {
+       "label": "Eredar Warlock",
+       "id": "nerw"
+      },
+      {
+       "label": "Faceless One Trickster",
+       "id": "nfor"
+      },
+      {
+       "label": "Faceless One Terror",
+       "id": "nfot"
+      },
+      {
+       "label": "Faceless One Deathbringer",
+       "id": "nfod"
+      },
+      {
+       "label": "Felguard",
+       "id": "nfgu",
+       "nocmds": true
+      },
+      {
+       "label": "Bloodfiend",
+       "id": "nfgb"
+      },
+      {
+       "label": "Overlord",
+       "id": "nfov"
+      },
+      {
+       "label": "Fel Beast",
+       "id": "npfl",
+       "nocmds": true
+      },
+      {
+       "label": "Fel Stalker",
+       "id": "nfel"
+      },
+      {
+       "label": "Fel Ravager",
+       "id": "npfm"
+      },
+      {
+       "label": "Forest Troll",
+       "id": "nftr",
+       "nocmds": true
+      },
+      {
+       "label": "Forest Troll Shadow Priest",
+       "id": "nfsp"
+      },
+      {
+       "label": "Forest Troll Trapper",
+       "id": "nftt"
+      },
+      {
+       "label": "Forest Troll Berserker",
+       "id": "nftb",
+       "nocmds": true
+      },
+      {
+       "label": "Forest Troll High Priest",
+       "id": "nfsh"
+      },
+      {
+       "label": "Forest Troll Warlord",
+       "id": "nftk"
+      },
+      {
+       "label": "Furbolg",
+       "id": "nfrl",
+       "nocmds": true
+      },
+      {
+       "label": "Furbolg Shaman",
+       "id": "nfrs"
+      },
+      {
+       "label": "Pandaren",
+       "id": "nfrp",
+       "nocmds": true
+      },
+      {
+       "label": "Furbolg Tracker",
+       "id": "nfrb"
+      },
+      {
+       "label": "Furbolg Champion",
+       "id": "nfrg",
+       "nocmds": true
+      },
+      {
+       "label": "Furbolg Elder Shaman",
+       "id": "nfre"
+      },
+      {
+       "label": "Furbolg Ursa Warrior",
+       "id": "nfra"
+      },
+      {
+       "label": "Ghost",
+       "id": "ngh1"
+      },
+      {
+       "label": "Wraith",
+       "id": "ngh2"
+      },
+      {
+       "label": "Sea Giant",
+       "id": "nsgn"
+      },
+      {
+       "label": "Sea Giant Hunter",
+       "id": "nsgh"
+      },
+      {
+       "label": "Sea Giant Behemoth",
+       "id": "nsgb"
+      },
+      {
+       "label": "Black Spider",
+       "id": "nspb",
+       "nocmds": true
+      },
+      {
+       "label": "Forest Spider",
+       "id": "nspg",
+       "nocmds": true
+      },
+      {
+       "label": "Spider",
+       "id": "nspr",
+       "nocmds": true
+      },
+      {
+       "label": "Spitting Spider",
+       "id": "nssp"
+      },
+      {
+       "label": "Giant Spider",
+       "id": "nsgt"
+      },
+      {
+       "label": "Brood Mother",
+       "id": "nsbm"
+      },
+      {
+       "label": "Gnoll Poacher",
+       "id": "ngna",
+       "nocmds": true
+      },
+      {
+       "label": "Gnoll Assassin",
+       "id": "ngns"
+      },
+      {
+       "label": "Gnoll",
+       "id": "ngno",
+       "nocmds": true
+      },
+      {
+       "label": "Gnoll Brute",
+       "id": "ngnb",
+       "nocmds": true
+      },
+      {
+       "label": "Gnoll Warden",
+       "id": "ngnw"
+      },
+      {
+       "label": "Gnoll Overseer",
+       "id": "ngnv"
+      },
+      {
+       "label": "Mud Golem",
+       "id": "ngrk"
+      },
+      {
+       "label": "Rock Golem",
+       "id": "ngst"
+      },
+      {
+       "label": "Granite Golem",
+       "id": "nggr"
+      },
+      {
+       "label": "Battle Golem",
+       "id": "narg"
+      },
+      {
+       "label": "War Golem",
+       "id": "nwrg"
+      },
+      {
+       "label": "Siege Golem",
+       "id": "nsgg"
+      },
+      {
+       "label": "Harpy Scout",
+       "id": "nhar",
+       "nocmds": true
+      },
+      {
+       "label": "Harpy Rogue",
+       "id": "nhrr",
+       "nocmds": true
+      },
+      {
+       "label": "Harpy Windwitch",
+       "id": "nhrw"
+      },
+      {
+       "label": "Harpy Storm-hag",
+       "id": "nhrh"
+      },
+      {
+       "label": "Harpy Queen",
+       "id": "nhrq"
+      },
+      {
+       "label": "Fallen Priest",
+       "id": "nhfp",
+       "nocmds": true
+      },
+      {
+       "label": "Deceiver",
+       "id": "nhdc"
+      },
+      {
+       "label": "Heretic",
+       "id": "nhhr"
+      },
+      {
+       "label": "Hydra Hatchling",
+       "id": "nhyh"
+      },
+      {
+       "label": "Hydra",
+       "id": "nhyd"
+      },
+      {
+       "label": "Elder Hydra",
+       "id": "nehy"
+      },
+      {
+       "label": "Ancient Hydra",
+       "id": "nahy"
+      },
+      {
+       "label": "Ice Troll",
+       "id": "nitr",
+       "nocmds": true
+      },
+      {
+       "label": "Ice Troll Priest",
+       "id": "nitp"
+      },
+      {
+       "label": "Ice Troll Trapper",
+       "id": "nitt"
+      },
+      {
+       "label": "Ice Troll Berserker",
+       "id": "nits",
+       "nocmds": true
+      },
+      {
+       "label": "Ice Troll High Priest",
+       "id": "nith"
+      },
+      {
+       "label": "Ice Troll Warlord",
+       "id": "nitw"
+      },
+      {
+       "label": "Infernal Contraption",
+       "id": "ninc",
+       "nocmds": true
+      },
+      {
+       "label": "Infernal Machine",
+       "id": "ninm"
+      },
+      {
+       "label": "Infernal Juggernaut",
+       "id": "nina"
+      },
+      {
+       "label": "Kobold",
+       "id": "nkob",
+       "nocmds": true
+      },
+      {
+       "label": "Kobold Geomancer",
+       "id": "nkog"
+      },
+      {
+       "label": "Kobold Tunneler",
+       "id": "nkot"
+      },
+      {
+       "label": "Kobold Taskmaster",
+       "id": "nkol"
+      },
+      {
+       "label": "Lightning Lizard",
+       "id": "nltl"
+      },
+      {
+       "label": "Thunder Lizard",
+       "id": "nthl"
+      },
+      {
+       "label": "Storm Wyrm",
+       "id": "nstw"
+      },
+      {
+       "label": "Makrura Prawn",
+       "id": "nlpr",
+       "nocmds": true
+      },
+      {
+       "label": "Makrura Pooldweller",
+       "id": "nlpd",
+       "nocmds": true
+      },
+      {
+       "label": "Makrura Tidecaller",
+       "id": "nltc"
+      },
+      {
+       "label": "Makrura Deepseer",
+       "id": "nlds"
+      },
+      {
+       "label": "Makrura Snapper",
+       "id": "nlsn",
+       "nocmds": true
+      },
+      {
+       "label": "Makrura Tidal Lord",
+       "id": "nlkl"
+      },
+      {
+       "label": "Apprentice Wizard",
+       "id": "nwiz",
+       "nocmds": true
+      },
+      {
+       "label": "Rogue Wizard",
+       "id": "nwzr"
+      },
+      {
+       "label": "Renegade Wizard",
+       "id": "nwzg"
+      },
+      {
+       "label": "Dark Wizard",
+       "id": "nwzd"
+      },
+      {
+       "label": "Magnataur Warrior",
+       "id": "nmgw"
+      },
+      {
+       "label": "Magnataur Reaver",
+       "id": "nmgr"
+      },
+      {
+       "label": "Magnataur Destroyer",
+       "id": "nmgd"
+      },
+      {
+       "label": "Mammoth",
+       "id": "nmam",
+       "nocmds": true
+      },
+      {
+       "label": "Icetusk Mammoth",
+       "id": "nmit",
+       "nocmds": true
+      },
+      {
+       "label": "Dire Mammoth",
+       "id": "nmdr",
+       "nocmds": true
+      },
+      {
+       "label": "Mur’gul Cliffrunner",
+       "id": "nmcf",
+       "nocmds": true
+      },
+      {
+       "label": "Mur’gul Blood-Gill",
+       "id": "nmbg"
+      },
+      {
+       "label": "Mur’gul Tidewarrior",
+       "id": "nmtw",
+       "nocmds": true
+      },
+      {
+       "label": "Mur’gul Snarecaster",
+       "id": "nmsn"
+      },
+      {
+       "label": "Mur’gul Marauder",
+       "id": "nmrv"
+      },
+      {
+       "label": "Mur’gul Shadowcaster",
+       "id": "nmsc"
+      },
+      {
+       "label": "Murloc Tiderunner",
+       "id": "nmrl",
+       "nocmds": true
+      },
+      {
+       "label": "Murloc Huntsman",
+       "id": "nmrr"
+      },
+      {
+       "label": "Murloc Plaguebearer",
+       "id": "nmpg"
+      },
+      {
+       "label": "Murloc Flesheater",
+       "id": "nmfs"
+      },
+      {
+       "label": "Murloc Nightcrawler",
+       "id": "nmrm"
+      },
+      {
+       "label": "Murloc Mutant",
+       "id": "nmmu"
+      },
+      {
+       "label": "Spiderling",
+       "id": "nspd",
+       "nocmds": true
+      },
+      {
+       "label": "Nerubian Warrior",
+       "id": "nnwa",
+       "nocmds": true
+      },
+      {
+       "label": "Nerubian Webspinner",
+       "id": "nnwl"
+      },
+      {
+       "label": "Nerubian Seer",
+       "id": "nnwr"
+      },
+      {
+       "label": "Nerubian Spider Lord",
+       "id": "nnws",
+       "nocmds": true
+      },
+      {
+       "label": "Nerubian Queen",
+       "id": "nnwq"
+      },
+      {
+       "label": "Ogre Warrior",
+       "id": "nogr",
+       "nocmds": true
+      },
+      {
+       "label": "Ogre Magi",
+       "id": "nomg"
+      },
+      {
+       "label": "Ogre Mauler",
+       "id": "nogm",
+       "nocmds": true
+      },
+      {
+       "label": "Ogre Lord",
+       "id": "nogl"
+      },
+      {
+       "label": "Wildkin",
+       "id": "nowb",
+       "nocmds": true
+      },
+      {
+       "label": "Enraged Wildkin",
+       "id": "nowe",
+       "nocmds": true
+      },
+      {
+       "label": "Berserk Wildkin",
+       "id": "nowk"
+      },
+      {
+       "label": "Polar Bear",
+       "id": "nplb",
+       "nocmds": true
+      },
+      {
+       "label": "Giant Polar Bear",
+       "id": "nplg",
+       "nocmds": true
+      },
+      {
+       "label": "Polar Furbolg",
+       "id": "nfpl",
+       "nocmds": true
+      },
+      {
+       "label": "Polar Furbolg Shaman",
+       "id": "nfps"
+      },
+      {
+       "label": "Polar Furbolg Tracker",
+       "id": "nfpt"
+      },
+      {
+       "label": "Polar Furbolg Champion",
+       "id": "nfpc",
+       "nocmds": true
+      },
+      {
+       "label": "Polar Furbolg Elder Shaman",
+       "id": "nfpe"
+      },
+      {
+       "label": "Polar Furbolg Ursa Warrior",
+       "id": "nfpu"
+      },
+      {
+       "label": "Quillboar",
+       "id": "nrzt",
+       "nocmds": true
+      },
+      {
+       "label": "Razormane Scout",
+       "id": "nrzs",
+       "nocmds": true
+      },
+      {
+       "label": "Quillboar Hunter",
+       "id": "nqbh"
+      },
+      {
+       "label": "Razormane Brute",
+       "id": "nrzb",
+       "nocmds": true
+      },
+      {
+       "label": "Razormane Medicine Man",
+       "id": "nrzm"
+      },
+      {
+       "label": "Razormane Chieftain",
+       "id": "nrzg"
+      },
+      {
+       "label": "Fire Revenant",
+       "id": "nrvf"
+      },
+      {
+       "label": "Revenant of the Tides",
+       "id": "ntrv",
+       "nocmds": true
+      },
+      {
+       "label": "Frost Revenant",
+       "id": "nrvs"
+      },
+      {
+       "label": "Revenant of the Seas",
+       "id": "nsrv",
+       "nocmds": true
+      },
+      {
+       "label": "Lightning Revenant",
+       "id": "nrvl"
+      },
+      {
+       "label": "Ice Revenant",
+       "id": "nrvi"
+      },
+      {
+       "label": "Revenant of the Depths",
+       "id": "ndrv"
+      },
+      {
+       "label": "Death Revenant",
+       "id": "nrvd"
+      },
+      {
+       "label": "Deeplord Revenant",
+       "id": "nlrv"
+      },
+      {
+       "label": "Salamander Hatchling",
+       "id": "nslh",
+       "nocmds": true
+      },
+      {
+       "label": "Salamander",
+       "id": "nslr"
+      },
+      {
+       "label": "Salamander Vizier",
+       "id": "nslv"
+      },
+      {
+       "label": "Salamander Lord",
+       "id": "nsll"
+      },
+      {
+       "label": "Sasquatch",
+       "id": "nsqt",
+       "nocmds": true
+      },
+      {
+       "label": "Elder Sasquatch",
+       "id": "nsqe"
+      },
+      {
+       "label": "Sasquatch Oracle",
+       "id": "nsqo"
+      },
+      {
+       "label": "Ancient Sasquatch",
+       "id": "nsqa"
+      },
+      {
+       "label": "Satyr",
+       "id": "nsty",
+       "nocmds": true
+      },
+      {
+       "label": "Satyr Trickster",
+       "id": "nsat"
+      },
+      {
+       "label": "Satyr Shadowdancer",
+       "id": "nsts"
+      },
+      {
+       "label": "Satyr Soulstealer",
+       "id": "nstl"
+      },
+      {
+       "label": "Satyr Hellcaller",
+       "id": "nsth"
+      },
+      {
+       "label": "Skeletal Orc",
+       "id": "nsko",
+       "nocmds": true
+      },
+      {
+       "label": "Skeletal Orc Grunt",
+       "id": "nsog",
+       "nocmds": true
+      },
+      {
+       "label": "Skeletal Orc Champion",
+       "id": "nsoc"
+      },
+      {
+       "label": "Sludge Minion",
+       "id": "nslm"
+      },
+      {
+       "label": "Sludge Flinger",
+       "id": "nslf"
+      },
+      {
+       "label": "Sludge Monstrosity",
+       "id": "nsln"
+      },
+      {
+       "label": "Stormreaver Apprentice",
+       "id": "nsra",
+       "nocmds": true
+      },
+      {
+       "label": "Stormreaver Hermit",
+       "id": "nsrh"
+      },
+      {
+       "label": "Stormreaver Necrolyte",
+       "id": "nsrn"
+      },
+      {
+       "label": "Stormreaver Warlock",
+       "id": "nsrw"
+      },
+      {
+       "label": "Succubus",
+       "id": "ndqn",
+       "nocmds": true
+      },
+      {
+       "label": "Vile Tormentor",
+       "id": "ndqv"
+      },
+      {
+       "label": "Vile Temptress",
+       "id": "ndqt",
+       "nocmds": true
+      },
+      {
+       "label": "Maiden of Pain",
+       "id": "ndqp"
+      },
+      {
+       "label": "Queen of Suffering",
+       "id": "ndqs"
+      },
+      {
+       "label": "Sea Turtle Hatchling",
+       "id": "ntrh"
+      },
+      {
+       "label": "Sea Turtle",
+       "id": "ntrs"
+      },
+      {
+       "label": "Giant Sea Turtle",
+       "id": "ntrt"
+      },
+      {
+       "label": "Gargantuan Sea Turtle",
+       "id": "ntrg"
+      },
+      {
+       "label": "Dragon Turtle",
+       "id": "ntrd"
+      },
+      {
+       "label": "Tuskarr Fighter",
+       "id": "ntkf",
+       "nocmds": true
+      },
+      {
+       "label": "Tuskarr Spearman",
+       "id": "ntka",
+       "nocmds": true
+      },
+      {
+       "label": "Tuskarr Healer",
+       "id": "ntkh"
+      },
+      {
+       "label": "Tuskarr Trapper",
+       "id": "ntkt"
+      },
+      {
+       "label": "Tuskarr Warrior",
+       "id": "ntkw",
+       "nocmds": true
+      },
+      {
+       "label": "Tuskarr Sorcerer",
+       "id": "ntks"
+      },
+      {
+       "label": "Tuskarr Chieftain",
+       "id": "ntkc"
+      },
+      {
+       "label": "Unbroken Darkhunter",
+       "id": "nubk",
+       "nocmds": true
+      },
+      {
+       "label": "Unbroken Rager",
+       "id": "nubr"
+      },
+      {
+       "label": "Unbroken Darkweaver",
+       "id": "nubw"
+      },
+      {
+       "label": "Lesser Voidwalker",
+       "id": "nvdl",
+       "nocmds": true
+      },
+      {
+       "label": "Voidwalker",
+       "id": "nvdw"
+      },
+      {
+       "label": "Greater Voidwalker",
+       "id": "nvdg"
+      },
+      {
+       "label": "Elder Voidwalker",
+       "id": "nvde"
+      },
+      {
+       "label": "Wendigo",
+       "id": "nwen",
+       "nocmds": true
+      },
+      {
+       "label": "Elder Wendigo",
+       "id": "nwnr"
+      },
+      {
+       "label": "Wendigo Shaman",
+       "id": "nwns"
+      },
+      {
+       "label": "Ancient Wendigo",
+       "id": "nwna"
+      },
+      {
+       "label": "Frost Wolf",
+       "id": "nwwf",
+       "nocmds": true
+      },
+      {
+       "label": "Timber Wolf",
+       "id": "nwlt",
+       "nocmds": true
+      },
+      {
+       "label": "Giant Frost Wolf",
+       "id": "nwwg"
+      },
+      {
+       "label": "Giant Wolf",
+       "id": "nwlg"
+      },
+      {
+       "label": "Dire Frost Wolf",
+       "id": "nwwd"
+      },
+      {
+       "label": "Dire Wolf",
+       "id": "nwld"
+      },
+      {
+       "label": "Skeleton Archer",
+       "id": "nska",
+       "nocmds": true
+      },
+      {
+       "label": "Burning Archer",
+       "id": "nskf"
+      },
+      {
+       "label": "Skeletal Marksman",
+       "id": "nskm"
+      },
+      {
+       "label": "Doom Guard",
+       "id": "nbal"
+      },
+      {
+       "label": "Dalaran Reject",
+       "id": "ndrj",
+       "nocmds": true
+      },
+      {
+       "label": "Dalaran Mutant",
+       "id": "ndmu",
+       "nocmds": true
+      },
+      {
+       "label": "Skeleton Warrior",
+       "id": "nske",
+       "nocmds": true
+      },
+      {
+       "label": "Giant Skeleton Warrior",
+       "id": "nskg",
+       "nocmds": true
+      },
+      {
+       "label": "Jungle Stalker",
+       "id": "njg1",
+       "nocmds": true
+      },
+      {
+       "label": "Elder Jungle Stalker",
+       "id": "njga",
+       "nocmds": true
+      },
+      {
+       "label": "Enraged Jungle Stalker",
+       "id": "njgb"
+      },
+      {
+       "label": "Flesh Golem",
+       "id": "nfgl"
+      },
+      {
+       "label": "Stonemaul Ogre",
+       "id": "nogo"
+      },
+      {
+       "label": "Stonemaul Magi",
+       "id": "nogn"
+      },
+      {
+       "label": "Stonemaul Warchief",
+       "id": "noga"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

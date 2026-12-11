@@ -1,0 +1,202 @@
+{
+ "pool": "4 vs 4",
+ "maps": [
+  {
+   "id": 60,
+   "name": "Arathor",
+   "buildings": [
+    "ngme",
+    "nmr8",
+    "nmrk",
+    "ntav"
+   ]
+  },
+  {
+   "id": 30,
+   "name": "Deadlock LV",
+   "buildings": [
+    "ngme",
+    "nmr4",
+    "nmrk",
+    "ntav"
+   ]
+  },
+  {
+   "id": 27,
+   "name": "Feralas LV",
+   "buildings": [
+    "ngme",
+    "nmer",
+    "ntav"
+   ]
+  },
+  {
+   "id": 51,
+   "name": "Ferocity",
+   "buildings": [
+    "ngad",
+    "ngme",
+    "nmer",
+    "nmrk",
+    "ntav"
+   ]
+  },
+  {
+   "id": 26,
+   "name": "Gold Rush",
+   "buildings": [
+    "ngme",
+    "nmer",
+    "ntav"
+   ]
+  },
+  {
+   "id": 29,
+   "name": "Mur'gul Oasis LV",
+   "buildings": [
+    "ngme",
+    "nmrc",
+    "ntav"
+   ]
+  },
+  {
+   "id": 86,
+   "name": "Nightopia",
+   "buildings": [
+    "ndro",
+    "ngad",
+    "ngme",
+    "nmr5",
+    "nmrk",
+    "ntav"
+   ]
+  },
+  {
+   "id": 63,
+   "name": "Northmarsh Ruin",
+   "buildings": [
+    "ngad",
+    "ngme",
+    "nmr2",
+    "nmr7",
+    "nmrk",
+    "ntav"
+   ]
+  },
+  {
+   "id": 79,
+   "name": "Painted World",
+   "buildings": [
+    "ngad",
+    "ngme",
+    "nmrd",
+    "nmrk",
+    "ntav"
+   ]
+  },
+  {
+   "id": 56,
+   "name": "Royal Gardens",
+   "buildings": [
+    "ngad",
+    "ngme",
+    "nmr0",
+    "nmr8",
+    "nmrk",
+    "ntav"
+   ]
+  },
+  {
+   "id": 31,
+   "name": "Sanctuary LV",
+   "buildings": [
+    "ngad",
+    "ngme",
+    "nmr8",
+    "ntav"
+   ]
+  },
+  {
+   "id": 49,
+   "name": "Wellspring Temple",
+   "buildings": [
+    "ngad",
+    "ngme",
+    "nmrc",
+    "nmrk",
+    "ntav"
+   ]
+  },
+  {
+   "id": 5024,
+   "name": "Ekrezem's Maze",
+   "buildings": [
+    "ngad",
+    "ngme",
+    "nmer",
+    "ntav"
+   ]
+  },
+  {
+   "id": 5110,
+   "name": "Cherryville",
+   "buildings": [
+    "ngad",
+    "ngme",
+    "nmr0",
+    "ntav"
+   ]
+  },
+  {
+   "id": 5149,
+   "name": "Mount Hyjal",
+   "buildings": [
+    "ngad",
+    "ngme",
+    "nmrk",
+    "ntav"
+   ]
+  },
+  {
+   "id": 5304,
+   "name": "Lilious",
+   "buildings": [
+    "ngad",
+    "ngme",
+    "nmrk",
+    "ntav"
+   ]
+  },
+  {
+   "id": 5608,
+   "name": "Ruins of Alterac",
+   "buildings": [
+    "ngad",
+    "ngme",
+    "nmr2",
+    "nmrk",
+    "ntav"
+   ]
+  },
+  {
+   "id": 5658,
+   "name": "Snoware Bay",
+   "buildings": [
+    "ngad",
+    "ngme",
+    "nmr7",
+    "ntav"
+   ]
+  },
+  {
+   "id": 5692,
+   "name": "Xenisma",
+   "buildings": [
+    "ngad",
+    "ngme",
+    "nmr8",
+    "ntav"
+   ]
+  }
+ ]
+}

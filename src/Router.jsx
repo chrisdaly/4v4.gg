@@ -36,6 +36,7 @@ const ChatSearch = lazy(() => import("./pages/ChatSearch"));
 const Blog = lazy(() => import("./pages/Blog"));
 const BlogPost = lazy(() => import("./pages/BlogPost"));
 const Clips = lazy(pageImports.clips);
+const Hotkeys = lazy(() => import("./pages/Hotkeys"));
 const Replay = lazy(() => import("./pages/Replay"));
 const ReplayLab = lazy(() => import("./pages/ReplayLab"));
 const BlurbLab = lazy(() => import("./pages/BlurbLab"));
@@ -156,6 +157,7 @@ const Router = () => (
                 <Route path="/assets" component={Assets} />
                 <Route path="/search" component={ChatSearch} />
                 <Route path="/clips" component={Clips} />
+                <Route path="/hotkeys" component={Hotkeys} />
                 <Route path="/themes" component={Themes} />
                 <Route path="/admin" component={Admin} />
                 <Route path="/cover-art" component={DevTools} />

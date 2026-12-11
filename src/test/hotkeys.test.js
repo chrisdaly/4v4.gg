@@ -1,0 +1,120 @@
+import fs from "node:fs";
+import path from "node:path";
+import {
+  data, Commands, parseKeys, serializeKeys, layout, conflictsFor, hasConflict,
+  editHotkey, moveButton, resetCommand, tipLines, tipToText, textToTip,
+  searchUnits, STANDARD, RESEARCH, BUILD, DEFAULT_OPTIONS,
+} from "../lib/hotkeys/model";
+import { neutralGroups, mapsFor } from "../lib/hotkeys/pool";
+
+const defaultsText = fs.readFileSync(
+  path.join(__dirname, "../../public/hotkeys/presets/default.txt"),
+  "utf8",
+);
+const fresh = (list = {}) => new Commands(parseKeys(defaultsText), list);
+const at = (lay, n, id) => lay.cells[n].find((c) => c.key === id);
+
+describe("CustomKeys.txt", () => {
+  it("parses blocks and keeps the first of duplicates", () => {
+    const list = parseKeys("[AHbz]\nHotkey=B\nTip=Blizzard\n\n[ahbz]\nHotkey=Q\n// comment\n[cmdmove]\nHotkey=M\r\n");
+    expect(list.ahbz).toEqual({ Hotkey: "B", Tip: "Blizzard" });
+    expect(list.cmdmove).toEqual({ Hotkey: "M" });
+  });
+
+  it("round-trips", () => {
+    const list = { ahbz: { Hotkey: "Q", Buttonpos: "0,2" }, cmdmove: { Hotkey: "M" } };
+    expect(parseKeys(serializeKeys(list))).toEqual(list);
+  });
+});
+
+describe("layout", () => {
+  it("puts the peasant's build button on the standard card and opens a build card", () => {
+    const lay = layout(fresh(), "hpea");
+    expect(lay.showBuild).toBe(true);
+    expect(at(lay, STANDARD, "cmdbuildhuman")).toBeTruthy();
+    expect(lay.cells[BUILD].length).toBeGreaterThan(5);
+  });
+
+  it("gives heroes a research card", () => {
+    const lay = layout(fresh(), "hamg");
+    expect(lay.showResearch).toBe(true);
+    expect(at(lay, RESEARCH, "ahbz")).toBeTruthy();
+  });
+
+  it("has no clashes on default keys for the main melee units", () => {
+    const cmds = fresh();
+    for (const id of ["hpea", "hamg", "ogru", "uaco", "ewsp", "ntav"]) {
+      expect(hasConflict(cmds, id)).toBe(false);
+    }
+  });
+});
+
+describe("editing", () => {
+  it("sets a hotkey, rewrites the tooltip, and flags the clash", () => {
+    const cmds = fresh();
+    const unit = data.units.hamg;
+    // Blizzard to W, same as Water Elemental
+    expect(editHotkey(cmds, "ahbz", unit, "Hotkey", 0, 87, DEFAULT_OPTIONS)).toBe(true);
+    expect(cmds.get("ahbz", "Hotkey", unit)).toBe("W");
+    expect(cmds.get("ahbz", "Researchhotkey", unit)).toBe("W"); // linked
+    expect(cmds.get("ahbz", "Tip", unit)).toMatch(/\(\|cffffcc00W\|r\)/);
+    expect(hasConflict(cmds, "hamg")).toBe(true);
+    expect(conflictsFor(cmds, "hamg")[STANDARD].has("ahbz")).toBe(true);
+  });
+
+  it("drops overrides equal to the default and resets", () => {
+    const cmds = fresh();
+    const unit = data.units.hfoo;
+    const orig = cmds.get("cmdattack", "Hotkey", unit);
+    editHotkey(cmds, "cmdattack", unit, "Hotkey", 0, 81, { ...DEFAULT_OPTIONS, tooltips: false });
+    expect(cmds.list.cmdattack).toBeTruthy();
+    editHotkey(cmds, "cmdattack", unit, "Hotkey", 0, orig.charCodeAt(0), { ...DEFAULT_OPTIONS, tooltips: false });
+    expect(cmds.list.cmdattack).toBeUndefined();
+    editHotkey(cmds, "cmdattack", unit, "Hotkey", 0, 81, DEFAULT_OPTIONS);
+    resetCommand(cmds, "cmdattack");
+    expect(cmds.list.cmdattack).toBeUndefined();
+  });
+
+  it("swaps two buttons by drag", () => {
+    const cmds = fresh();
+    const before = layout(cmds, "hfoo");
+    const move = at(before, STANDARD, "cmdmove");
+    const stop = at(before, STANDARD, "cmdstop");
+    moveButton(cmds, "hfoo", STANDARD, before.grid, "cmdmove", "cmdstop", stop.x, stop.y);
+    const after = layout(cmds, "hfoo");
+    expect([at(after, STANDARD, "cmdmove").x, at(after, STANDARD, "cmdmove").y]).toEqual([stop.x, stop.y]);
+    expect([at(after, STANDARD, "cmdstop").x, at(after, STANDARD, "cmdstop").y]).toEqual([move.x, move.y]);
+  });
+});
+
+describe("tooltips", () => {
+  it("splits colour runs and lines", () => {
+    const lines = tipLines('"Blizzard - [|cffffcc00Level 1|r]",Next');
+    expect(lines).toHaveLength(2);
+    expect(lines[0][1]).toEqual({ text: "Level 1", color: "#ffcc00" });
+  });
+
+  it("round-trips the edit format", () => {
+    const tip = '"Upgrade |cffffcc00A|r, level 1",|cffc3dbffhint|r';
+    expect(textToTip(tipToText(tip))).toBe(tip);
+  });
+});
+
+describe("4v4 pool", () => {
+  it("lists only pool buildings and their mercenaries", () => {
+    const [group] = neutralGroups(true);
+    const labels = group.items.map((i) => i.label);
+    expect(labels).toContain("Mercenaries");
+    const mercs = group.items.find((i) => i.label === "Mercenaries").children.map((c) => c.label);
+    expect(mercs).toContain("Sunken Ruins camp");
+    expect(mercs).not.toContain("Felwood camp");
+  });
+
+  it("knows which maps hire a mercenary", () => {
+    expect(mapsFor("nmsn")).toEqual(expect.arrayContaining(["Wellspring Temple"]));
+  });
+
+  it("searches every unit, pool or not", () => {
+    expect(searchUnits("felwood").length).toBeGreaterThan(0);
+  });
+});
