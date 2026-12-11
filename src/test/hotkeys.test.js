@@ -173,7 +173,7 @@ describe("tech tree", () => {
   it("leaves no listed melee unit unreachable", () => {
     for (const race of ["human", "orc", "undead", "nightelf"]) {
       const t = techTree(race);
-      const placed = new Set([t.worker, ...t.rows.flatMap((r) => [...r.chain, ...r.trains]), ...t.support, ...t.others]);
+      const placed = new Set([t.worker, ...t.rows.flatMap((r) => [...r.chain, ...r.trains]), ...t.support, ...t.others, ...t.folded]);
       const listed = tree[race].filter((g) => g.heading !== "Campaign").flatMap((g) => g.items);
       const ids = (items) => items.flatMap((i) => [i.id, ...(i.children ? ids(i.children) : [])]).filter(Boolean);
       expect(ids(listed).filter((id) => !placed.has(id))).toEqual([]);

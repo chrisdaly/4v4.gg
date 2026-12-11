@@ -66,8 +66,22 @@ export function techTree(race) {
     if (trains.length) rows.push({ building: b, chain, trains });
     else support.push(...chain);
   }
+  const folded = [];
+  // "Barracks (with Berserkers)" is the Barracks after an upgrade: fold what
+  // it trains into the Barracks row instead of listing it as its own building
+  for (const id of listed) {
+    const base = id.includes("_") && id.split("_")[0];
+    const row = base && rows.find((r) => r.chain.includes(base));
+    if (!row || !isBuilding(id)) continue;
+    covered.add(id);
+    folded.push(id);
+    for (const c of trainsOf([id])) {
+      if (!row.trains.includes(c) && !row.chain.includes(c)) row.trains.push(c);
+      covered.add(c);
+    }
+  }
   const others = [...new Set(listed)].filter((id) => !covered.has(id) && own(id));
-  return { worker, rows, support, others };
+  return { worker, rows, support, others, folded };
 }
 
 /* ---------- neutrals: a tree per map ---------- */
