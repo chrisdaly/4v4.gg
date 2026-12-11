@@ -72,11 +72,17 @@ function neutralSteps() {
   const mercs = [...new Set(buildings.filter(isCamp).flatMap(sells))];
   const mercMaps = (id) => mapCount((m) => m.buildings.some((b) => isCamp(b) && sells(b).includes(id)));
   mercs.sort((a, b) => mercMaps(b) - mercMaps(a) || data.units[a].name.localeCompare(data.units[b].name));
-  push(out, seen, "Mercenaries", mercs[0], mercs, (id) => ({ maps: mercMaps(id) }));
+  // the camps first: their cards are the hire keys, most common camp first
+  const camps = buildings.filter(isCamp)
+    .sort((a, b) => mapCount((m) => m.buildings.includes(b)) - mapCount((m) => m.buildings.includes(a)));
+  push(out, seen, "Mercenaries", camps[0] || mercs[0], [...camps, ...mercs], (id) => ({ maps: isCamp(id) ? onMaps(id).maps : mercMaps(id) }));
 
   for (const b of buildings.filter((x) => !isCamp(x) && x !== "ntav" && sells(x).length)) {
     push(out, seen, data.units[b].name, b, [b, ...sells(b)], onMaps);
   }
+  // shops sell items, not units: their cards are the buy keys
+  const shops = buildings.filter((x) => !isCamp(x) && x !== "ntav" && !sells(x).length && data.units[x].commands?.length);
+  if (shops.length) push(out, seen, "Shops", shops[0], shops, onMaps);
 
   const creepMaps = (id) => mapCount((m) => m.creeps?.includes(id));
   const creeps = [...new Set(maps.flatMap((m) => m.creeps || []))]
