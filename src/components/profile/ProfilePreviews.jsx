@@ -115,9 +115,13 @@ export const ONE_HERO_SHARE = 0.6;
 const heroImg = (id) => (HERO_IMAGES[id] ? `/heroes/${HERO_IMAGES[id]}.jpeg` : null);
 const heroName = (id) => SHORT_NAMES[id] || id;
 
+// Openers under this share are left to "and N more"
+const MIN_OPENER_SHARE = 0.03;
+
 function FirstHeroes({ hero }) {
-  const top = hero.top || [{ id: hero.id, games: hero.games }];
-  if (hero.games / hero.of >= ONE_HERO_SHARE || top.length < 2) {
+  const all = hero.top || [{ id: hero.id, games: hero.games }];
+  const top = all.filter((h, i) => i === 0 || h.games / hero.of >= MIN_OPENER_SHARE);
+  if (hero.games / hero.of >= ONE_HERO_SHARE || all.length < 2) {
     return (
       <span className="pv-hero">
         {heroImg(hero.id) && <img src={heroImg(hero.id)} alt="" />}

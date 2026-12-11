@@ -66,8 +66,11 @@ export const RULES = {
   fastExpandShare: 0.5,
   fastTechUndeadSec: 240, // Undead build the Crypt first, so: Tier 2 before 4:00
   fastTechShare: 0.5,
-  massShare: 0.5, // Raiders or Batriders half the army or more
-  massGames: 0.4,
+  raidShare: 0.4, // Raiders and Batriders together 40%+ of the army
+  raidGames: 0.4,
+  shredderGames: 0.4, // a Goblin Shredder in 40%+ of games (11% of regulars)
+  unpredictableOpeners: 10, // 10+ different openers
+  unpredictableTopShare: 0.25, // and none in more than a quarter of games
   chimaeraShare: 0.6,
   chimaeraGames: 0.15,
   rareUnitRaceGames: 0.1, // in under 10% of that race's games
@@ -83,7 +86,8 @@ export const RULES = {
   casterShare: 0.25, // casters a quarter of all units trained
 };
 
-const AIR = new Set(['hgry', 'hdhw', 'hgyr', 'ehip', 'ehpr', 'efdr', 'owyv', 'ufro', 'ugar', 'echm', 'otbr']);
+// Batriders count toward Base raider instead
+const AIR = new Set(['hgry', 'hdhw', 'hgyr', 'ehip', 'ehpr', 'efdr', 'owyv', 'ufro', 'ugar', 'echm']);
 const CASTERS = new Set(['hmpr', 'hsor', 'osha', 'odoc', 'ospm', 'edoc', 'edot', 'unec', 'uban']);
 
 const heroStart = (h) => {
@@ -128,7 +132,7 @@ export function heroBaseline(rows) {
   return share;
 }
 
-const MASS_UNITS = { orai: 'Raiders', otbr: 'Batriders' };
+const RAIDERS = ['orai', 'otbr'];
 
 function armyOf(units) {
   const army = {};
@@ -204,6 +208,10 @@ export function buildTags({ timed = [], units = [], baseline = {}, openers = [],
     if (tavern.length / opened.length >= RULES.tavernGames) {
       tags.push({ key: 'tavern', kind: 'rare', label: 'Tavern hero first', heroes: count(tavern).slice(0, 3).map(([id]) => id), games: tavern.length, of: opened.length });
     }
+    const ranked = count(opened);
+    if (ranked.length >= RULES.unpredictableOpeners && ranked[0][1] / opened.length <= RULES.unpredictableTopShare) {
+      tags.push({ key: 'unpredictable', kind: 'rare', label: 'Unpredictable', distinct: ranked.length, topShare: Math.round((ranked[0][1] / opened.length) * 100), of: opened.length });
+    }
     const off = opened.filter((o) => o.hero[0] !== 'N' && o.race && heroShare[o.race]?.[o.hero] != null && heroShare[o.race][o.hero] < RULES.offMetaRaceShare);
     const [top] = count(off);
     if (top && top[1] / opened.length >= RULES.offMetaGames) {
@@ -214,9 +222,14 @@ export function buildTags({ timed = [], units = [], baseline = {}, openers = [],
 
   const armies = units.map(armyOf).filter((a) => a.total > 0);
   if (armies.length >= RULES.minUnitGames) {
-    for (const [id, name] of Object.entries(MASS_UNITS)) {
-      const n = armies.filter((a) => (a.army[id] || 0) / a.total >= RULES.massShare).length;
-      if (n / armies.length >= RULES.massGames) tags.push({ key: `mass-${id}`, kind: 'lame', label: `Mass ${name}`, unit: id, games: n, of: armies.length });
+    const raidGames = armies.filter((a) => RAIDERS.reduce((n, id) => n + (a.army[id] || 0), 0) / a.total >= RULES.raidShare);
+    if (raidGames.length / armies.length >= RULES.raidGames) {
+      const used = RAIDERS.filter((id) => raidGames.filter((a) => a.army[id]).length / raidGames.length >= 0.3);
+      tags.push({ key: 'base-raider', kind: 'lame', label: 'Base raider', units: used, games: raidGames.length, of: armies.length });
+    }
+    const shredders = units.filter((u) => u?.ngir > 0 && armyOf(u).total > 0).length;
+    if (shredders / armies.length >= RULES.shredderGames) {
+      tags.push({ key: 'shredder', kind: 'strat', label: 'Shredder', unit: 'ngir', games: shredders, of: armies.length });
     }
     const chim = armies.filter((a) => (a.army.echm || 0) / a.total >= RULES.chimaeraShare).length;
     if (chim / armies.length >= RULES.chimaeraGames) {
@@ -231,7 +244,7 @@ export function buildTags({ timed = [], units = [], baseline = {}, openers = [],
       .sort((a, b) => b.share - a.share)[0];
     const has = (k) => tags.some((t) => t.key === k);
     const air = armies.filter((a) => Object.entries(a.army).reduce((n, [id, c]) => n + (AIR.has(id) ? c : 0), 0) / a.total >= RULES.airShare).length;
-    if (air / armies.length >= RULES.airGames && !has('chimaera') && !has('mass-otbr')) {
+    if (air / armies.length >= RULES.airGames && !has('chimaera')) {
       tags.push({ key: 'air', kind: 'strat', label: 'Air army', games: air, of: armies.length });
     }
     const casters = Object.entries(totals).reduce((n, [id, c]) => n + (CASTERS.has(id) ? c : 0), 0);

@@ -19,7 +19,7 @@ const BUILDING_NAMES = {
   uzg1: "Spirit Tower", uzg2: "Nerubian Tower", ugol: "Haunted Mine", usap: "Sacrificial Pit",
 };
 // Plural names for tag units; anything else uses the short name
-const UNIT_PLURALS = { unec: "Necromancers", umtw: "Meat Wagons", uban: "Banshees", ugar: "Gargoyles", uabo: "Abominations",
+const UNIT_PLURALS = { orai: "Raiders", otbr: "Batriders", unec: "Necromancers", umtw: "Meat Wagons", uban: "Banshees", ugar: "Gargoyles", uabo: "Abominations",
   hmpr: "Priests", hsor: "Sorceresses", hspt: "Spell Breakers", hmtm: "Mortar Teams", hsie: "Siege Engines", hgry: "Gryphon Riders",
   hdhw: "Dragonhawks", odoc: "Witch Doctors", ospm: "Spirit Walkers", ocat: "Demolishers", owyv: "Wind Riders", otau: "Tauren",
   edry: "Dryads", edoc: "Druids of the Claw", edot: "Druids of the Talon", efdr: "Faerie Dragons", emtg: "Mountain Giants", ebal: "Glaive Throwers" };
@@ -39,6 +39,9 @@ function tagText(t) {
   if (t.key === "tavern") return { heroes: t.heroes, text: "Tavern first", sub: `${t.games} of ${t.of} games`, title: `Opens with ${t.heroes.map(heroName).join(", ")}` };
   if (t.key.startsWith("offmeta-")) return { heroes: [t.hero], text: `${heroName(t.hero)} first`, sub: `${t.games} of ${t.of} games`, title: `Off meta: ${t.raceShare}% of that race's games open with it ladder-wide` };
   if (t.key === "fast-t3") return { text: "Fast Tier 3", sub: mmss(t.value), title: `Tier 3 before 6:00 in ${t.games} of ${t.of} games` };
+  if (t.key === "base-raider") return { text: "Base raider", sub: `${t.units.map((u) => UNIT_PLURALS[u] || name(u)).join(" and ")}, ${t.games} of ${t.of} games`, title: "Raiders or Batriders are much of the army" };
+  if (t.key === "shredder") return { text: "Shredder", sub: `${t.games} of ${t.of} games`, title: "Goblin Shredder for wood: a macro habit that backs an expansion" };
+  if (t.key === "unpredictable") return { text: "Unpredictable", sub: `${t.distinct} openers`, title: `No opener in more than ${t.topShare}% of games` };
   if (t.key === "casters") return { text: "Caster heavy", sub: `${t.armyShare}% of army`, title: "Priests, Sorceresses, Shamans, Druids, Necromancers and the like" };
   if (t.key === "fast-expand") return { text: "Fast expand", sub: mmss(t.value), title: `Expands before 4:00 in ${t.games} of ${t.of} games` };
   if (t.key === "fast-tech") return { text: "Fast tech", sub: `Tier 2 ${mmss(t.value)}`, title: `Tier 2 before barracks in ${t.games} of ${t.of} games` };
@@ -75,7 +78,7 @@ function Timeline({ timings }) {
   if (marks.length === 0) return null;
   const pos = (s) => Math.max(3, Math.min(97, (s / AXIS) * 100));
   // Markers closer than this share a row badly: the later one drops below
-  const MIN_GAP = 11;
+  const MIN_GAP = 16;
   const placed = [...marks].sort((a, b) => a[2] - b[2]).map((m, i, all) => ({ m, lane: 0 }));
   for (let i = 1; i < placed.length; i++) {
     const prev = placed.slice(0, i).reverse().find((p) => p.lane === 0);
@@ -136,7 +139,7 @@ export default function ProfileBuilds({ builds, compact = false }) {
   return (
     <span className={`pbd${compact ? " pbd--compact" : ""}`}>
       <BuildTags tags={builds.tags} />
-      {timed && (
+      {timed && !compact && (
         <span className="pbd-row pbd-row--line">
           <span className="ps-label ps-label--row">Timing</span>
           <Timeline timings={builds.timings} />
