@@ -8,12 +8,30 @@ import React from "react";
  *         "minimal" shows just the low/peak values under the track (overlay);
  *         "tag" pins the current value above the marker, so it reads where
  *         the player actually sits rather than always looking mid-range
- *         (profile strip).
+ *         (profile strip);
+ *         "row" is one line, low [track] peak, for table rows (ladder).
  */
 export default function MmrRangeBar({ low, current, peak, detail = "full", className = "" }) {
   const range = peak - low;
   const position = range > 0 ? ((current - low) / range) * 100 : 50;
   const fmt = (n) => (typeof n === "number" ? n.toLocaleString("en-US") : n);
+
+  if (detail === "row") {
+    return (
+      <div
+        className={`mrb mrb--row ${className}`}
+        role="img"
+        aria-label={`Season range: low ${fmt(low)}, now ${fmt(current)}, peak ${fmt(peak)}`}
+        title={`Season low ${fmt(low)} · now ${fmt(current)} · peak ${fmt(peak)}`}
+      >
+        <span className="mrb-value low">{low}</span>
+        <div className="mrb-track">
+          <div className="mrb-marker" style={{ left: `${position}%` }} />
+        </div>
+        <span className="mrb-value high">{peak}</span>
+      </div>
+    );
+  }
 
   if (detail === "tag") {
     // Keep the tag inside the bar's box at either end

@@ -205,7 +205,15 @@ export const getPlayerTimeline = async (battleTag, race, seasonOverride = season
  * @param {number} seasonOverride - Optional season override
  * @returns {Promise<number[]>} - Array of MMR values sorted chronologically
  */
-export const getPlayerTimelineMerged = async (battleTag, seasonOverride = season) => {
+export const getPlayerTimelineMerged = async (battleTag, seasonOverride = season) =>
+  (await getPlayerTimelinePoints(battleTag, seasonOverride)).map((d) => d.mmr);
+
+/**
+ * Same merged season timeline as getPlayerTimelineMerged, keeping each
+ * game's time: [{ t: epoch ms, mmr }], oldest first. The ladder's form
+ * line uses the times so it ends where the player stopped.
+ */
+export const getPlayerTimelinePoints = async (battleTag, seasonOverride = season) => {
   const races = [0, 1, 2, 4, 8]; // Random, Human, Orc, NE, UD
 
   try {
@@ -235,9 +243,10 @@ export const getPlayerTimelineMerged = async (battleTag, seasonOverride = season
       uniqueByDate[point.date] = point;
     }
 
-    // Sort chronologically and extract MMRs
-    const sorted = Object.values(uniqueByDate).sort((a, b) => new Date(a.date) - new Date(b.date));
-    return sorted.map(d => d.mmr);
+    // Sort chronologically
+    return Object.values(uniqueByDate)
+      .map((d) => ({ t: new Date(d.date).getTime(), mmr: d.mmr }))
+      .sort((a, b) => a.t - b.t);
   } catch (error) {
     console.error(`Error fetching merged timeline for ${battleTag}:`, error);
     return [];

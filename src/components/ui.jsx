@@ -371,6 +371,153 @@ export const Select = React.forwardRef(function Select(
   );
 });
 
+// ---- CountryPicker: type-to-filter country field ----
+
+const PickerBox = styled.div`
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 36px;
+  width: ${p => p.$width || '190px'};
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border: 1px solid ${p => p.$active ? 'var(--gold)' : 'rgba(252,219,51,0.3)'};
+  border-radius: var(--radius-md);
+  cursor: text;
+
+  &:hover { border-color: rgba(252,219,51,0.5); }
+  &:focus-within { border-color: var(--gold); }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    background: none;
+    border: none;
+    outline: none;
+    padding: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-sm);
+    color: ${p => p.$active ? 'var(--gold)' : 'var(--white)'};
+  }
+
+  input::placeholder { color: var(--grey-light); opacity: 1; }
+`;
+
+const PickerCount = styled.span`
+  margin-left: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  color: var(--grey-light);
+`;
+
+const PickerClear = styled.button`
+  background: none;
+  border: none;
+  padding: 0 2px;
+  color: var(--grey-light);
+  font-size: var(--text-base);
+  line-height: 1;
+  cursor: pointer;
+  &:hover { color: var(--gold); }
+`;
+
+/**
+ * CountryPicker - type a country name or code, pick from the list.
+ * options: [{ code: "JP", name: "Japan", count?: 10 }]; value: code or null;
+ * onChange(code | null). Enter picks the highlighted match, Escape closes.
+ */
+export function CountryPicker({ options, value, onChange, placeholder = "All countries", width, className }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const wrapperRef = useRef(null);
+  const inputRef = useRef(null);
+  const selected = options.find((o) => o.code === value) || (value ? { code: value, name: value } : null);
+
+  const matches = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    const starts = [];
+    const contains = [];
+    options.forEach((o) => {
+      const name = o.name.toLowerCase();
+      if (name.startsWith(q) || o.code.toLowerCase() === q) starts.push(o);
+      else if (name.includes(q)) contains.push(o);
+    });
+    return [...starts, ...contains];
+  }, [options, query]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) { setOpen(false); setQuery(""); }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [open]);
+
+  const pick = (code) => {
+    onChange(code);
+    setQuery("");
+    setOpen(false);
+    inputRef.current?.blur();
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setHi((h) => Math.min(h + 1, matches.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+    else if (e.key === 'Enter') { if (matches[hi]) pick(matches[hi].code); }
+    else if (e.key === 'Escape') { setOpen(false); setQuery(""); inputRef.current?.blur(); }
+    else if (e.key === 'Backspace' && !query && value) { onChange(null); }
+  };
+
+  return (
+    <SelectWrapper ref={wrapperRef} className={className}>
+      <PickerBox $width={width} $active={!!value} onClick={() => inputRef.current?.focus()}>
+        {value && <CountryFlag name={value} />}
+        <input
+          ref={inputRef}
+          type="text"
+          aria-label="Country"
+          role="combobox"
+          aria-expanded={open}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={selected ? selected.name : placeholder}
+          value={open ? query : (selected ? selected.name : "")}
+          onFocus={() => { setOpen(true); setHi(0); }}
+          onChange={(e) => { setQuery(e.target.value); setOpen(true); setHi(0); }}
+          onKeyDown={onKeyDown}
+        />
+        {value && (
+          <PickerClear type="button" aria-label="Clear country" onClick={(e) => { e.stopPropagation(); pick(null); }}>&times;</PickerClear>
+        )}
+      </PickerBox>
+      {open && (
+        <DropdownList role="listbox">
+          {matches.length === 0 ? (
+            <OptionItem as="div" style={{ color: 'var(--grey-light)', cursor: 'default' }}>No match</OptionItem>
+          ) : matches.map((o, i) => (
+            <OptionItem
+              key={o.code}
+              role="option"
+              aria-selected={o.code === value}
+              $selected={o.code === value || i === hi}
+              onMouseEnter={() => setHi(i)}
+              onMouseDown={(e) => { e.preventDefault(); pick(o.code); }}
+            >
+              <CountryFlag name={o.code} style={{ marginRight: 8 }} />
+              {o.name}
+              {o.count ? <PickerCount>{o.count}</PickerCount> : null}
+            </OptionItem>
+          ))}
+        </DropdownList>
+      )}
+    </SelectWrapper>
+  );
+}
+
 export const Input = styled.input`
   font-family: var(--font-mono);
   font-size: var(--text-xs);

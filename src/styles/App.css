@@ -7224,6 +7224,31 @@ a.neighbor-name:hover {
   justify-content: space-between;
 }
 
+/* One-line variant for table rows */
+.mrb--row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mrb--row .mrb-track {
+  flex: 1;
+  min-width: 32px;
+  height: 4px;
+  margin-bottom: 0;
+}
+
+.mrb--row .mrb-marker {
+  width: 8px;
+  height: 8px;
+  border-width: 1px;
+}
+
+.mrb--row .mrb-value {
+  font-size: var(--text-xxxs);
+  font-weight: normal;
+}
+
 .mrb-group {
   display: flex;
   flex-direction: column;

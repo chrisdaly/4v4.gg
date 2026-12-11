@@ -4,11 +4,11 @@ import { useHistory, useLocation } from "react-router-dom";
 import LadderRow from "../components/LadderRow";
 import PeonLoader from "../components/PeonLoader";
 import { PageLayout, PageHero } from "../components/PageLayout";
-import { Select, PlayerSearch, CountryFlag } from "../components/ui";
+import { Select, PlayerSearch, CountryPicker } from "../components/ui";
 import { gateway } from "../lib/params";
 import { fetchPlayerSessionData } from "../lib/utils";
 import { isSessionFresh, hoursSince } from "../lib/session";
-import { getPlayerProfile, getPlayerTimelineMerged, getLadder, getLadderCached, getLeagueDivisions } from "../lib/api";
+import { getPlayerProfile, getPlayerTimelinePoints, getLadder, getLadderCached, getLeagueDivisions } from "../lib/api";
 import { cache } from "../lib/cache";
 import useSeasons from "../lib/useSeasons";
 import useOngoingMatches from "../lib/useOngoingMatches";
@@ -153,7 +153,7 @@ const Ladder = () => {
 
     let cancelled = false;
     const isCancelled = () => cancelled;
-    const playerDataCacheKey = `ladderPlayerData:v2:${selectedLeague}:${selectedSeason}`;
+    const playerDataCacheKey = `ladderPlayerData:v3:${selectedLeague}:${selectedSeason}`;
 
     const fetchLadderData = async () => {
       // Check cache first for instant display
@@ -229,7 +229,7 @@ const Ladder = () => {
         // Fetch sparkline data using merged timeline (caches each race call)
         let sparkline = [];
         try {
-          sparkline = await getPlayerTimelineMerged(battleTag, season);
+          sparkline = await getPlayerTimelinePoints(battleTag, season);
         } catch (e) {
           // Silently fail - sparkline will just be empty
         }
@@ -397,7 +397,7 @@ const Ladder = () => {
     if (selectedLeague !== ALL_LEAGUES || selectedSeason === null || searchResults !== null) return;
     if (displayRankings.length === 0 || displayRankings.length > PLAYER_DATA_LIMIT) return;
     let cancelled = false;
-    const key = `ladderPlayerData:v2:all:${selectedSeason}:${countryFilter || ""}:${raceFilter ?? ""}`;
+    const key = `ladderPlayerData:v3:all:${selectedSeason}:${countryFilter || ""}:${raceFilter ?? ""}`;
     const cached = cache.get(key);
     if (cached) {
       setSparklineData((p) => ({ ...p, ...cached.sparklines }));
@@ -421,7 +421,7 @@ const Ladder = () => {
     const sparkline = sparklineData[battleTag];
     if (sparkline?.length >= 2) {
       const recent = sparkline.slice(-10);
-      return recent[recent.length - 1] - recent[0];
+      return recent[recent.length - 1].mmr - recent[0].mmr;
     }
     return 0;
   };
@@ -442,11 +442,6 @@ const Ladder = () => {
         aVal = (a.league ?? 0) * 10000 + a.rankNumber;
         bVal = (b.league ?? 0) * 10000 + b.rankNumber;
         break;
-      case "country": {
-        const c = (rowCountry(a) || "~").localeCompare(rowCountry(b) || "~");
-        if (c !== 0) return sortDirection === "asc" ? c : -c;
-        return (b.player?.mmr || 0) - (a.player?.mmr || 0);
-      }
       case "mmr":
         aVal = a.player?.mmr || 0;
         bVal = b.player?.mmr || 0;
@@ -531,23 +526,11 @@ const Ladder = () => {
           />
         </div>
         <div className="ladder-selectors">
-          <div className="ladder-filter">
-            {countryFilter && <CountryFlag name={countryFilter} className="ladder-filter-flag" />}
-            <Select
-              id="country-select"
-              aria-label="Country"
-              value={countryFilter || ""}
-              onChange={(e) => setCountryFilter(e.target.value || null)}
-              style={countryFilter ? { paddingLeft: "32px" } : undefined}
-            >
-              <option value="">All countries</option>
-              {countryOptions.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name}{c.count ? ` (${c.count})` : ""}
-                </option>
-              ))}
-            </Select>
-          </div>
+          <CountryPicker
+            options={countryOptions}
+            value={countryFilter}
+            onChange={setCountryFilter}
+          />
           <div className="ladder-filter">
             <Select
               id="race-select"
@@ -602,7 +585,7 @@ const Ladder = () => {
               <span className="stat-item">
                 {isFiltered ? `${displayRankings.length} of ${rankings.length}` : rankings.length} players
               </span>
-              {isAll && <span className="stat-item">all leagues</span>}
+              {isAll && isFiltered && <span className="stat-item">all leagues</span>}
               {!isAll && divisionCount > 1 && (
                 <span className="stat-item">Division {currentDivision.division} of {divisionCount}</span>
               )}
@@ -629,9 +612,7 @@ const Ladder = () => {
         <div className="ladder-table reveal" style={{ "--delay": "0.05s" }}>
           <div className="ladder-header-row">
             <div className={`col-rank sortable ${sortField === "rank" ? "active" : ""}`} onClick={() => handleSort("rank")}>Rank</div>
-            <div className={`col-race sortable ${sortField === "race" ? "active" : ""}`} onClick={() => handleSort("race")}>Race</div>
-            <div className={`col-country sortable ${sortField === "country" ? "active" : ""}`} onClick={() => handleSort("country")}>Country</div>
-            <div className="col-player">Player</div>
+            <div className={`col-player sortable ${sortField === "race" ? "active" : ""}`} onClick={() => handleSort("race")}>Player</div>
             <div className={`col-mmr sortable ${sortField === "mmr" ? "active" : ""}`} onClick={() => handleSort("mmr")}>MMR</div>
             <div className={`col-record sortable ${sortField === "games" ? "active" : ""}`} onClick={() => handleSort("games")}>Record</div>
             <div className={`col-winrate sortable ${sortField === "winrate" ? "active" : ""}`} onClick={() => handleSort("winrate")}>Win%</div>
@@ -657,7 +638,7 @@ const Ladder = () => {
                   <LadderRow
                     key={rank.id}
                     rank={rank}
-                    sparklineData={sparklineData[battleTag] || []}
+                    timeline={sparklineData[battleTag]}
                     session={sessionData[battleTag] || null}
                     detectedRace={detectedRaces[battleTag]}
                     twitch={twitchName || null}

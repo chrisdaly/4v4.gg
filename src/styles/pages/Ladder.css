@@ -71,7 +71,7 @@
 
 .ladder-header-row {
   display: grid;
-  grid-template-columns: 48px 44px 64px 1.5fr 0.7fr 0.9fr 0.6fr 1fr 0.8fr;
+  grid-template-columns: 48px 1.6fr 0.6fr 0.8fr 0.6fr 1fr 1.3fr;
   column-gap: 12px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--hairline-strong);
@@ -122,7 +122,7 @@
 
 .ladder-row {
   display: grid;
-  grid-template-columns: 48px 44px 64px 1.5fr 0.7fr 0.9fr 0.6fr 1fr 0.8fr;
+  grid-template-columns: 48px 1.6fr 0.6fr 0.8fr 0.6fr 1fr 1.3fr;
   column-gap: 12px;
   padding: 6px 16px;
   align-items: center;
@@ -349,7 +349,7 @@
 @media (max-width: 1024px) {
   .ladder-header-row,
   .ladder-row {
-    grid-template-columns: 60px 40px 60px 1fr 70px 90px 60px 100px;
+    grid-template-columns: 60px 1fr 70px 90px 60px 100px;
   }
 
   .col-form {
@@ -384,7 +384,7 @@
   /* Mobile: Rank, Player, MMR, Record, Win% - hide Session & Form */
   .ladder-header-row,
   .ladder-row {
-    grid-template-columns: 40px 28px 26px 1fr 60px 70px 50px;
+    grid-template-columns: 40px 1fr 60px 70px 50px;
     padding: 10px 12px;
   }
 
@@ -465,7 +465,7 @@
 @media (max-width: 480px) {
   .ladder-header-row,
   .ladder-row {
-    grid-template-columns: 24px 20px 20px 1fr 42px 64px 46px;
+    grid-template-columns: 24px 1fr 42px 64px 46px;
     column-gap: 6px;
     padding: 8px 8px;
   }
@@ -596,58 +596,62 @@ a.neighbor-name:hover {
   text-align: right;
 }
 
-/* Race and country columns: click to filter, click again to clear */
-.ladder-header-row .col-race,
-.ladder-header-row .col-country {
-  justify-content: center;
-}
-
-.col-race,
-.col-country {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
+/* Race icon and flag in the player cell: click to filter, click again to clear */
 .ladder-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 4px;
+  flex-shrink: 0;
+  padding: 2px;
   background: none;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  color: var(--grey-light);
-  font-family: var(--font-mono);
-  font-size: var(--text-xxs);
-  letter-spacing: 0.05em;
-  transition: border-color 0.15s, color 0.15s;
+  transition: border-color 0.15s, opacity 0.15s;
 }
 
 .ladder-chip:hover {
   border-color: var(--grey-mid);
-  color: #fff;
 }
 
 .ladder-chip.active {
   border-color: var(--gold);
-  color: var(--gold);
 }
 
-.ladder-filter {
-  position: relative;
+/* The flag is a quiet suffix to the name, not a headline */
+.ladder-flag-chip {
+  opacity: 0.7;
+}
+
+.ladder-flag-chip:hover,
+.ladder-flag-chip.active {
+  opacity: 1;
+}
+
+.col-player {
+  min-width: 0;
+}
+
+.col-player .player-name-link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.ladder-form {
   display: flex;
   align-items: center;
+  gap: var(--space-3);
+  width: 100%;
 }
 
-.ladder-filter-flag {
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
-  z-index: 1;
+.ladder-range {
+  flex: 1;
+  min-width: 0;
+}
+
+.ladder-spark {
+  flex-shrink: 0;
 }
 
 .ladder-title-filter {
@@ -663,16 +667,6 @@ a.neighbor-name:hover {
 }
 
 @media (max-width: 768px) {
-  .ladder-country-code,
-  .ladder-header-row .col-race,
-  .ladder-header-row .col-country {
-    font-size: 0;
-  }
-
-  .ladder-chip {
-    padding: 2px;
-  }
-
   .rank-league-icon {
     display: none;
   }

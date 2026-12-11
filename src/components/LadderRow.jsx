@@ -7,9 +7,10 @@ import { raceMapping, leagueTier, divisionLabel } from "../lib/constants";
 import { countryNameOf } from "../lib/chat/regions";
 import { Dot, CountryFlag } from "./ui";
 import MmrSparkline from "./MmrSparkline";
+import MmrRangeBar from "./MmrRangeBar";
 import { isSessionFresh, isIdle, formatAgo } from "../lib/session";
 
-const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStreaming, streamInfo, isLive, division, divisions, onCountryClick, onRaceClick, activeCountry, activeRace }) => {
+const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming, streamInfo, isLive, division, divisions, onCountryClick, onRaceClick, activeCountry, activeRace }) => {
   const { name, mmr, wins, losses, winrate, race: playerRace } = rank.player || {};
   const battleTag = rank.playersInfo?.[0]?.battleTag || rank.player?.playerIds?.[0]?.battleTag || "";
   // Use detected race from sparkline data (most accurate), then player.race, then calculatedRace
@@ -22,6 +23,13 @@ const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStrea
   // The filter matches the ladder's race, not the sparkline-detected one.
   const ladderRace = playerRace ?? info?.calculatedRace;
   const tier = division ? leagueTier(division.order) : null;
+  // Season low/peak over every game; the line shows the last 50, placed by
+  // time so it stops where the player stopped.
+  const points = timeline || [];
+  const formPoints = points.slice(-50);
+  const mmrs = points.map((p) => p.mmr).concat(mmr ? [mmr] : []);
+  const low = mmrs.length ? Math.min(...mmrs) : mmr;
+  const peak = mmrs.length ? Math.max(...mmrs) : mmr;
   const tierLabel = division ? divisionLabel(division, divisions) : "";
 
   const winratePercent = winrate ? Math.round(winrate * 10000) / 100 : 0;
@@ -38,7 +46,10 @@ const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStrea
         {tier && <img src={tier.icon} alt={tierLabel} title={tierLabel} className="rank-league-icon" />}
         <span className="rank-number">{rankNumber}</span>
       </div>
-      <div className="col-race">
+      <div className="col-player">
+        {/* Phones drop the Session column and squeeze the rank column, so
+            "in game" moves here as a dot (Ladder.css shows it ≤768px) */}
+        {isLive && <span className="ladder-live-dot" title="In game" />}
         {raceIcon && (
           <button
             type="button"
@@ -49,27 +60,19 @@ const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStrea
             <img src={raceIcon} alt="" className="player-race-icon" />
           </button>
         )}
-      </div>
-      <div className="col-country">
-        {countryCode && (
-          <button
-            type="button"
-            className={`ladder-chip ${activeCountry === countryCode ? "active" : ""}`}
-            title={activeCountry === countryCode ? "Show all countries" : `Show ${countryName} players`}
-            onClick={() => onCountryClick?.(countryCode)}
-          >
-            <CountryFlag name={countryCode} className="ladder-flag" />
-            <span className="ladder-country-code">{countryCode}</span>
-          </button>
-        )}
-      </div>
-      <div className="col-player">
-        {/* Phones drop the Session column and squeeze the rank column, so
-            "in game" moves here as a dot (Ladder.css shows it ≤768px) */}
-        {isLive && <span className="ladder-live-dot" title="In game" />}
         <Link to={`/player/${encodedBattleTag}`} className="player-name-link">
           {name}
         </Link>
+        {countryCode && (
+          <button
+            type="button"
+            className={`ladder-chip ladder-flag-chip ${activeCountry === countryCode ? "active" : ""}`}
+            title={activeCountry === countryCode ? "Show all countries" : `${countryName}: show players from here`}
+            onClick={() => onCountryClick?.(countryCode)}
+          >
+            <CountryFlag name={countryCode} />
+          </button>
+        )}
         {twitch && isStreaming && (
           <a
             href={`https://twitch.tv/${twitch}`}
@@ -130,8 +133,18 @@ const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStrea
         )}
       </div>
       <div className="col-form">
-        {sparklineData.length >= 2 ? (
-          <MmrSparkline data={sparklineData} maxPoints={50} width={80} height={18} />
+        {formPoints.length >= 2 ? (
+          <div className="ladder-form">
+            <MmrRangeBar detail="row" low={low} current={mmr} peak={peak} className="ladder-range" />
+            <MmrSparkline
+              data={formPoints.map((p) => p.mmr)}
+              times={formPoints.map((p) => p.t)}
+              end={Date.now()}
+              width={64}
+              height={18}
+              className="ladder-spark"
+            />
+          </div>
         ) : (
           <span className="col-empty">-</span>
         )}
