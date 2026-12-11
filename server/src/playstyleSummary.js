@@ -108,6 +108,7 @@ function parseObj(raw) {
  */
 export function buildsOf(rows) {
   const pairs = {};
+  const thirds = {}; // pair key -> { third hero id: games }
   const units = {};
   let of = 0;
   let expands = 0;
@@ -120,11 +121,15 @@ export function buildsOf(rows) {
       .filter((h) => h?.id)
       .map((h, i) => ({ id: h.id, start: heroStart(h), i }))
       .sort((a, b) => a.start - b.start || a.i - b.i)
-      .slice(0, 2)
+      .slice(0, 3)
       .map((h) => h.id);
     if (heroes.length) {
-      const key = heroes.join('+');
+      const key = heroes.slice(0, 2).join('+');
       pairs[key] = (pairs[key] || 0) + 1;
+      if (heroes[2]) {
+        thirds[key] = thirds[key] || {};
+        thirds[key][heroes[2]] = (thirds[key][heroes[2]] || 0) + 1;
+      }
     }
     for (const [id, n] of Object.entries(unitCounts || {})) {
       if (n > 0 && !WORKERS.has(id)) units[id] = (units[id] || 0) + 1;
@@ -135,7 +140,11 @@ export function buildsOf(rows) {
   const top = (obj, n) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n);
   return {
     of,
-    heroPairs: top(pairs, 3).map(([k, games]) => ({ ids: k.split('+'), games })),
+    // `third`: the hero most often taken third after this pair, and in how many games
+    heroPairs: top(pairs, 3).map(([k, games]) => {
+      const [third] = top(thirds[k] || {}, 1);
+      return { ids: k.split('+'), games, third: third ? { id: third[0], games: third[1] } : null };
+    }),
     units: top(units, 6).map(([id, games]) => ({ id, games })),
     expands,
   };

@@ -50,13 +50,14 @@ describe('builds', () => {
 
   it('counts hero pairs in pick order, units per game without workers, and expansions', () => {
     const rows = [
-      row([hero('Ulic', 400000), hero('Udea', 170000)], { uaco: 14, ugho: 7, ucry: 8 }, { unpl: 1, unp1: 1 }),
+      row([hero('Ulic', 400000), hero('Udea', 170000), hero('Udre', 700000)], { uaco: 14, ugho: 7, ucry: 8 }, { unpl: 1, unp1: 1 }),
       row([hero('Udea', 160000), hero('Ulic', 380000)], { uaco: 12, ugho: 9, ufro: 2 }, { unp1: 1 }),
       row([hero('Ekee', 150000), hero('Emoo', 300000)], { ewsp: 5, ehip: 6 }, { etol: 1 }),
     ];
     const b = buildsOf(rows);
     expect(b.of).toBe(3);
-    expect(b.heroPairs[0]).toEqual({ ids: ['Udea', 'Ulic'], games: 2 });
+    expect(b.heroPairs[0]).toEqual({ ids: ['Udea', 'Ulic'], games: 2, third: { id: 'Udre', games: 1 } });
+    expect(b.heroPairs[1].third).toBeNull();
     expect(b.units[0]).toEqual({ id: 'ugho', games: 2 });
     expect(b.units.map((u) => u.id)).not.toContain('uaco');
     expect(b.expands).toBe(2);

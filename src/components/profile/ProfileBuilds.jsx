@@ -39,7 +39,9 @@ function tagText(t) {
   if (t.key === "tavern") return { heroes: t.heroes, text: "Tavern first", sub: `${t.games} of ${t.of} games`, title: `Opens with ${t.heroes.map(heroName).join(", ")}` };
   if (t.key.startsWith("offmeta-")) return { heroes: [t.hero], text: `${heroName(t.hero)} first`, sub: `${t.games} of ${t.of} games`, title: `Off meta: ${t.raceShare}% of that race's games open with it ladder-wide` };
   if (t.key === "fast-t3") return { text: "Fast Tier 3", sub: mmss(t.value), title: `Tier 3 before 6:00 in ${t.games} of ${t.of} games` };
-  if (t.key === "base-raider") return { text: "Base raider", sub: `${t.units.map((u) => UNIT_PLURALS[u] || name(u)).join(" and ")}, ${t.games} of ${t.of} games`, title: "Raiders or Batriders are much of the army" };
+  if (t.key === "base-raider") return { text: "Base raider", sub: `${t.games} of ${t.of} games`, title: "Raiders a quarter or more of the army" };
+  if (t.key === "batmaster") return { text: "Batmaster", sub: `${t.games} of ${t.of} games`, title: "Batriders a quarter or more of the army" };
+  if (t.key === "fast-air") return { text: "Fast air", sub: `Tier 2 ${mmss(t.value)}`, title: `Fast tech into flyers: Tier 2 before barracks in ${t.games} of ${t.of} games` };
   if (t.key === "shredder") return { text: "Shredder", sub: `${t.games} of ${t.of} games`, title: "Goblin Shredder for wood: a macro habit that backs an expansion" };
   if (t.key === "unpredictable") return { text: "Unpredictable", sub: `${t.distinct} openers`, title: `No opener in more than ${t.topShare}% of games` };
   if (t.key === "casters") return { text: "Caster heavy", sub: `${t.armyShare}% of army`, title: "Priests, Sorceresses, Shamans, Druids, Necromancers and the like" };
@@ -118,6 +120,8 @@ export function BuildOrder({ lastBuild }) {
   );
 }
 const name = (id) => SHORT_NAMES[id] || id;
+// The usual third hero, when the pair takes one in at least half its games
+const third = (p) => (p.third && p.third.games / p.games >= 0.5 ? p.third : null);
 const heroImg = (id) => (HERO_IMAGES[id] ? `/heroes/${HERO_IMAGES[id]}.jpeg` : null);
 
 function Icon({ src, label }) {
@@ -150,9 +154,9 @@ export default function ProfileBuilds({ builds, compact = false }) {
           <span className="ps-label ps-label--row">{compact ? "Runs" : "Hero pairs"}</span>
           <span className="pbd-items">
             {pairs.map((p) => (
-              <span key={p.ids.join("+")} className="pbd-pair" title={`${p.ids.map(name).join(" + ")} in ${p.games} of ${builds.of} games`}>
-                {p.ids.map((id) => <Icon key={id} src={heroImg(id)} label={name(id)} />)}
-                <span className="pbd-pair-name">{p.ids.map(name).join(" + ")}</span>
+              <span key={p.ids.join("+")} className="pbd-pair" title={`${p.ids.map(name).join(" + ")} in ${p.games} of ${builds.of} games${third(p) ? `, then ${name(p.third.id)} in ${p.third.games}` : ""}`}>
+                {[...p.ids, ...(third(p) ? [p.third.id] : [])].map((id) => <Icon key={id} src={heroImg(id)} label={name(id)} />)}
+                <span className="pbd-pair-name">{[...p.ids, ...(third(p) ? [p.third.id] : [])].map(name).join(" + ")}</span>
                 <span className="pbd-pct">{pct(p.games, builds.of)}</span>
               </span>
             ))}
