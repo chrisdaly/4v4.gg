@@ -134,15 +134,20 @@ function Icon({ src, label }) {
  * `compact` is the preview card (one pair, four units); the tab shows more.
  * Spans throughout: the preview card is a button, which may hold no divs.
  */
-export default function ProfileBuilds({ builds, compact = false }) {
+// Tags the playstyle map already says: path and stance
+const SHEET_TAGS = new Set(["fast-tech", "fast-expand"]);
+
+export default function ProfileBuilds({ builds, compact = false, sheet = false }) {
   if (!builds || builds.of === 0) return null;
   const pairs = builds.heroPairs.slice(0, compact ? 1 : 3);
-  const units = builds.units.slice(0, compact ? 4 : 6);
+  // Beside the map the army row is the fighting army: neutral units such as the Shredder are left out
+  const units = builds.units.filter((u) => !sheet || !u.id.startsWith("n")).slice(0, compact ? 4 : 6);
+  const tags = sheet ? (builds.tags || []).filter((t) => !SHEET_TAGS.has(t.key)) : builds.tags;
   const timed = builds.timings?.games >= 3;
 
   return (
-    <span className={`pbd${compact ? " pbd--compact" : ""}`}>
-      <BuildTags tags={builds.tags} />
+    <span className={`pbd${compact ? " pbd--compact" : ""}${sheet ? " pbd--sheet" : ""}`}>
+      <BuildTags tags={tags} />
       {timed && !compact && (
         <span className="pbd-row pbd-row--line">
           <span className="ps-label ps-label--row">Timing</span>
@@ -176,13 +181,13 @@ export default function ProfileBuilds({ builds, compact = false }) {
           </span>
         </span>
       )}
-      <span className="pbd-row">
+      {!sheet && <span className="pbd-row">
         <span className="ps-label ps-label--row">Expands</span>
         <span className="pbd-expand">
           in {pct(builds.expands, builds.of)} of games
           {timed && builds.timings.expand != null && `, median ${mmss(builds.timings.expand)}`}
         </span>
-      </span>
+      </span>}
     </span>
   );
 }

@@ -2,6 +2,7 @@ import React from "react";
 import { Skeleton } from "../ui";
 import TransitionGlyph from "../replay-lab/TransitionGlyph";
 import ProfileBuilds from "./ProfileBuilds";
+import PlaystyleSheet, { SHEET_MIN_GAMES } from "./PlaystyleSheet";
 import { HERO_IMAGES, SHORT_NAMES } from "../replay-lab/PlaystyleReport";
 
 // Games together before a teammate or opponent counts in the preview. Lower
@@ -145,9 +146,13 @@ function FirstHeroes({ hero }) {
 function PlaystyleCard({ playstyle, battleTag, onOpen }) {
   const s = playstyle?.summary;
   const hero = s?.firstHero;
+  // Enough games on the main race: the path and stance map leads the card
+  const sheet = s?.sheet?.games >= SHEET_MIN_GAMES ? s.sheet : null;
   return (
     <Card label="Playstyle" onOpen={() => onOpen("playstyle")}>
-      {s ? (
+      {sheet ? (
+        <PlaystyleSheet sheet={sheet} />
+      ) : s ? (
         <span className="pv-style">
           <span className="pv-glyph">
             <TransitionGlyph
@@ -168,8 +173,12 @@ function PlaystyleCard({ playstyle, battleTag, onOpen }) {
       ) : (
         <Skeleton $w="120px" $h="120px" />
       )}
-      {s?.builds && <ProfileBuilds builds={s.builds} compact />}
-      {s && <span className="pv-foot">from {fmt(s.replayCount)} replays</span>}
+      {s?.builds && <ProfileBuilds builds={s.builds} compact sheet={!!sheet} />}
+      {sheet ? (
+        <span className="pv-foot">{sheet.race}, {sheet.games} recent games</span>
+      ) : (
+        s && <span className="pv-foot">from {fmt(s.replayCount)} replays</span>
+      )}
     </Card>
   );
 }
