@@ -1464,7 +1464,9 @@ export default function InvestigateTab() {
   // Sync URL → auto-search on mount / back-nav
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const qTag = params.get("q");
+    // ?player= is the Map tab's parameter; accept it here too so one link
+    // shape opens a player on any Truesight tab
+    const qTag = params.get("q") || params.get("player");
     if (qTag && qTag !== selectedTag) selectPlayer(qTag);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
