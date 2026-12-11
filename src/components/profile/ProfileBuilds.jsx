@@ -2,6 +2,103 @@ import React from "react";
 import { HERO_IMAGES, SHORT_NAMES, getUnitImage } from "../replay-lab/PlaystyleReport";
 
 const pct = (n, of) => `${Math.round((n / of) * 100)}%`;
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+
+// Names for the build-order strip. Ids not listed fall back to the id.
+const BUILDING_NAMES = {
+  htow: "Town Hall", hkee: "Keep", hcas: "Castle", halt: "Altar", hbar: "Barracks", hbla: "Blacksmith",
+  hars: "Sanctum", hlum: "Lumber Mill", hwtw: "Scout Tower", hatw: "Arcane Tower", hgtw: "Guard Tower",
+  hctw: "Cannon Tower", harm: "Workshop", hgra: "Aviary", hvlt: "Vault", hhou: "Farm",
+  ogre: "Great Hall", ostr: "Stronghold", ofrt: "Fortress", oalt: "Altar", obar: "Barracks", ofor: "War Mill",
+  osld: "Spirit Lodge", obea: "Beastiary", otrb: "Burrow", otto: "Tauren Totem", owtw: "Watch Tower", ovln: "Voodoo Lounge",
+  etol: "Tree of Life", etoa: "Tree of Ages", etoe: "Tree of Eternity", eate: "Altar", eaom: "Ancient of War",
+  eaow: "Ancient of Wind", eaoe: "Ancient of Lore", edob: "Hunter's Hall", emow: "Moon Well", etrp: "Protector",
+  eden: "Wonders", edos: "Chimaera Roost",
+  unpl: "Necropolis", unp1: "Halls of the Dead", unp2: "Black Citadel", uaod: "Altar", usep: "Crypt",
+  ugrv: "Graveyard", utod: "Temple", uslh: "Slaughterhouse", ubon: "Boneyard", utom: "Tomb", uzig: "Ziggurat",
+  uzg1: "Spirit Tower", uzg2: "Nerubian Tower", ugol: "Haunted Mine", usap: "Sacrificial Pit",
+};
+// Plural names for tag units; anything else uses the short name
+const UNIT_PLURALS = { unec: "Necromancers", umtw: "Meat Wagons", uban: "Banshees", ugar: "Gargoyles", uabo: "Abominations",
+  hmpr: "Priests", hsor: "Sorceresses", hspt: "Spell Breakers", hmtm: "Mortar Teams", hsie: "Siege Engines", hgry: "Gryphon Riders",
+  hdhw: "Dragonhawks", odoc: "Witch Doctors", ospm: "Spirit Walkers", ocat: "Demolishers", owyv: "Wind Riders", otau: "Tauren",
+  edry: "Dryads", edoc: "Druids of the Claw", edot: "Druids of the Talon", efdr: "Faerie Dragons", emtg: "Mountain Giants", ebal: "Glaive Throwers" };
+
+// A tag, as the relay sends it, in words
+function tagText(t) {
+  if (t.key === "fast-expand") return { text: "Fast expand", sub: mmss(t.value), title: `Expands before 5:00 in ${t.games} of ${t.of} games` };
+  if (t.key === "fast-tech") return { text: "Fast tech", sub: `Tier 2 ${mmss(t.value)}`, title: `Tier 2 before barracks in ${t.games} of ${t.of} games` };
+  if (t.kind === "rare") return { text: UNIT_PLURALS[t.unit] || name(t.unit), sub: `${t.armyShare}% of army`, title: `In ${t.raceShare}% of that race's games ladder-wide` };
+  return { text: t.label, sub: `${t.games} of ${t.of} games`, title: null };
+}
+
+export function BuildTags({ tags }) {
+  if (!tags?.length) return null;
+  return (
+    <span className="pbd-tags">
+      {tags.map((t) => {
+        const { text, sub, title } = tagText(t);
+        return (
+          <span key={t.key} className="pbd-tag" data-kind={t.kind} title={title || undefined}>
+            <b>{text}</b> {sub}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+// Median timings on a 0-10 minute line, the first five minutes shaded
+const AXIS = 600;
+function Timeline({ timings }) {
+  const marks = [
+    ["Rax", "Barracks", timings.barracks],
+    ["T2", "Tier 2", timings.tier2],
+    ["Exp", "Expansion", timings.expand],
+    ["T3", "Tier 3", timings.tier3],
+  ].filter(([, , s]) => s != null && s <= AXIS * 1.5);
+  if (marks.length === 0) return null;
+  const pos = (s) => Math.max(3, Math.min(97, (s / AXIS) * 100));
+  // Markers closer than this share a row badly: the later one drops below
+  const MIN_GAP = 11;
+  const placed = [...marks].sort((a, b) => a[2] - b[2]).map((m, i, all) => ({ m, lane: 0 }));
+  for (let i = 1; i < placed.length; i++) {
+    const prev = placed.slice(0, i).reverse().find((p) => p.lane === 0);
+    if (prev && pos(placed[i].m[2]) - pos(prev.m[2]) < MIN_GAP) placed[i].lane = 1;
+  }
+  const twoLanes = placed.some((p) => p.lane === 1);
+  return (
+    <span className="pbd-line" data-lanes={twoLanes ? "2" : "1"} role="img" aria-label={marks.map(([, n, s]) => `${n} ${mmss(s)}`).join(", ")}>
+      <span className="pbd-line-fast" />
+      {placed.map(({ m: [short, n, s], lane }) => (
+        <span key={short} className="pbd-mark" data-lane={lane} style={{ left: `${pos(s)}%` }} title={`${n}, median ${mmss(s)}`}>
+          <span className="pbd-mark-pill">{short} {mmss(s)}</span>
+        </span>
+      ))}
+      <span className="pbd-axis">
+        {[0, 120, 240, 300, 360, 480, 600].map((t) => (
+          <span key={t} style={{ left: `${(t / AXIS) * 100}%` }} data-fast={t === 300 ? "true" : undefined}>{mmss(t)}</span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
+/** The newest game's build order, for the Playstyle tab. */
+export function BuildOrder({ lastBuild }) {
+  if (!lastBuild?.order?.length) return null;
+  return (
+    <span className="pbd-order">
+      {lastBuild.order.map(([id, sec]) => (
+        <span key={id} className="pbd-order-item" data-key={["htow", "ogre", "etol", "unpl", "hkee", "ostr", "etoa", "unp1", "hcas", "ofrt", "etoe", "unp2"].includes(id) ? "true" : undefined}>
+          <Icon src={getUnitImage(id)} label={BUILDING_NAMES[id] || id} />
+          <span className="pbd-order-time">{mmss(sec)}</span>
+          <span className="pbd-order-name">{BUILDING_NAMES[id] || id}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
 const name = (id) => SHORT_NAMES[id] || id;
 const heroImg = (id) => (HERO_IMAGES[id] ? `/heroes/${HERO_IMAGES[id]}.jpeg` : null);
 
@@ -19,9 +116,17 @@ export default function ProfileBuilds({ builds, compact = false }) {
   if (!builds || builds.of === 0) return null;
   const pairs = builds.heroPairs.slice(0, compact ? 1 : 3);
   const units = builds.units.slice(0, compact ? 4 : 6);
+  const timed = builds.timings?.games >= 3;
 
   return (
     <span className={`pbd${compact ? " pbd--compact" : ""}`}>
+      <BuildTags tags={builds.tags} />
+      {timed && (
+        <span className="pbd-row pbd-row--line">
+          <span className="ps-label ps-label--row">Timing</span>
+          <Timeline timings={builds.timings} />
+        </span>
+      )}
       {pairs.length > 0 && (
         <span className="pbd-row">
           <span className="ps-label ps-label--row">{compact ? "Runs" : "Hero pairs"}</span>
@@ -53,6 +158,7 @@ export default function ProfileBuilds({ builds, compact = false }) {
         <span className="ps-label ps-label--row">Expands</span>
         <span className="pbd-expand">
           in {pct(builds.expands, builds.of)} of games
+          {timed && builds.timings.expand != null && `, median ${mmss(builds.timings.expand)}`}
         </span>
       </span>
     </span>

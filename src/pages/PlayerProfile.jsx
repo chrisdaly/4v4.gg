@@ -30,7 +30,7 @@ import ProfileBanner from "../components/profile/ProfileBanner";
 import ProfileStrip from "../components/profile/ProfileStrip";
 import ProfileTabs from "../components/profile/ProfileTabs";
 import ProfilePreviews from "../components/profile/ProfilePreviews";
-import ProfileBuilds from "../components/profile/ProfileBuilds";
+import ProfileBuilds, { BuildOrder } from "../components/profile/ProfileBuilds";
 import ScoutTab from "./replay-lab/ScoutTab";
 import PlayerCompare from "../components/PlayerCompare";
 import RecentConversations from "../components/RecentConversations";
@@ -1638,6 +1638,19 @@ const PlayerProfile = () => {
                 <span className="section-hint">from their last {playstyle.summary.builds.of} replays</span>
               </div>
               <ProfileBuilds builds={playstyle.summary.builds} />
+            </section>
+          )}
+          {playstyle?.summary?.builds?.lastBuild && (
+            <section className="activity-section pbd-section">
+              <div className="section-header">
+                <h2 className="section-title">Build order, last game</h2>
+                {playstyle.summary.builds.lastBuild.date && (
+                  <span className="section-hint">
+                    {new Date(playstyle.summary.builds.lastBuild.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                  </span>
+                )}
+              </div>
+              <BuildOrder lastBuild={playstyle.summary.builds.lastBuild} />
             </section>
           )}
           <ScoutTab initialPlayer={battleTag} embedded />

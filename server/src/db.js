@@ -5,6 +5,7 @@ import { dirname } from 'path';
 import config from './config.js';
 import { groupTransitionCounts } from './groupTransitions.js';
 import { PARSER_VERSION } from './replayParser.js';
+import { buildTimings } from './buildTags.js';
 
 let db;
 
@@ -512,6 +513,18 @@ export function initDb() {
       replay_id   INTEGER NOT NULL,
       player_id   INTEGER NOT NULL,
       transitions TEXT NOT NULL,
+      PRIMARY KEY (replay_id, player_id)
+    )
+  `);
+  // When each building was first ordered, per player per game, plus the units
+  // summary again. Small on purpose: build tags and the race baselines read
+  // this, never replay_player_actions, whose rows carry the click logs.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS replay_player_builds (
+      replay_id INTEGER NOT NULL,
+      player_id INTEGER NOT NULL,
+      timings   TEXT NOT NULL,
+      units     TEXT,
       PRIMARY KEY (replay_id, player_id)
     )
   `);
@@ -1949,6 +1962,56 @@ export function getReplayChat(replayId) {
   return db.prepare('SELECT * FROM replay_chat WHERE replay_id = ? ORDER BY time_ms ASC').all(replayId);
 }
 
+function saveBuildTimings(replayId, playerId, seq, units) {
+  db.prepare(`
+    INSERT OR REPLACE INTO replay_player_builds (replay_id, player_id, timings, units) VALUES (?, ?, ?, ?)
+  `).run(replayId, playerId, JSON.stringify(buildTimings(seq)), JSON.stringify(units || {}));
+}
+
+/** Replays at parser version 2+ (their click logs carry build orders) with no
+ *  build timings yet, after a cursor. Reads only the replays table. */
+export function getReplayIdsNeedingBuilds(afterId, limit) {
+  return db.prepare(`
+    SELECT r.id FROM replays r
+    WHERE r.id > ? AND r.parser_version >= 2
+      AND NOT EXISTS (SELECT 1 FROM replay_player_builds b WHERE b.replay_id = r.id)
+    ORDER BY r.id LIMIT ?
+  `).all(afterId, limit).map((r) => r.id);
+}
+
+/** The opening of each player's click log and their units, for a few replays. */
+export function getActionHeadsForReplays(replayIds) {
+  if (replayIds.length === 0) return [];
+  return db.prepare(`
+    SELECT replay_id, player_id, units_summary,
+           substr(full_action_sequence, 1, ${SEQUENCE_HEAD_CHARS}) AS full_action_sequence
+    FROM replay_player_actions WHERE replay_id IN (${replayIds.map(() => '?').join(',')})
+  `).all(...replayIds);
+}
+
+/** @param {Array<{replayId: number, playerId: number, timings: object, units: string}>} rows */
+export function setBuildTimings(rows) {
+  const stmt = db.prepare('INSERT OR REPLACE INTO replay_player_builds (replay_id, player_id, timings, units) VALUES (?, ?, ?, ?)');
+  db.transaction(() => { for (const r of rows) stmt.run(r.replayId, r.playerId, JSON.stringify(r.timings), r.units || '{}'); })();
+}
+
+/** A player's per-game build timings and units, newest first. */
+export function getPlayerBuildRows(battleTag, limit = 100) {
+  return db.prepare(`
+    SELECT b.timings, b.units, r.match_date
+    FROM replay_player_builds b
+    JOIN replay_players rp ON rp.replay_id = b.replay_id AND rp.player_id = b.player_id
+    JOIN replays r ON r.id = b.replay_id
+    WHERE rp.battle_tag = ?
+    ORDER BY b.replay_id DESC LIMIT ?
+  `).all(battleTag, limit);
+}
+
+/** Every game's units, for how common each unit is within its race. */
+export function getAllBuildUnits() {
+  return db.prepare('SELECT units FROM replay_player_builds WHERE units IS NOT NULL').all();
+}
+
 function saveGroupTransitions(replayId, playerId, seq) {
   db.prepare(`
     INSERT OR REPLACE INTO replay_group_transitions (replay_id, player_id, transitions) VALUES (?, ?, ?)
@@ -1981,6 +2044,7 @@ export function insertReplayPlayerActions(replayId, actions) {
         PARSER_VERSION
       );
       saveGroupTransitions(replayId, a.playerId, a.fullActionSequence);
+      saveBuildTimings(replayId, a.playerId, a.fullActionSequence, a.unitsSummary);
     }
     stampReplayVersion(replayId);
   });
