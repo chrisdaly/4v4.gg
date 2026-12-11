@@ -1583,6 +1583,15 @@
   color: #dfe3ea;
 }
 
+a.pb-country {
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+a.pb-country:hover {
+  color: var(--gold);
+}
+
 .pb-flag {
   width: 24px;
   height: auto;

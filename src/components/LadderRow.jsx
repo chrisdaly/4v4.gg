@@ -3,18 +3,26 @@ import { Link } from "react-router-dom";
 import { GiCrossedSwords } from "react-icons/gi";
 import { FaTwitch } from "react-icons/fa";
 
-import { raceMapping } from "../lib/constants";
-import { Dot } from "./ui";
+import { raceMapping, leagueTier, divisionLabel } from "../lib/constants";
+import { countryNameOf } from "../lib/chat/regions";
+import { Dot, CountryFlag } from "./ui";
 import MmrSparkline from "./MmrSparkline";
 import { isSessionFresh, isIdle, formatAgo } from "../lib/session";
 
-const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStreaming, streamInfo, isLive }) => {
+const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStreaming, streamInfo, isLive, division, divisions, onCountryClick, onRaceClick, activeCountry, activeRace }) => {
   const { name, mmr, wins, losses, winrate, race: playerRace } = rank.player || {};
   const battleTag = rank.playersInfo?.[0]?.battleTag || rank.player?.playerIds?.[0]?.battleTag || "";
   // Use detected race from sparkline data (most accurate), then player.race, then calculatedRace
   const race = detectedRace ?? playerRace ?? rank.playersInfo?.[0]?.calculatedRace;
   const raceIcon = raceMapping[race];
   const rankNumber = rank.rankNumber;
+  const info = rank.playersInfo?.[0];
+  const countryCode = (info?.countryCode || info?.location || "").toUpperCase();
+  const countryName = countryNameOf(countryCode);
+  // The filter matches the ladder's race, not the sparkline-detected one.
+  const ladderRace = playerRace ?? info?.calculatedRace;
+  const tier = division ? leagueTier(division.order) : null;
+  const tierLabel = division ? divisionLabel(division, divisions) : "";
 
   const winratePercent = winrate ? Math.round(winrate * 10000) / 100 : 0;
   const encodedBattleTag = battleTag.replace("#", "%23");
@@ -27,13 +35,38 @@ const LadderRow = ({ rank, sparklineData, session, detectedRace, twitch, isStrea
     <div className={`ladder-row ${isLive ? "is-live" : ""} ${rank.rankNumber <= 3 ? "podium" : ""} ${idle ? "is-idle" : ""}`}>
       <div className="col-rank">
         {isLive && <GiCrossedSwords className="in-game-icon" />}
+        {tier && <img src={tier.icon} alt={tierLabel} title={tierLabel} className="rank-league-icon" />}
         <span className="rank-number">{rankNumber}</span>
+      </div>
+      <div className="col-race">
+        {raceIcon && (
+          <button
+            type="button"
+            className={`ladder-chip ${activeRace === ladderRace ? "active" : ""}`}
+            title={activeRace === ladderRace ? "Show all races" : "Show only this race"}
+            onClick={() => onRaceClick?.(ladderRace)}
+          >
+            <img src={raceIcon} alt="" className="player-race-icon" />
+          </button>
+        )}
+      </div>
+      <div className="col-country">
+        {countryCode && (
+          <button
+            type="button"
+            className={`ladder-chip ${activeCountry === countryCode ? "active" : ""}`}
+            title={activeCountry === countryCode ? "Show all countries" : `Show ${countryName} players`}
+            onClick={() => onCountryClick?.(countryCode)}
+          >
+            <CountryFlag name={countryCode} className="ladder-flag" />
+            <span className="ladder-country-code">{countryCode}</span>
+          </button>
+        )}
       </div>
       <div className="col-player">
         {/* Phones drop the Session column and squeeze the rank column, so
             "in game" moves here as a dot (Ladder.css shows it ≤768px) */}
         {isLive && <span className="ladder-live-dot" title="In game" />}
-        <img src={raceIcon} alt="" className="player-race-icon" />
         <Link to={`/player/${encodedBattleTag}`} className="player-name-link">
           {name}
         </Link>

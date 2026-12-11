@@ -130,10 +130,14 @@ export default function ProfileBanner({
             <LinkedAccounts linked={linkedAccounts} />
             <div className="pb-meta">
               {country && (
-                <span className="pb-country">
+                <Link
+                  to={`/ladder?country=${country.toUpperCase()}`}
+                  className="pb-country"
+                  title={`Ladder players from ${countryName(country)}`}
+                >
                   <CountryFlag name={country.toLowerCase()} className="pb-flag" />
                   {countryName(country)}
-                </span>
+                </Link>
               )}
               {lastSeen && (
                 <span className="pb-seen">

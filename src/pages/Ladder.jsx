@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { useHistory, useLocation } from "react-router-dom";
 
 import LadderRow from "../components/LadderRow";
 import PeonLoader from "../components/PeonLoader";
 import { PageLayout, PageHero } from "../components/PageLayout";
-import { Select, PlayerSearch } from "../components/ui";
+import { Select, PlayerSearch, CountryFlag } from "../components/ui";
 import { gateway } from "../lib/params";
 import { fetchPlayerSessionData } from "../lib/utils";
 import { isSessionFresh, hoursSince } from "../lib/session";
@@ -13,6 +14,7 @@ import useSeasons from "../lib/useSeasons";
 import useOngoingMatches from "../lib/useOngoingMatches";
 import { getLiveStreamers } from "../lib/twitchService";
 import { leagueTier, divisionLabel, DEFAULT_LEAGUE_DIVISIONS } from "../lib/constants";
+import { countryNameOf } from "../lib/chat/regions";
 import "../styles/pages/Ladder.css";
 
 // Initialize rankings from cache for instant UI on navigation
@@ -21,10 +23,51 @@ const getInitialRankings = (leagueId, seasonId) => {
   return getLadderCached(leagueId, seasonId) || [];
 };
 
+// League select value for "every division of the season at once".
+const ALL_LEAGUES = -1;
+
+export const RACE_OPTIONS = [
+  { id: 1, name: "Human" },
+  { id: 2, name: "Orc" },
+  { id: 4, name: "Night Elf" },
+  { id: 8, name: "Undead" },
+  { id: 0, name: "Random" },
+];
+
+// Above this many rows, skip the per-player sparkline/session/profile
+// fetches (three calls each) in all-leagues mode.
+const PLAYER_DATA_LIMIT = 120;
+
+// Chosen flag first, else W3C's auto-detected connection country.
+export const rowCountry = (rank) => {
+  const info = rank.playersInfo?.[0];
+  return (info?.countryCode || info?.location || "").toUpperCase() || null;
+};
+
+export const rowRace = (rank) => rank.player?.race ?? rank.playersInfo?.[0]?.calculatedRace ?? null;
+
+const readFilters = (search) => {
+  const q = new URLSearchParams(search);
+  const race = q.get("race");
+  const league = q.get("league");
+  const country = (q.get("country") || "").toUpperCase() || null;
+  const hasRace = race !== null && race !== "" && !Number.isNaN(+race);
+  let leagueId = 0;
+  if (league === "all") leagueId = ALL_LEAGUES;
+  else if (league !== null && !Number.isNaN(+league)) leagueId = +league;
+  // A country or race link with no league scans the whole ladder.
+  else if (country || hasRace) leagueId = ALL_LEAGUES;
+  return { country, race: hasRace ? +race : null, league: leagueId };
+};
+
 const Ladder = () => {
-  // Try to get initial season from cache or use default
+  const history = useHistory();
+  const location = useLocation();
+  const initialFilters = useMemo(() => readFilters(location.search), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [selectedSeason, setSelectedSeason] = useState(null);
-  const [selectedLeague, setSelectedLeague] = useState(0);
+  const [selectedLeague, setSelectedLeague] = useState(initialFilters.league);
+  const [countryFilter, setCountryFilter] = useState(initialFilters.country);
+  const [raceFilter, setRaceFilter] = useState(initialFilters.race);
   const [divisions, setDivisions] = useState(DEFAULT_LEAGUE_DIVISIONS);
   const { seasons: availableSeasons, currentSeason } = useSeasons();
 
@@ -36,7 +79,7 @@ const Ladder = () => {
     getLeagueDivisions(selectedSeason).then((list) => {
       if (cancelled) return;
       setDivisions(list);
-      setSelectedLeague((id) => (list.some((d) => d.id === id) ? id : 0));
+      setSelectedLeague((id) => (id === ALL_LEAGUES || list.some((d) => d.id === id) ? id : 0));
     });
     return () => { cancelled = true; };
   }, [selectedSeason]);
@@ -61,6 +104,7 @@ const Ladder = () => {
     setSelectedSeason(currentSeason);
 
     // Check if we have cached rankings for instant display
+    if (initialFilters.league !== 0) return;
     const cachedRankings = getLadderCached(0, currentSeason);
     if (cachedRankings) {
       setRankings(cachedRankings);
@@ -113,7 +157,7 @@ const Ladder = () => {
 
     const fetchLadderData = async () => {
       // Check cache first for instant display
-      const cachedRankings = getLadderCached(selectedLeague, selectedSeason);
+      const cachedRankings = selectedLeague === ALL_LEAGUES ? null : getLadderCached(selectedLeague, selectedSeason);
       const cachedPlayerData = cache.get(playerDataCacheKey);
 
       if (cachedRankings && cachedRankings.length > 0) {
@@ -136,6 +180,13 @@ const Ladder = () => {
       }
 
       try {
+        if (selectedLeague === ALL_LEAGUES) {
+          const lists = await Promise.all(divisions.map((d) => getLadder(d.id, selectedSeason)));
+          if (cancelled) return;
+          setRankings(lists.flatMap((l) => (Array.isArray(l) ? l : [])));
+          // Player data for the filtered rows is fetched by its own effect.
+          return;
+        }
         const result = await getLadder(selectedLeague, selectedSeason);
         if (cancelled) return;
         setRankings(result);
@@ -153,7 +204,7 @@ const Ladder = () => {
     fetchLadderData();
 
     return () => { cancelled = true; };
-  }, [selectedSeason, selectedLeague]);
+  }, [selectedSeason, selectedLeague, selectedLeague === ALL_LEAGUES ? divisions : null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Batch fetch sparklines and session data for all players
   // Now uses cached API layer to avoid redundant calls
@@ -279,6 +330,37 @@ const Ladder = () => {
     return () => clearTimeout(timeoutId);
   }, [searchQuery, selectedSeason]);
 
+  // Filters live in the URL so a filtered ladder can be linked
+  // (profile flags link to /ladder?country=XX).
+  useEffect(() => {
+    const q = new URLSearchParams();
+    if (countryFilter) q.set("country", countryFilter);
+    if (raceFilter !== null) q.set("race", String(raceFilter));
+    if (selectedLeague === ALL_LEAGUES) {
+      if (!countryFilter && raceFilter === null) q.set("league", "all");
+    } else if (selectedLeague !== 0 || countryFilter || raceFilter !== null) {
+      q.set("league", String(selectedLeague));
+    }
+    const next = q.toString() ? `?${q}` : "";
+    if (next !== location.search) history.replace({ pathname: location.pathname, search: next });
+  }, [countryFilter, raceFilter, selectedLeague]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Clicking a flag shows that country across every league; clicking the
+  // active flag clears it. A race click filters the current view.
+  const handleCountryClick = useCallback((code) => {
+    setCountryFilter((cur) => {
+      if (cur === code) return null;
+      setSelectedLeague(ALL_LEAGUES);
+      return code;
+    });
+    setSearchQuery("");
+    setSearchResults(null);
+  }, []);
+
+  const handleRaceClick = useCallback((race) => {
+    setRaceFilter((cur) => (cur === race ? null : race));
+  }, []);
+
   const handleSort = (field) => {
     if (sortField === field) {
       setSortDirection(sortDirection === "asc" ? "desc" : "asc");
@@ -290,7 +372,43 @@ const Ladder = () => {
   };
 
   // Use search results if searching, otherwise use current league rankings
-  const displayRankings = searchResults !== null ? searchResults : rankings;
+  const unfilteredRankings = searchResults !== null ? searchResults : rankings;
+  const displayRankings = useMemo(() => unfilteredRankings.filter((r) =>
+    (!countryFilter || rowCountry(r) === countryFilter) &&
+    (raceFilter === null || rowRace(r) === raceFilter)
+  ), [unfilteredRankings, countryFilter, raceFilter]);
+
+  // Countries in the loaded rows, most players first. The active filter
+  // stays listed even when the current view has none of them.
+  const countryOptions = useMemo(() => {
+    const counts = new Map();
+    unfilteredRankings.forEach((r) => {
+      const code = rowCountry(r);
+      if (!code) return;
+      const prev = counts.get(code);
+      counts.set(code, { code, name: countryNameOf(code), count: (prev?.count || 0) + 1 });
+    });
+    if (countryFilter && !counts.has(countryFilter)) counts.set(countryFilter, { code: countryFilter, name: countryNameOf(countryFilter), count: 0 });
+    return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }, [unfilteredRankings, countryFilter]);
+
+  // In all-leagues mode, fetch sparklines/sessions for the filtered rows only.
+  useEffect(() => {
+    if (selectedLeague !== ALL_LEAGUES || selectedSeason === null || searchResults !== null) return;
+    if (displayRankings.length === 0 || displayRankings.length > PLAYER_DATA_LIMIT) return;
+    let cancelled = false;
+    const key = `ladderPlayerData:v2:all:${selectedSeason}:${countryFilter || ""}:${raceFilter ?? ""}`;
+    const cached = cache.get(key);
+    if (cached) {
+      setSparklineData((p) => ({ ...p, ...cached.sparklines }));
+      setSessionData((p) => ({ ...p, ...cached.sessions }));
+      setDetectedRaces((p) => ({ ...p, ...cached.races }));
+      setTwitchLinks((p) => ({ ...p, ...cached.twitch }));
+      return;
+    }
+    fetchPlayerData(displayRankings, selectedSeason, key, () => cancelled);
+    return () => { cancelled = true; };
+  }, [displayRankings, selectedLeague, selectedSeason]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Helper to calculate momentum (session MMR change or sparkline trend)
   const getMomentum = (rank) => {
@@ -320,9 +438,15 @@ const Ladder = () => {
 
     switch (sortField) {
       case "rank":
-        aVal = a.rankNumber;
-        bVal = b.rankNumber;
+        // Across leagues, rank means league first, then place in it.
+        aVal = (a.league ?? 0) * 10000 + a.rankNumber;
+        bVal = (b.league ?? 0) * 10000 + b.rankNumber;
         break;
+      case "country": {
+        const c = (rowCountry(a) || "~").localeCompare(rowCountry(b) || "~");
+        if (c !== 0) return sortDirection === "asc" ? c : -c;
+        return (b.player?.mmr || 0) - (a.player?.mmr || 0);
+      }
       case "mmr":
         aVal = a.player?.mmr || 0;
         bVal = b.player?.mmr || 0;
@@ -382,14 +506,21 @@ const Ladder = () => {
     return battleTag && ongoingPlayers.has(battleTag.toLowerCase());
   }).length, [rankings, ongoingPlayers]);
 
+  const isAll = selectedLeague === ALL_LEAGUES;
+  const isFiltered = countryFilter !== null || raceFilter !== null;
   const currentDivision = divisions.find((d) => d.id === selectedLeague) || divisions[0];
-  const currentLeague = leagueTier(currentDivision?.order);
+  const currentLeague = isAll ? null : leagueTier(currentDivision?.order);
+  const countryName = countryOptions.find((c) => c.code === countryFilter)?.name;
+  const raceName = RACE_OPTIONS.find((r) => r.id === raceFilter)?.name;
+  const filterTitle = [countryName, raceName].filter(Boolean).join(" ");
+  // W3C rows say leagueOrder 0 everywhere; `league` is the division id.
+  const divisionById = useMemo(() => new Map(divisions.map((d) => [d.id, d])), [divisions]);
   const divisionCount = divisions.filter((d) => d.order === currentDivision?.order).length;
 
   const ladderHeader = (
     <>
       <PageHero
-        title={searchResults !== null ? "Search Results" : (<>{currentLeague?.icon && <img src={currentLeague.icon} alt="" className="ladder-title-icon" />}{currentLeague?.name}</>)}
+        title={searchResults !== null ? "Search Results" : isAll ? (filterTitle || "All Leagues") : (<>{currentLeague?.icon && <img src={currentLeague.icon} alt="" className="ladder-title-icon" />}{currentLeague?.name}{filterTitle && <span className="ladder-title-filter">{filterTitle}</span>}</>)}
         actions={<div className="ladder-controls-row">
         <div className="ladder-search">
           <PlayerSearch
@@ -400,15 +531,46 @@ const Ladder = () => {
           />
         </div>
         <div className="ladder-selectors">
+          <div className="ladder-filter">
+            {countryFilter && <CountryFlag name={countryFilter} className="ladder-filter-flag" />}
+            <Select
+              id="country-select"
+              aria-label="Country"
+              value={countryFilter || ""}
+              onChange={(e) => setCountryFilter(e.target.value || null)}
+              style={countryFilter ? { paddingLeft: "32px" } : undefined}
+            >
+              <option value="">All countries</option>
+              {countryOptions.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}{c.count ? ` (${c.count})` : ""}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="ladder-filter">
+            <Select
+              id="race-select"
+              aria-label="Race"
+              value={raceFilter === null ? "" : raceFilter}
+              onChange={(e) => setRaceFilter(e.target.value === "" ? null : +e.target.value)}
+            >
+              <option value="">All races</option>
+              {RACE_OPTIONS.map((r) => (
+                <option key={r.id} value={r.id}>{r.name}</option>
+              ))}
+            </Select>
+          </div>
           <div className="league-selector">
-            <img src={currentLeague?.icon} alt="" className="league-icon" />
+            {!isAll && <img src={currentLeague?.icon} alt="" className="league-icon" />}
             <Select
               id="league-select"
               value={selectedLeague}
               onChange={handleLeagueChange}
               disabled={searchResults !== null}
-              style={{ paddingLeft: '34px' }}
+              style={isAll ? undefined : { paddingLeft: '34px' }}
             >
+              <option value={ALL_LEAGUES}>All leagues</option>
               {divisions.map((division) => (
                 <option key={division.id} value={division.id}>
                   {divisionLabel(division, divisions)}
@@ -434,11 +596,14 @@ const Ladder = () => {
       >
         <div className="page-stats">
           {searchResults !== null ? (
-            <span className="stat-item">{searchResults.length} players found</span>
+            <span className="stat-item">{displayRankings.length} players found</span>
           ) : (
             <>
-              <span className="stat-item">{rankings.length} players</span>
-              {divisionCount > 1 && (
+              <span className="stat-item">
+                {isFiltered ? `${displayRankings.length} of ${rankings.length}` : rankings.length} players
+              </span>
+              {isAll && <span className="stat-item">all leagues</span>}
+              {!isAll && divisionCount > 1 && (
                 <span className="stat-item">Division {currentDivision.division} of {divisionCount}</span>
               )}
               {inGameCount > 0 && (
@@ -464,7 +629,9 @@ const Ladder = () => {
         <div className="ladder-table reveal" style={{ "--delay": "0.05s" }}>
           <div className="ladder-header-row">
             <div className={`col-rank sortable ${sortField === "rank" ? "active" : ""}`} onClick={() => handleSort("rank")}>Rank</div>
-            <div className={`col-player sortable ${sortField === "race" ? "active" : ""}`} onClick={() => handleSort("race")}>Player</div>
+            <div className={`col-race sortable ${sortField === "race" ? "active" : ""}`} onClick={() => handleSort("race")}>Race</div>
+            <div className={`col-country sortable ${sortField === "country" ? "active" : ""}`} onClick={() => handleSort("country")}>Country</div>
+            <div className="col-player">Player</div>
             <div className={`col-mmr sortable ${sortField === "mmr" ? "active" : ""}`} onClick={() => handleSort("mmr")}>MMR</div>
             <div className={`col-record sortable ${sortField === "games" ? "active" : ""}`} onClick={() => handleSort("games")}>Record</div>
             <div className={`col-winrate sortable ${sortField === "winrate" ? "active" : ""}`} onClick={() => handleSort("winrate")}>Win%</div>
@@ -476,7 +643,7 @@ const Ladder = () => {
               <div className="ladder-no-results">
                 {searchResults !== null
                   ? `No players found matching "${searchQuery}"`
-                  : "No players in this league"}
+                  : isFiltered ? "No players match these filters" : "No players in this league"}
               </div>
             ) : (
               sortedRankings.map((rank) => {
@@ -497,6 +664,12 @@ const Ladder = () => {
                     isStreaming={isStreaming}
                     streamInfo={streamInfo}
                     isLive={isLive}
+                    division={isAll || searchResults !== null ? divisionById.get(rank.league) : null}
+                    divisions={divisions}
+                    onCountryClick={handleCountryClick}
+                    onRaceClick={handleRaceClick}
+                    activeCountry={countryFilter}
+                    activeRace={raceFilter}
                   />
                 );
               })
