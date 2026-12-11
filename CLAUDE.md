@@ -113,6 +113,15 @@ All design tokens (colors, fonts, spacing, etc.) are defined in `design-tokens.j
 
 **Validate consistency:** `npm run validate-tokens` - Checks that App.css matches design-tokens.js
 
+### Pages outside the app (artifacts, demos, mockups)
+
+The same design system applies to anything made about 4v4.gg that is not app code: claude.ai artifacts, demo boards, design canvases, decks, screenshots boards. Do not pick generic fonts or palettes for these.
+
+- Fonts: Friz Quadrata for headings, Inconsolata for text and numbers, Libre Baskerville for body serif. Friz is not on Google Fonts: embed `src/assets/fonts/friz-quadrata-std-bold-587034a220f9f-webfont.woff` as a `data:font/woff;base64,...` `@font-face` (artifact pages block other font hosts). Inconsolata and Libre Baskerville load from Google Fonts.
+- Colours: copy the values from the tokens in `src/styles/App.css` (`--gold`, `--parchment`, `--surface-*`, `--grey-*` and so on) into the page's own `:root`; dark navy ground, gold for the brand and active states.
+- Patterns: follow Usage Patterns below (player names in Friz on parchment, labels as uppercase mono, wins green, losses red).
+- When showing real UI, prefer screenshots of the app itself (dev server or production) over re-drawing it.
+
 ### Quick Reference
 
 | Category | Tokens |
