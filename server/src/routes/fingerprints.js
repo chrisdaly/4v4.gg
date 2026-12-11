@@ -13,6 +13,10 @@ import {
   getActionHeadsForReplays,
   setBuildTimings,
   getPlayerBuildRows,
+  getReplayIdsNeedingFirstHero,
+  getHeroesForReplays,
+  setFirstHeroes,
+  getAllFirstHeroes,
   getAllBuildUnits,
   getLinkedAccounts,
   setValidationPairPublic,
@@ -94,7 +98,7 @@ import { usualCountries, startCountryBackfill, countryBackfillStatus } from '../
 import { importPlayerMatches, importPlayerMatchesBulk, enqueueImport } from '../replayImporter.js';
 import { requireApiKey } from '../middleware/auth.js';
 import { createStampedCache, stampKey, firstHeroOf, buildsOf } from '../playstyleSummary.js';
-import { buildTimings, buildTags, unitBaseline } from '../buildTags.js';
+import { buildTimings, buildTags, unitBaseline, firstHeroId, raceOf, heroBaseline } from '../buildTags.js';
 
 const router = Router();
 
@@ -735,6 +739,11 @@ router.get('/profile/:battleTag/summary', (req, res) => {
         timed,
         units: rows.map((r) => tryParse(r.units_summary) || {}),
         baseline: getUnitBaseline(),
+        openers: rows.map((r) => {
+          const hero = firstHeroId(tryParse(r.heroes));
+          return { hero, race: raceOf(tryParse(r.units_summary), hero) };
+        }),
+        heroShare: getHeroBaseline(),
       });
       // The newest game with timings, as a build order for the Playstyle tab
       const last = timedRows.find((r) => Object.keys(tryParse(r.timings) || {}).length > 0);
@@ -1217,7 +1226,40 @@ async function backfillBuildTimings() {
     buildsBackfill.finishedAt = Date.now();
   }
 }
-if (isMainThread) setTimeout(() => { backfillBuildTimings(); }, 3 * 60 * 1000).unref?.();
+// First heroes for builds rows written before the first_hero column. Reads
+// only the heroes column, by replay id, a few replays at a time.
+const HEROES_DONE_FILE = join(dirname(config.DB_PATH), 'first-hero-backfill.done');
+let heroesBackfillRunning = false;
+async function backfillFirstHeroes() {
+  if (heroesBackfillRunning || existsSync(HEROES_DONE_FILE)) return;
+  heroesBackfillRunning = true;
+  let cursor = 0;
+  let done = 0;
+  try {
+    for (;;) {
+      const ids = getReplayIdsNeedingFirstHero(cursor, 10);
+      if (ids.length === 0) break;
+      setFirstHeroes(getHeroesForReplays(ids).map((r) => ({
+        replayId: r.replay_id, playerId: r.player_id, hero: firstHeroId(tryParse(r.heroes)),
+      })));
+      cursor = ids[ids.length - 1];
+      done += ids.length;
+      await new Promise(r => setTimeout(r, BUILDS_GAP_MS));
+    }
+    console.log(`[builds] first heroes filled for ${done} replays`);
+    heroBaselineCache.at = 0;
+    buildsVersion += 1;
+    writeFileSync(HEROES_DONE_FILE, new Date().toISOString());
+  } catch (err) {
+    console.warn('[builds] first-hero backfill stopped:', err.message);
+  } finally {
+    heroesBackfillRunning = false;
+  }
+}
+
+if (isMainThread) {
+  setTimeout(async () => { await backfillBuildTimings(); await backfillFirstHeroes(); }, 3 * 60 * 1000).unref?.();
+}
 
 // How common each unit is within its race, for the "unusual unit" tag.
 // Every game's units from the small builds table; rebuilt every few hours.
@@ -1228,6 +1270,18 @@ function getUnitBaseline() {
     unitBaselineCache = { at: Date.now(), share: unitBaseline(getAllBuildUnits().map((r) => tryParse(r.units) || {})) };
   }
   return unitBaselineCache.share;
+}
+
+// How common each first hero is within its race, for the "off meta" tag
+let heroBaselineCache = { at: 0, share: {} };
+function getHeroBaseline() {
+  if (Date.now() - heroBaselineCache.at > BASELINE_TTL) {
+    heroBaselineCache = {
+      at: Date.now(),
+      share: heroBaseline(getAllFirstHeroes().map((r) => ({ hero: r.first_hero, race: raceOf(tryParse(r.units), r.first_hero) }))),
+    };
+  }
+  return heroBaselineCache.share;
 }
 
 function loadGalleryFromDisk() {

@@ -5,7 +5,7 @@ import { dirname } from 'path';
 import config from './config.js';
 import { groupTransitionCounts } from './groupTransitions.js';
 import { PARSER_VERSION } from './replayParser.js';
-import { buildTimings } from './buildTags.js';
+import { buildTimings, firstHeroId } from './buildTags.js';
 
 let db;
 
@@ -528,6 +528,8 @@ export function initDb() {
       PRIMARY KEY (replay_id, player_id)
     )
   `);
+  // The hero taken first: '' when none, NULL until the hero backfill reads it
+  tryAddColumn(`ALTER TABLE replay_player_builds ADD COLUMN first_hero TEXT`);
 
   // Migration: add embedding column for nanoGPT embeddings
   tryAddColumn(`ALTER TABLE player_fingerprints ADD COLUMN embedding TEXT`);
@@ -1962,10 +1964,10 @@ export function getReplayChat(replayId) {
   return db.prepare('SELECT * FROM replay_chat WHERE replay_id = ? ORDER BY time_ms ASC').all(replayId);
 }
 
-function saveBuildTimings(replayId, playerId, seq, units) {
+function saveBuildTimings(replayId, playerId, seq, units, heroes) {
   db.prepare(`
-    INSERT OR REPLACE INTO replay_player_builds (replay_id, player_id, timings, units) VALUES (?, ?, ?, ?)
-  `).run(replayId, playerId, JSON.stringify(buildTimings(seq)), JSON.stringify(units || {}));
+    INSERT OR REPLACE INTO replay_player_builds (replay_id, player_id, timings, units, first_hero) VALUES (?, ?, ?, ?, ?)
+  `).run(replayId, playerId, JSON.stringify(buildTimings(seq)), JSON.stringify(units || {}), firstHeroId(heroes) || '');
 }
 
 /** Replays at parser version 2+ (their click logs carry build orders) with no
@@ -2007,6 +2009,34 @@ export function getPlayerBuildRows(battleTag, limit = 100) {
   `).all(battleTag, limit);
 }
 
+/** Builds rows whose first hero is not read yet, as replay ids after a cursor. */
+export function getReplayIdsNeedingFirstHero(afterId, limit) {
+  return db.prepare(`
+    SELECT DISTINCT replay_id AS id FROM replay_player_builds
+    WHERE replay_id > ? AND first_hero IS NULL ORDER BY replay_id LIMIT ?
+  `).all(afterId, limit).map((r) => r.id);
+}
+
+/** The stored heroes of every player in a few replays (a small column, read by key). */
+export function getHeroesForReplays(replayIds) {
+  if (replayIds.length === 0) return [];
+  return db.prepare(`
+    SELECT replay_id, player_id, heroes FROM replay_player_actions
+    WHERE replay_id IN (${replayIds.map(() => '?').join(',')})
+  `).all(...replayIds);
+}
+
+/** @param {Array<{replayId: number, playerId: number, hero: string}>} rows */
+export function setFirstHeroes(rows) {
+  const stmt = db.prepare('UPDATE replay_player_builds SET first_hero = ? WHERE replay_id = ? AND player_id = ?');
+  db.transaction(() => { for (const r of rows) stmt.run(r.hero || '', r.replayId, r.playerId); })();
+}
+
+/** Every game's first hero and units, for how common each opener is within its race. */
+export function getAllFirstHeroes() {
+  return db.prepare("SELECT first_hero, units FROM replay_player_builds WHERE first_hero IS NOT NULL AND first_hero != ''").all();
+}
+
 /** Every game's units, for how common each unit is within its race. */
 export function getAllBuildUnits() {
   return db.prepare('SELECT units FROM replay_player_builds WHERE units IS NOT NULL').all();
@@ -2044,7 +2074,7 @@ export function insertReplayPlayerActions(replayId, actions) {
         PARSER_VERSION
       );
       saveGroupTransitions(replayId, a.playerId, a.fullActionSequence);
-      saveBuildTimings(replayId, a.playerId, a.fullActionSequence, a.unitsSummary);
+      saveBuildTimings(replayId, a.playerId, a.fullActionSequence, a.unitsSummary, a.heroes);
     }
     stampReplayVersion(replayId);
   });
