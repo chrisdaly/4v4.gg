@@ -629,7 +629,10 @@ const Ladder = () => {
               <span className={`sortable ${sortField === "winrate" ? "active" : ""}`} onClick={() => handleSort("winrate")}>Win%</span>
             </div>
             <div className={`col-session sortable ${sortField === "momentum" ? "active" : ""}`} onClick={() => handleSort("momentum")}>Session</div>
-            <div className={`col-form sortable ${sortField === "form" ? "active" : ""}`} onClick={() => handleSort("form")} title="Sort by MMR trend over the last 30 games">Form</div>
+            <div className="col-form">
+              <span className="form-head-range" title="Season low, current and peak MMR">Season MMR</span>
+              <span className={`form-head-trend sortable ${sortField === "form" ? "active" : ""}`} onClick={() => handleSort("form")} title="MMR over the last 30 games; sorts by its trend">Trend</span>
+            </div>
           </div>
           <div className="ladder-body scrollbar-thin">
             {sortedRankings.length === 0 ? (

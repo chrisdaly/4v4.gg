@@ -24,11 +24,18 @@ export default function MmrRangeBar({ low, current, peak, detail = "full", class
         aria-label={`Season range: low ${fmt(low)}, now ${fmt(current)}, peak ${fmt(peak)}`}
         title={`Season low ${fmt(low)} · now ${fmt(current)} · peak ${fmt(peak)}`}
       >
-        <span className="mrb-value low">{low}</span>
+        <span className="mrb-end">
+          <span className="mrb-value">{low}</span>
+          <span className="mrb-label">low</span>
+        </span>
         <div className="mrb-track">
+          <div className="mrb-fill" style={{ width: `${position}%` }} />
           <div className="mrb-marker" style={{ left: `${position}%` }} />
         </div>
-        <span className="mrb-value high">{peak}</span>
+        <span className="mrb-end high">
+          <span className="mrb-value">{peak}</span>
+          <span className="mrb-label">peak</span>
+        </span>
       </div>
     );
   }

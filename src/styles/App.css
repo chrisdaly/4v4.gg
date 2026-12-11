@@ -7231,22 +7231,52 @@ a.neighbor-name:hover {
   gap: 6px;
 }
 
+/* Quiet on purpose: a neutral track, a dim gold fill up to the current
+   rating and grey ends, so a column of them does not out-shout the MMR */
 .mrb--row .mrb-track {
   flex: 1;
   min-width: 32px;
-  height: 4px;
+  height: 3px;
   margin-bottom: 0;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.mrb--row .mrb-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: rgba(var(--gold-muted-rgb), 0.35);
 }
 
 .mrb--row .mrb-marker {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-width: 1px;
+}
+
+.mrb--row .mrb-end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.1;
+}
+
+.mrb--row .mrb-end.high {
+  align-items: flex-end;
 }
 
 .mrb--row .mrb-value {
   font-size: var(--text-xxxs);
   font-weight: normal;
+  color: var(--grey-light);
+}
+
+.mrb--row .mrb-label {
+  margin-top: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xxxs);
+  letter-spacing: 0.08em;
+  opacity: 0.6;
 }
 
 .mrb-group {

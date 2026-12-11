@@ -267,31 +267,36 @@
   border-radius: 2px;
 }
 
+/* Left-aligned fixed slots (record, change, dots) so the column reads
+   down the page; "3d ago" starts where a record would */
 .col-session {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  padding-left: var(--space-4);
   font-family: var(--font-mono);
 }
 
 .ladder-row .col-session {
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
 }
 
 .col-session .session-inline-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 4ch 4ch auto;
   align-items: center;
-  gap: var(--space-2);
+  column-gap: var(--space-3);
   white-space: nowrap;
 }
 
 .col-session .session-record {
-  display: inline-flex;
-  gap: 2px;
+  color: var(--text-body);
+  text-align: right;
 }
 
 .col-session .session-mmr {
-  font-weight: bold;
+  text-align: right;
+  color: var(--grey-light);
 }
 
 .col-session .session-mmr.positive {
@@ -331,6 +336,27 @@
   display: flex;
   align-items: center;
   gap: 2px;
+  opacity: 0.8;
+}
+
+.ladder-header-row .col-session {
+  justify-content: flex-start;
+}
+
+/* Form header: two labels over the two halves of the cell */
+.ladder-header-row .col-form {
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.ladder-header-row .col-form .form-head-range {
+  flex: 1;
+  text-align: center;
+}
+
+.ladder-header-row .col-form .form-head-trend {
+  width: 64px;
+  text-align: center;
 }
 
 .col-form {

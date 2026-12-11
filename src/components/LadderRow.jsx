@@ -104,14 +104,12 @@ const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming,
       </div>
       <div className="col-session">
         {session && fresh ? (
-          <div className="session-inline-row">
+          <div className="session-inline-row" title="Today's session: games, MMR change, results">
             <span className="session-record">
-              <span className="wins">{session.wins}</span>
-              <span className="record-separator">-</span>
-              <span className="losses">{session.losses}</span>
+              {session.wins}-{session.losses}
             </span>
-            <span className={`session-mmr ${session.mmrChange >= 0 ? "positive" : "negative"}`}>
-              {session.mmrChange >= 0 ? "+" : ""}{session.mmrChange}
+            <span className={`session-mmr ${session.mmrChange > 0 ? "positive" : session.mmrChange < 0 ? "negative" : ""}`}>
+              {session.mmrChange > 0 ? "+" : ""}{session.mmrChange}
             </span>
             {session.form?.length > 0 && (
               <div className="form-dots-inline">
