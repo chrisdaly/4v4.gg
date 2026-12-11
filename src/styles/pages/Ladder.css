@@ -71,7 +71,7 @@
 
 .ladder-header-row {
   display: grid;
-  grid-template-columns: 48px 1.6fr 0.6fr 0.8fr 0.6fr 1fr 1.3fr;
+  grid-template-columns: 48px 1.6fr 0.6fr 1fr 1fr 1.4fr;
   column-gap: 12px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--hairline-strong);
@@ -122,7 +122,7 @@
 
 .ladder-row {
   display: grid;
-  grid-template-columns: 48px 1.6fr 0.6fr 0.8fr 0.6fr 1fr 1.3fr;
+  grid-template-columns: 48px 1.6fr 0.6fr 1fr 1fr 1.4fr;
   column-gap: 12px;
   padding: 6px 16px;
   align-items: center;
@@ -220,6 +220,18 @@
 .col-record .record-separator {
   color: var(--grey-light);
   margin: 0 4px;
+}
+
+/* Win% rides along with the record: quiet, but its own sort in the header */
+.col-record .record-winrate {
+  margin-left: var(--space-3);
+  min-width: 3ch;
+  text-align: right;
+  color: var(--grey-light);
+}
+
+.ladder-header-row .col-record {
+  gap: var(--space-3);
 }
 
 .col-winrate {
@@ -349,7 +361,7 @@
 @media (max-width: 1024px) {
   .ladder-header-row,
   .ladder-row {
-    grid-template-columns: 60px 1fr 70px 90px 60px 100px;
+    grid-template-columns: 60px 1fr 70px 120px 100px;
   }
 
   .col-form {
@@ -384,7 +396,7 @@
   /* Mobile: Rank, Player, MMR, Record, Win% - hide Session & Form */
   .ladder-header-row,
   .ladder-row {
-    grid-template-columns: 40px 1fr 60px 70px 50px;
+    grid-template-columns: 40px 1fr 60px 100px;
     padding: 10px 12px;
   }
 
@@ -443,12 +455,17 @@
     font-size: var(--text-xs);
   }
 
-  .col-record {
+  /* .ladder-row prefix: the desktop rule is .ladder-row .col-record */
+  .ladder-row .col-record {
     font-size: var(--text-xxs);
   }
 
-  .col-winrate {
-    font-size: var(--text-xxs);
+  .col-record .record-separator {
+    margin: 0 2px;
+  }
+
+  .col-record .record-winrate {
+    margin-left: var(--space-2);
   }
 
   .player-race-icon {
@@ -465,7 +482,7 @@
 @media (max-width: 480px) {
   .ladder-header-row,
   .ladder-row {
-    grid-template-columns: 24px 1fr 42px 64px 46px;
+    grid-template-columns: 24px 1fr 42px 84px;
     column-gap: 6px;
     padding: 8px 8px;
   }
@@ -483,9 +500,12 @@
     font-size: var(--text-xxs);
   }
 
-  .col-record,
-  .col-winrate {
+  .ladder-row .col-record {
     font-size: var(--text-xxxs);
+  }
+
+  .ladder-header-row .col-record {
+    gap: var(--space-2);
   }
 
   .rank-number {

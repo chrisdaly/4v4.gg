@@ -15,6 +15,7 @@ import useOngoingMatches from "../lib/useOngoingMatches";
 import { getLiveStreamers } from "../lib/twitchService";
 import { leagueTier, divisionLabel, DEFAULT_LEAGUE_DIVISIONS } from "../lib/constants";
 import { countryNameOf } from "../lib/chat/regions";
+import { formTrend } from "../lib/ladderForm";
 import "../styles/pages/Ladder.css";
 
 // Initialize rankings from cache for instant UI on navigation
@@ -488,6 +489,15 @@ const Ladder = () => {
         aVal = isPlayerLive(a);
         bVal = isPlayerLive(b);
         break;
+      case "form": {
+        // Players without enough games sink to the bottom either way
+        const aT = formTrend(sparklineData[a.playersInfo?.[0]?.battleTag]);
+        const bT = formTrend(sparklineData[b.playersInfo?.[0]?.battleTag]);
+        if ((aT == null) !== (bT == null)) return aT == null ? 1 : -1;
+        aVal = aT ?? 0;
+        bVal = bT ?? 0;
+        break;
+      }
       default:
         return 0;
     }
@@ -614,10 +624,12 @@ const Ladder = () => {
             <div className={`col-rank sortable ${sortField === "rank" ? "active" : ""}`} onClick={() => handleSort("rank")}>Rank</div>
             <div className={`col-player sortable ${sortField === "race" ? "active" : ""}`} onClick={() => handleSort("race")}>Player</div>
             <div className={`col-mmr sortable ${sortField === "mmr" ? "active" : ""}`} onClick={() => handleSort("mmr")}>MMR</div>
-            <div className={`col-record sortable ${sortField === "games" ? "active" : ""}`} onClick={() => handleSort("games")}>Record</div>
-            <div className={`col-winrate sortable ${sortField === "winrate" ? "active" : ""}`} onClick={() => handleSort("winrate")}>Win%</div>
+            <div className="col-record">
+              <span className={`sortable ${sortField === "games" ? "active" : ""}`} onClick={() => handleSort("games")}>Games</span>
+              <span className={`sortable ${sortField === "winrate" ? "active" : ""}`} onClick={() => handleSort("winrate")}>Win%</span>
+            </div>
             <div className={`col-session sortable ${sortField === "momentum" ? "active" : ""}`} onClick={() => handleSort("momentum")}>Session</div>
-            <div className={`col-form sortable ${sortField === "live" ? "active" : ""}`} onClick={() => handleSort("live")}>Form</div>
+            <div className={`col-form sortable ${sortField === "form" ? "active" : ""}`} onClick={() => handleSort("form")} title="Sort by MMR trend over the last 30 games">Form</div>
           </div>
           <div className="ladder-body scrollbar-thin">
             {sortedRankings.length === 0 ? (

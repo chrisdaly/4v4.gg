@@ -8,6 +8,7 @@ import { countryNameOf } from "../lib/chat/regions";
 import { Dot, CountryFlag } from "./ui";
 import MmrSparkline from "./MmrSparkline";
 import MmrRangeBar from "./MmrRangeBar";
+import { formTrend, smoothSeries, FORM_GAMES } from "../lib/ladderForm";
 import { isSessionFresh, isIdle, formatAgo } from "../lib/session";
 
 const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming, streamInfo, isLive, division, divisions, onCountryClick, onRaceClick, activeCountry, activeRace }) => {
@@ -26,7 +27,8 @@ const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming,
   // Season low/peak over every game; the line shows the last 50, placed by
   // time so it stops where the player stopped.
   const points = timeline || [];
-  const formPoints = points.slice(-50);
+  const formPoints = points.slice(-FORM_GAMES);
+  const trend = formTrend(points);
   const mmrs = points.map((p) => p.mmr).concat(mmr ? [mmr] : []);
   const low = mmrs.length ? Math.min(...mmrs) : mmr;
   const peak = mmrs.length ? Math.max(...mmrs) : mmr;
@@ -98,12 +100,7 @@ const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming,
         <span className="wins">{wins}</span>
         <span className="record-separator">-</span>
         <span className="losses">{losses}</span>
-      </div>
-      <div className="col-winrate">
-        <span className="winrate-value">
-          {winratePercent.toFixed(1)}%
-          <span className="winrate-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, winratePercent)}%` }} /></span>
-        </span>
+        <span className="record-winrate">{Math.round(winratePercent)}%</span>
       </div>
       <div className="col-session">
         {session && fresh ? (
@@ -137,7 +134,9 @@ const LadderRow = ({ rank, timeline, session, detectedRace, twitch, isStreaming,
           <div className="ladder-form">
             <MmrRangeBar detail="row" low={low} current={mmr} peak={peak} className="ladder-range" />
             <MmrSparkline
-              data={formPoints.map((p) => p.mmr)}
+              data={smoothSeries(formPoints.map((p) => p.mmr))}
+              smooth
+              title={trend == null ? null : `${trend > 0 ? "+" : ""}${trend} MMR trend over the last ${formPoints.length} games`}
               times={formPoints.map((p) => p.t)}
               end={Date.now()}
               width={64}
