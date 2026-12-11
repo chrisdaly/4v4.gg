@@ -6,9 +6,8 @@ import { Button, Select, RaceIcon } from "../components/ui";
 import PeonLoader from "../components/PeonLoader";
 import {
   data, Commands, parseKeys, serializeKeys, layout, conflictsFor,
-  buttonKey, hotkeyFields, editHotkey, resetCommand, moveButton, tipLines,
-  tipToText, textToTip, TIP_TYPES, iconUrl, unitLabel, searchUnits,
-  unitsWithCommand, raceOf, keySymbol, getCommands, DEFAULT_OPTIONS, hasConflict,
+  buttonKey, hotkeyFields, editHotkey, resetCommand, moveButton, iconUrl, unitLabel, searchUnits,
+  raceOf, keySymbol, getCommands, DEFAULT_OPTIONS, hasConflict,
   applyGrid, GRID_LAYOUTS, STANDARD, RESEARCH, BUILD, COLS, ROWS,
 } from "../lib/hotkeys/model";
 import RaceKeyboard from "../components/hotkeys/RaceKeyboard";
@@ -37,11 +36,6 @@ const FIELD_LABELS = {
   Hotkey: "Hotkey",
   Unhotkey: "Off-state key",
   Researchhotkey: "Learn key",
-  Tip: "Tooltip",
-  Untip: "Off-state tooltip",
-  Researchtip: "Learn tooltip",
-  Revivetip: "Revive tooltip",
-  Awakentip: "Awaken tooltip",
 };
 
 function loadStored() {
@@ -136,57 +130,6 @@ function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unit
   );
 }
 
-function Tooltip({ tip }) {
-  return (
-    <div className="hk-tip">
-      {tipLines(tip).map((runs, i) => (
-        <div key={i}>
-          {runs.map((r, j) => (
-            <span key={j} style={r.color ? { color: r.color } : undefined}>{r.text}</span>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function TipField({ type, tip, onSave }) {
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState("");
-  return (
-    <div className="hk-field">
-      <div className="hk-field-head">
-        <span className="hk-label">{FIELD_LABELS[type]}</span>
-        {!editing && (
-          <button type="button" className="hk-link" onClick={() => { setText(tipToText(tip)); setEditing(true); }}>
-            edit
-          </button>
-        )}
-      </div>
-      {editing ? (
-        <>
-          <textarea
-            className="hk-tip-edit"
-            value={text}
-            rows={Math.max(2, text.split("\n").length)}
-            onChange={(e) => setText(e.target.value)}
-            autoFocus
-          />
-          <div className="hk-tip-help">One line per level. *Q* marks the key in gold, ^text^ is a blue hint.</div>
-          <div className="hk-row">
-            <Button $secondary type="button" onClick={() => { const t = textToTip(text); if (t) onSave(t); setEditing(false); }}>
-              Save
-            </Button>
-            <Button $ghost type="button" onClick={() => setEditing(false)}>Cancel</Button>
-          </div>
-        </>
-      ) : (
-        <Tooltip tip={tip} />
-      )}
-    </div>
-  );
-}
-
 function KeyBox({ symbol, onKey, autoFocus }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -209,14 +152,17 @@ function KeyBox({ symbol, onKey, autoFocus }) {
   );
 }
 
-function CommandPanel({ cmds, unitId, selected, options, onChange, onClose }) {
+/**
+ * The selected button's keys, in one line under the cards. The first box
+ * takes focus, so clicking a button then pressing a key is the whole edit.
+ * Tooltips follow the new key on their own (Options).
+ */
+function KeyEditor({ cmds, unitId, selected, options, onChange, onClose }) {
   const id = selected.id;
   let owner = data.units[unitId];
   if (selected.card === BUILD && owner.build) owner = data.units[owner.build];
   const name = getCommands(owner).get(id) || id;
   const fields = hotkeyFields(cmds, id, owner);
-  const [usedBy, setUsedBy] = useState(null);
-  useEffect(() => setUsedBy(null), [id]);
 
   // first field to take keys: Researchhotkey on the hero card or for passives
   let focusType = "Hotkey";
@@ -226,78 +172,35 @@ function CommandPanel({ cmds, unitId, selected, options, onChange, onClose }) {
   } else if (selected.card === RESEARCH && fields.some((f) => f.type === "Researchhotkey") && id !== "cmdcancel") {
     focusType = "Researchhotkey";
   }
+  // linked keys move together, so one box is enough
+  const shown = options.spiritLink ? fields.filter((f) => f.type === focusType) : fields;
 
   return (
-    <aside className="hk-panel">
-      <div className="hk-panel-head">
-        <img src={iconUrl(id, selected.card, unitId)} alt="" />
-        <div>
-          <div className="hk-panel-name">{name}</div>
-          <div className="hk-panel-id">{id}</div>
-        </div>
-        <button type="button" className="hk-close" onClick={onClose} aria-label="Close">×</button>
-      </div>
-
-      {fields.length === 0 && <p className="hk-muted">No hotkey for this command.</p>}
-      {fields.map(({ type, keys }) => (
-        <div className="hk-field" key={type}>
-          <span className="hk-label">{FIELD_LABELS[type]}</span>
-          <div className="hk-row">
-            {keys.map((k, i) => (
-              <KeyBox
-                key={`${id}-${type}-${i}`}
-                symbol={keySymbol(k)}
-                autoFocus={type === focusType && i === 0}
-                onKey={(code) => {
-                  if (editHotkey(cmds, id, owner, type, i, code, options)) onChange();
-                }}
-              />
-            ))}
-          </div>
-        </div>
-      ))}
-      {fields.length > 0 && (
-        <p className="hk-muted hk-small">
-          Click a box and press a key.
-          {options.spiritLink && fields.length > 1 && " Linked: one press sets every field."}
-        </p>
-      )}
-
-      {TIP_TYPES.map((type) => {
-        const tip = cmds.get(id, type, owner);
-        if (!tip) return null;
-        return (
-          <TipField
-            key={`${id}-${type}`}
-            type={type}
-            tip={tip}
-            onSave={(t) => { cmds.set(id, type, owner, t); onChange(); }}
-          />
-        );
-      })}
-
-      <div className="hk-row hk-panel-actions">
-        {!id.startsWith("cmd") && (
-          <Button $pill type="button" onClick={() => setUsedBy(usedBy ? null : unitsWithCommand(id))}>
-            {usedBy ? "Hide units" : "Units with this"}
-          </Button>
-        )}
-        {cmds.isChanged(id) && (
-          <Button $pill type="button" onClick={() => { resetCommand(cmds, id); onChange(); }}>
-            Reset to default
-          </Button>
-        )}
-      </div>
-      {usedBy && (
-        <ul className="hk-usedby">
-          {usedBy.map((u) => (
-            <li key={u}>
-              <a href={`#${u}`}><img src={iconUrl(u)} alt="" loading="lazy" />{unitLabel(u)}</a>
-            </li>
+    <div className="wk-edit">
+      <img src={iconUrl(id, selected.card, unitId)} alt="" />
+      <span className="wk-edit-name">{name}</span>
+      {fields.length === 0 && <span className="hk-muted hk-small">No hotkey</span>}
+      {shown.map(({ type, keys }) => (
+        <span className="wk-edit-field" key={type}>
+          {shown.length > 1 && <span className="hk-label">{FIELD_LABELS[type]}</span>}
+          {keys.map((k, i) => (
+            <KeyBox
+              key={`${id}-${type}-${i}`}
+              symbol={keySymbol(k)}
+              autoFocus={type === focusType && i === 0}
+              onKey={(code) => {
+                if (editHotkey(cmds, id, owner, type, i, code, options)) onChange();
+              }}
+            />
           ))}
-        </ul>
+        </span>
+      ))}
+      {fields.length > 0 && <span className="hk-muted hk-small">press a key</span>}
+      {cmds.isChanged(id) && (
+        <button type="button" className="hk-link" onClick={() => { resetCommand(cmds, id); onChange(); }}>Reset</button>
       )}
-    </aside>
+      <button type="button" className="hk-close" onClick={onClose} aria-label="Close">×</button>
+    </div>
   );
 }
 
@@ -533,46 +436,46 @@ function Walk(p) {
             : <span className="hud-good">No clashes</span>)}
         </div>
 
-        <div className={`wk-cards${!isCommon && cards.length > 1 ? " has-2" : ""}`}>
-          {isCommon ? (
-            <div className="wk-card">
-              <span className="hk-label">Commands</span>
-              <CommonCard cmds={cmds} selected={selected} onSelect={select} />
-            </div>
-          ) : cards.map((n) => (
-            // every card the unit has, side by side, like opening each in game
-            <div className="wk-card" key={n}>
-              <span className="hk-label">{CARD_TITLES[n] || "Commands"}</span>
-              <CommandCard
-                n={n}
-                {...{ lay, cmds, conflicts, selected, unitId, onMove }}
-                onSelect={select}
-                hotKey={hotKey}
-                onHot={setHotKey}
+        <div className="wk-main">
+          <div className={`wk-cards${!isCommon && cards.length > 1 ? " has-2" : ""}`}>
+            {isCommon ? (
+              <div className="wk-card">
+                <span className="hk-label">Commands</span>
+                <CommonCard cmds={cmds} selected={selected} onSelect={select} />
+              </div>
+            ) : cards.map((n) => (
+              // every card the unit has, side by side, like opening each in game
+              <div className="wk-card" key={n}>
+                <span className="hk-label">{CARD_TITLES[n] || "Commands"}</span>
+                <CommandCard
+                  n={n}
+                  {...{ lay, cmds, conflicts, selected, unitId, onMove }}
+                  onSelect={select}
+                  hotKey={hotKey}
+                  onHot={setHotKey}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="wk-editrow">
+            {selected ? (
+              <KeyEditor
+                key={`${unitId}-${selected.card}-${selected.key}`}
+                cmds={cmds}
+                unitId={unitId}
+                selected={selected}
+                options={options}
+                onChange={changed}
+                onClose={() => setSelected(null)}
               />
-            </div>
-          ))}
-        </div>
-
-        <div className="wk-side">
-          {selected ? (
-            <CommandPanel
-              key={`${unitId}-${selected.card}-${selected.key}`}
-              cmds={cmds}
-              unitId={unitId}
-              selected={selected}
-              options={options}
-              onChange={changed}
-              onClose={() => setSelected(null)}
-            />
-          ) : isCommon ? (
-            <p className="wk-say">
-              Move, Stop, Attack and the rest have one key for every unit, so you set them once here.
-              On each unit they show dimmed.
-            </p>
-          ) : (
-            <p className="wk-say">Click a button, then press the key you want. Dimmed buttons are shared by every unit.</p>
-          )}
+            ) : (
+              <span className="hk-muted hk-small">
+                {isCommon
+                  ? "Move, Stop, Attack and the rest have one key for every unit. Set them once here."
+                  : "Click a button, then press a key. Dimmed buttons are shared by every unit."}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
