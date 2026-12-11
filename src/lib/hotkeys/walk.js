@@ -5,7 +5,7 @@
  * and the creeps you could Charm or Dominate, most common first.
  */
 import { data } from "./model";
-import { techTree, neutralTree } from "./techtree";
+import { techTree, neutralTree, families } from "./techtree";
 import mapNeutrals from "./mapNeutrals.json";
 
 /** Commands with one entry in CustomKeys for every unit that has them. */
@@ -47,7 +47,7 @@ function raceSteps(race) {
   if (!t) return [];
   const out = [];
   const seen = new Set();
-  const forms = (id) => ({ forms: t.forms[id] || [] });
+  const forms = (id) => ({ forms: t.forms[id] || [], levels: t.levels[id] || [] });
   for (const r of t.rows) {
     const name = data.units[r.chain[0]].name;
     push(out, seen, name, r.chain[0], [...r.chain, ...r.trains], forms);
@@ -84,8 +84,11 @@ function neutralSteps() {
   creeps.sort((a, b) => creepMaps(b) - creepMaps(a) || data.units[a].name.localeCompare(data.units[b].name));
   push(out, seen, "Creeps to charm", creeps[0], creeps, (id) => ({ maps: creepMaps(id) }));
 
-  const others = neutralTree(null).others;
-  if (others.length) push(out, seen, "Summons", others[0], others);
+  // tavern heroes' summons and upgrades fold by name like a race's do
+  const fam = families(neutralTree(null).others.filter((id) => !seen.has(id)), [...seen]);
+  const extra = (id) => ({ forms: fam.forms[id] || [], levels: fam.levels[id] || [] });
+  for (const st of out) Object.assign(st, extra(st.id));
+  if (fam.others.length) push(out, seen, "Summons", fam.others[0], fam.others, extra);
   return out;
 }
 

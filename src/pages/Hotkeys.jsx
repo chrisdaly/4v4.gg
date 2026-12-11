@@ -12,7 +12,7 @@ import {
 } from "../lib/hotkeys/model";
 import RaceKeyboard from "../components/hotkeys/RaceKeyboard";
 import {
-  walkSteps, COMMON, COMMON_SET, COMMON_STEP, COMMON_NAMES, commonOwner, poolSize,
+  walkSteps, COMMON, COMMON_SET, COMMON_STEP, COMMON_NAMES, commonOwner,
 } from "../lib/hotkeys/walk";
 import "../styles/pages/Hotkeys.css";
 
@@ -140,7 +140,7 @@ function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unit
  * new hotkey, and Backspace puts it back to the default. Linked keys (off
  * state, learn key) follow; tooltips follow too (Options).
  */
-function KeyCapture({ cmds, unitId, selected, options, onChange }) {
+function KeyCapture({ cmds, unitId, selected, options, onChange, levels = [] }) {
   const id = selected.id;
   let owner = data.units[unitId];
   if (selected.card === BUILD && owner.build) owner = data.units[owner.build];
@@ -155,12 +155,29 @@ function KeyCapture({ cmds, unitId, selected, options, onChange }) {
     type = "Researchhotkey";
   }
 
+  // the same ability on each level of this unit (ansy -> ans1, ans2, ans3)
+  const abilityName = (owner.commands || []).find(([c]) => c === id)?.[1];
+  const twins = levels.map((v) => {
+    const hit = (data.units[v].commands || []).find(([c, n]) => n === abilityName && c !== id);
+    return hit && { id: hit[0], owner: data.units[v] };
+  }).filter(Boolean);
+
   const handle = (e) => {
     if (e.key === "Backspace" || e.key === "Delete") {
-      if (cmds.isChanged(id)) { resetCommand(cmds, id); onChange(); }
+      let any = false;
+      for (const t of [{ id, owner }, ...twins]) {
+        if (cmds.isChanged(t.id)) { resetCommand(cmds, t.id); any = true; }
+      }
+      if (any) onChange();
       return;
     }
-    if (fields.some((f) => f.type === type) && editHotkey(cmds, id, owner, type, 0, e.keyCode, options)) onChange();
+    if (!fields.some((f) => f.type === type)) return;
+    if (editHotkey(cmds, id, owner, type, 0, e.keyCode, options)) {
+      for (const t of twins) {
+        if (hotkeyFields(cmds, t.id, t.owner).some((f) => f.type === type)) editHotkey(cmds, t.id, t.owner, type, 0, e.keyCode, options);
+      }
+      onChange();
+    }
   };
   const ref = useRef(handle);
   ref.current = handle;
@@ -444,14 +461,14 @@ function Walk(p) {
         <div className="wk-who">
           <img className="wk-portrait" src={iconUrl(isCommon ? "cmdmove" : unitId)} alt="" />
           {/* a unit shown with its other forms or levels goes by its plain name */}
-          <h2>{isCommon ? "Every unit" : formCards.length ? data.units[unitId].name : unitLabel(unitId)}</h2>
+          <h2>{isCommon ? "Every unit" : formCards.length || step?.levels?.length ? data.units[unitId].name : unitLabel(unitId)}</h2>
           {/* one quiet line, always there so nothing shifts: a clash if there is
-              one, otherwise how many pool maps a neutral is on */}
+              one, otherwise a note when keys carry across levels */}
           <span className="wk-status">
             {(isCommon ? commonClash.size : clashCount) > 0 ? (
               <span className="hud-bad">{plural(isCommon ? commonClash.size : clashCount, "button")} clash</span>
-            ) : step?.maps != null ? (
-              <span className="hk-muted">{step.maps} of {poolSize} pool maps</span>
+            ) : step?.levels?.length > 0 ? (
+              <span className="hk-muted">Keys carry to all {step.levels.length + 1} levels</span>
             ) : null}
           </span>
         </div>
@@ -506,6 +523,7 @@ function Walk(p) {
               key={`${selected.unit || unitId}-${selected.card}-${selected.key}`}
               cmds={cmds}
               unitId={isCommon ? unitId : selected.unit || unitId}
+              levels={!isCommon && (selected.unit || unitId) === unitId ? step?.levels || [] : []}
               selected={selected}
               options={options}
               onChange={changed}

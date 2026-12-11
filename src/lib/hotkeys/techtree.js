@@ -23,6 +23,33 @@ function ids(items, out = []) {
   return out;
 }
 
+const cmdsOf = (id) => (data.units[id].commands || []).map(([c]) => c);
+const isLevel = (id) => /\b(Level|Upgrade)\b/.test(data.units[id].suffix || "");
+
+/**
+ * Sorts units against the ones already shown, by name. A level (Clockwerk
+ * Goblin Level 3, Goblin Tinker Engineering Upgrade 2) links to its base:
+ * one stop, and a key set there is copied to the same ability on each level.
+ * A form (Bear Form, Stone Form) keeps its own ability entries, so it becomes
+ * an extra card on the base's stop. Either folds away when it adds nothing.
+ */
+export function families(candidates, shown) {
+  const others = [];
+  const folded = [];
+  const forms = {};
+  const levels = {};
+  for (const id of candidates) {
+    const same = [...shown, ...others].filter((o) => o !== id && data.units[o]?.name === data.units[id].name);
+    if (!same.length) { others.push(id); continue; }
+    folded.push(id);
+    const theirs = new Set(same.flatMap(cmdsOf));
+    if (cmdsOf(id).every((c) => theirs.has(c))) continue;
+    (isLevel(id) ? levels : forms)[same[0]] ||= [];
+    (isLevel(id) ? levels : forms)[same[0]].push(id);
+  }
+  return { others, folded, forms, levels };
+}
+
 /** Upgrade chain from a building: [htow, hkee, hcas]. */
 function tiers(id, seen = new Set()) {
   const chain = [id];
@@ -80,23 +107,11 @@ export function techTree(race) {
       covered.add(c);
     }
   }
-  // A form or level of a unit already shown (Gargoyle (Stone Form), Carrion
-  // Beetle (Level 3)) goes with it. Forms keep their own ability entries in
-  // CustomKeys (Bear Form's Roar is ara2, not aroa), so they become an extra
-  // card on the base unit's stop; one with nothing new folds away entirely.
   const shown = [worker, ...rows.flatMap((r) => [...r.chain, ...r.trains]), ...support];
-  const cmdsOf = (id) => (data.units[id].commands || []).map(([c]) => c);
-  const others = [];
-  const forms = {};
-  for (const id of new Set(listed)) {
-    if (covered.has(id) || !own(id)) continue;
-    const same = [...shown, ...others].filter((o) => o !== id && data.units[o]?.name === data.units[id].name);
-    if (!same.length) { others.push(id); continue; }
-    folded.push(id);
-    const theirs = new Set(same.flatMap(cmdsOf));
-    if (!cmdsOf(id).every((c) => theirs.has(c))) (forms[same[0]] ||= []).push(id);
-  }
-  return { worker, rows, support, others, folded, forms };
+  const fam = families([...new Set(listed)].filter((id) => !covered.has(id) && own(id)), shown);
+  folded.push(...fam.folded);
+  const { others, forms, levels } = fam;
+  return { worker, rows, support, others, folded, forms, levels };
 }
 
 /* ---------- neutrals: a tree per map ---------- */

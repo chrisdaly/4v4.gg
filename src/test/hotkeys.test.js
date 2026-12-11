@@ -221,6 +221,15 @@ describe("walk", () => {
     expect(c.some((set) => set.has("cmdselectskill"))).toBe(true);
   });
 
+  it("folds levels into one stop and forms into extra cards", () => {
+    const neutral = walkSteps("neutral");
+    const ids = neutral.map((s) => s.id);
+    expect(neutral.find((s) => s.id === "ntin").levels).toEqual(["ntin1", "ntin2", "ntin3"]);
+    expect(ids).not.toContain("ntin2");
+    expect(ids.filter((id) => data.units[id].name === "Clockwerk Goblin")).toHaveLength(1);
+    expect(walkSteps("nightelf").find((s) => s.id === "edoc").forms).toEqual(["edcm"]);
+  });
+
   it("walks neutrals through the pool: tavern, mercenaries, then creeps by map count", () => {
     const steps = walkSteps("neutral");
     const chapters = [...new Set(steps.map((s) => s.chapter))];
