@@ -10,7 +10,7 @@
  *   src/lib/hotkeys/data.json        units, common commands, key table, icon map
  *   src/lib/hotkeys/tree.json        the curated unit list per race
  *   public/hotkeys/presets/*.txt     default.txt (the baseline) + presets
- *   public/hotkeys/icons/*.webp      Reforged icons, 96px (needs cwebp)
+ *   public/hotkeys/icons/*.webp      classic icons, 64px (needs cwebp)
  *
  * Which neutral buildings each 4v4 map has comes from map_neutrals.py, run
  * separately, because it needs the map files themselves.
@@ -38,9 +38,10 @@ vm.runInContext(
 );
 const d = ctx.data;
 
-// Only the Reforged icon set ships; classic names are the fallback map.
-const iconNames = { ...d.icons.classic.commands, ...d.icons.reforged.commands };
-const iconDir = path.join(src, "icons/reforged");
+// Classic icons ship; Reforged art only fills the few with no classic version.
+const iconNames = { ...d.icons.reforged.commands, ...d.icons.classic.commands };
+const classicDir = path.join(src, "icons/classic");
+const reforgedDir = path.join(src, "icons/reforged");
 const usedIcons = new Set(["btnsheep", "btnorcrallypoint", "btnrallypointundead", "btnrallypointnightelf", "btnrallypoint"]);
 for (const name of Object.values(iconNames)) {
   usedIcons.add(name);
@@ -110,13 +111,21 @@ for (const f of ["default.txt", "grid-en.txt", "qweas.txt", "qweaz-en.txt", "her
 
 /* ---- icons ---- */
 const iconOut = out("public/hotkeys/icons");
+fs.rmSync(iconOut, { recursive: true, force: true });
 fs.mkdirSync(iconOut, { recursive: true });
 let made = 0;
 for (const name of usedIcons) {
-  const from = path.join(iconDir, name + ".jpg");
+  const classic = path.join(classicDir, name + ".png");
+  const reforged = path.join(reforgedDir, name + ".jpg");
   const to = path.join(iconOut, name + ".webp");
-  if (!fs.existsSync(from) || fs.existsSync(to)) continue;
-  execFileSync("cwebp", ["-quiet", "-q", "80", "-resize", "96", "96", from, "-o", to]);
+  if (fs.existsSync(classic)) {
+    // classic art is 64px already
+    execFileSync("cwebp", ["-quiet", "-q", "90", classic, "-o", to]);
+  } else if (fs.existsSync(reforged)) {
+    execFileSync("cwebp", ["-quiet", "-q", "80", "-resize", "64", "64", reforged, "-o", to]);
+  } else {
+    continue;
+  }
   made++;
 }
 console.log(`units ${Object.keys(d.units).length}, icons converted ${made}`);
