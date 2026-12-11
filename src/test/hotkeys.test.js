@@ -37,6 +37,13 @@ describe("layout", () => {
     expect(lay.cells[BUILD].length).toBeGreaterThan(5);
   });
 
+  it("shows Peasants Call to Arms and Militia Back to Work, the Town Hall both", () => {
+    const states = (id, cmd) => layout(fresh(), id).cells[STANDARD].filter((c) => c.id === cmd).map((c) => c.state);
+    expect(states("hpea", "amil")).toEqual([true]);
+    expect(states("hmil", "amil")).toEqual([false]);
+    expect(states("htow", "amic").sort()).toEqual([false, true]);
+  });
+
   it("gives heroes a research card", () => {
     const lay = layout(fresh(), "hamg");
     expect(lay.showResearch).toBe(true);

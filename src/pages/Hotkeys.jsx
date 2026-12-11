@@ -361,6 +361,7 @@ function GridModal({ onApply, onClose }) {
 /* ------------------------------------------------------------------ */
 
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const steps0 = (race) => walkSteps(race)[0]?.id;
 const lastOf = (race) => walkSteps(race).at(-1)?.id;
 
@@ -456,11 +457,6 @@ function Walk(p) {
   const { commonClash, steps, stopId, step, prev, next, visited, clashing, goTo, isCommon, cmds, options } = p;
   const { lay, conflicts, cards, selected, setSelected, select, onMove, unitId, hotKey, setHotKey, clashCount, changed } = p;
 
-  const where = !step ? "Not in this walk" : [
-    step.of > 1 ? `${step.chapter}, ${step.index} of ${step.of}` : step.chapter,
-    step.maps != null && `on ${step.maps} of ${poolSize} pool maps`,
-  ].filter(Boolean).join(", ");
-
   const nav = (st, dir) => st && (
     <button type="button" className={`wk-nav wk-${dir}`} onClick={() => goTo(st.id)}>
       {dir === "prev" && <span className="wk-arrow">&larr;</span>}
@@ -478,14 +474,15 @@ function Walk(p) {
         <div className="wk-who">
           <img className="wk-portrait" src={iconUrl(isCommon ? "cmdmove" : unitId)} alt="" />
           <h2>{isCommon ? "Every unit" : unitLabel(unitId)}</h2>
-          <span className="wk-where">{isCommon ? "One key each, for the whole game" : where}</span>
-          {isCommon
-            ? commonClash.size
-              ? <span className="hud-bad wk-status">{commonClash.size} buttons clash</span>
-              : <span className="hud-good wk-status">No clashes</span>
-            : clashCount
-              ? <span className="hud-bad wk-status">{clashCount} buttons clash</span>
-              : <span className="hud-good wk-status">No clashes</span>}
+          {/* one quiet line, always there so nothing shifts: a clash if there is
+              one, otherwise how many pool maps a neutral is on */}
+          <span className="wk-status">
+            {(isCommon ? commonClash.size : clashCount) > 0 ? (
+              <span className="hud-bad">{plural(isCommon ? commonClash.size : clashCount, "button")} clash</span>
+            ) : step?.maps != null ? (
+              <span className="hk-muted">{step.maps} of {poolSize} pool maps</span>
+            ) : null}
+          </span>
         </div>
 
         <div className="wk-main">

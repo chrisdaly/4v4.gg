@@ -250,8 +250,15 @@ function findPosition(card, y, x) {
  * command id in that slot ("id_" for an unbutton) and cells[n] lists
  * { id, state, name, x, y, displaced }.
  */
+/**
+ * Two-state abilities that a unit only ever shows one side of. Peasants and
+ * Militia share Call to Arms / Back to Work: the Peasant has the first, the
+ * Militia the second. (The Town Hall's own version really shows both.)
+ */
+const ONE_STATE = { hpea: { amil: true }, hmil: { amil: false } };
+
 export function layout(cmds, unitId) {
-  const unit = data.units[unitId];
+  const unit = data.units[unitId] && { ...data.units[unitId], id: unitId };
   const grid = emptyCards();
   const cells = [[], [], []];
   if (!unit) return { grid, cells, showResearch: false, showBuild: false };
@@ -276,13 +283,19 @@ export function layout(cmds, unitId) {
       if (!cmds.exists(idpos)) continue;
       const buttonpos = cmds.get(idpos, "Buttonpos", owner);
       if (buttonpos === "") continue;
+      const only = ONE_STATE[owner.id]?.[id];
+      if (only === false) {
+        // shown as its off state only, in the off-state slot
+        place(id, name, n, cmds.get(idpos, "Unbuttonpos", owner) || buttonpos, false, owner);
+        continue;
+      }
       if (owner.type === HERO && id === CANCEL) {
         place(id, name, RESEARCH, buttonpos, true, owner);
       } else {
         place(id, name, n, buttonpos, true, owner);
       }
       const unbuttonpos = cmds.get(idpos, "Unbuttonpos", owner);
-      if (unbuttonpos !== "" && unbuttonpos !== buttonpos) {
+      if (unbuttonpos !== "" && unbuttonpos !== buttonpos && only !== true) {
         place(id, name, STANDARD, unbuttonpos, false, owner);
       }
       const researchpos = cmds.get(idpos, "Researchbuttonpos", owner);
