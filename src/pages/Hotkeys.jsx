@@ -383,7 +383,7 @@ function WalkPath({ steps, stopId, visited, clashing, goTo }) {
  * (Hero Abilities, Rally, Attack Ground all sit at 3,1), so a later one takes
  * the nearest free slot.
  */
-function CommonCard({ cmds, selected, onSelect }) {
+function CommonCard({ cmds, selected, onSelect, clash }) {
   const slots = Array.from({ length: ROWS * COLS }, () => null);
   for (const id of COMMON) {
     const owner = data.units[commonOwner(id)];
@@ -405,11 +405,11 @@ function CommonCard({ cmds, selected, onSelect }) {
           key={c.id}
           type="button"
           className={`hk-btn${selected?.id === c.id ? " is-selected" : ""}`}
-          title={COMMON_NAMES[c.id] || c.id}
+          title={clash.has(c.id) ? `${COMMON_NAMES[c.id]}: clashes on ${clash.get(c.id)}` : COMMON_NAMES[c.id] || c.id}
           onClick={() => onSelect({ card: STANDARD, key: c.id, id: c.id, state: true })}
         >
           <img src={iconUrl(c.id, STANDARD, commonOwner(c.id))} alt="" />
-          {c.key && <span className="hk-key">{c.key}</span>}
+          {c.key && <span className={`hk-key${clash.has(c.id) ? " is-clash" : ""}`}>{c.key}</span>}
         </button>
       ) : <div key={i} className="hk-slot" />))}
     </div>
@@ -418,7 +418,7 @@ function CommonCard({ cmds, selected, onSelect }) {
 
 /** One unit at a time, in build order: who, their card, and what's on it. */
 function Walk(p) {
-  const { steps, stopId, step, prev, next, visited, clashing, goTo, isCommon, cmds, options } = p;
+  const { commonClash, steps, stopId, step, prev, next, visited, clashing, goTo, isCommon, cmds, options } = p;
   const { lay, conflicts, cards, selected, setSelected, select, onMove, unitId, hotKey, setHotKey, clashCount, changed } = p;
 
   const where = !step ? "Not in this walk" : [
@@ -445,7 +445,9 @@ function Walk(p) {
           <h2>{isCommon ? "Every unit" : unitLabel(unitId)}</h2>
           <span className="wk-where">{isCommon ? "One key each, for the whole game" : where}</span>
           {isCommon
-            ? <span className="hk-muted wk-status">Shared by every unit</span>
+            ? commonClash.size
+              ? <span className="hud-bad wk-status">{commonClash.size} buttons clash</span>
+              : <span className="hud-good wk-status">No clashes</span>
             : clashCount
               ? <span className="hud-bad wk-status">{clashCount} buttons clash</span>
               : <span className="hud-good wk-status">No clashes</span>}
@@ -456,7 +458,7 @@ function Walk(p) {
             {isCommon ? (
               <div className="wk-card">
                 <span className="hk-label">Commands</span>
-                <CommonCard cmds={cmds} selected={selected} onSelect={select} />
+                <CommonCard cmds={cmds} selected={selected} onSelect={select} clash={commonClash} />
               </div>
             ) : cards.map((n) => (
               // every card the unit has, side by side, like opening each in game
@@ -572,9 +574,28 @@ export default function Hotkeys() {
   const step = steps[pos];
   const prev = pos > 0 ? steps[pos - 1] : null;
   const next = pos >= 0 && pos < steps.length - 1 ? steps[pos + 1] : steps[0];
+  // a shared key clashes when some unit, of any race, has both buttons on one card
+  const commonClash = useMemo(() => {
+    const out = new Map();
+    if (!cmds) return out;
+    const ids = new Set(["human", "orc", "undead", "nightelf", "neutral"].flatMap((r) => walkSteps(r).map((st) => st.id)));
+    for (const uid of ids) {
+      if (!data.units[uid]) continue;
+      const c = conflictsFor(cmds, uid);
+      for (const id of COMMON) {
+        if (!out.has(id) && c.some((set) => set.has(id))) out.set(id, unitLabel(uid));
+      }
+    }
+    return out;
+  }, [cmds, version]);
   const clashing = useMemo(
-    () => (cmds ? new Set(raceUnits.filter((id) => hasConflict(cmds, id))) : new Set()),
-    [cmds, raceUnits, version],
+    () => {
+      if (!cmds) return new Set();
+      const out = new Set(raceUnits.filter((id) => hasConflict(cmds, id)));
+      if (commonClash.size) out.add(COMMON_STEP);
+      return out;
+    },
+    [cmds, raceUnits, version, commonClash],
   );
   const results = useMemo(() => searchUnits(query).slice(0, 40), [query]);
 
@@ -722,7 +743,7 @@ export default function Hotkeys() {
 
           {view === "walk" ? (
             <Walk
-              {...{ steps, stopId, step, prev, next, visited, clashing, goTo, isCommon, cmds, version, options }}
+              {...{ commonClash, steps, stopId, step, prev, next, visited, clashing, goTo, isCommon, cmds, version, options }}
               {...{ lay, conflicts, cards, selected, setSelected, select, onMove, unitId, hotKey, setHotKey, clashCount, changed }}
             />
           ) : (

@@ -204,6 +204,15 @@ describe("walk", () => {
     expect(new Set(steps).size).toBe(steps.length);
   });
 
+  it("sees a clash between two shared commands on a hero", () => {
+    const cmds = fresh();
+    editHotkey(cmds, "cmdmove", data.units.hfoo, "Hotkey", 0, 90, DEFAULT_OPTIONS);
+    editHotkey(cmds, "cmdselectskill", data.units.hamg, "Hotkey", 0, 90, DEFAULT_OPTIONS);
+    const c = conflictsFor(cmds, "hamg");
+    expect(c.some((set) => set.has("cmdmove"))).toBe(true);
+    expect(c.some((set) => set.has("cmdselectskill"))).toBe(true);
+  });
+
   it("walks neutrals through the pool: tavern, mercenaries, then creeps by map count", () => {
     const steps = walkSteps("neutral");
     const chapters = [...new Set(steps.map((s) => s.chapter))];
