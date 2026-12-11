@@ -686,20 +686,19 @@ export default function Hotkeys() {
             </div>
 
             <div className="hud-card">
-              {cards.length > 1 && (
-                <div className="hud-card-tabs">
-                  {cards.map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      className={`hk-link${shownCard === n ? " is-active" : ""}`}
-                      onClick={() => setCard(n)}
-                    >
-                      {CARD_TITLES[n] || "Commands"}
-                    </button>
-                  ))}
-                </div>
-              )}
+              {/* always there, so the console keeps one height from unit to unit */}
+              <div className="hud-card-tabs">
+                {cards.length > 1 ? cards.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className={`hk-link${shownCard === n ? " is-active" : ""}`}
+                    onClick={() => setCard(n)}
+                  >
+                    {CARD_TITLES[n] || "Commands"}
+                  </button>
+                )) : <span className="hk-label">Commands</span>}
+              </div>
               <CommandCard
                 n={shownCard}
                 {...{ lay, cmds, conflicts, selected, unitId, onMove }}

@@ -355,7 +355,7 @@
 .hud-kb { flex-shrink: 0; margin-left: auto; margin-right: auto; }
 
 .hud-card { display: flex; flex-direction: column; gap: var(--space-2); }
-.hud-card-tabs { display: flex; gap: var(--space-3); }
+.hud-card-tabs { display: flex; align-items: center; gap: var(--space-3); height: 20px; }
 .hud-card .hk-card-title { display: none; }
 .hud-help { margin: var(--space-2) 0 0; }
 
