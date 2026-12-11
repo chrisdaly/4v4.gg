@@ -47,12 +47,13 @@ function raceSteps(race) {
   if (!t) return [];
   const out = [];
   const seen = new Set();
+  const forms = (id) => ({ forms: t.forms[id] || [] });
   for (const r of t.rows) {
     const name = data.units[r.chain[0]].name;
-    push(out, seen, name, r.chain[0], [...r.chain, ...r.trains]);
+    push(out, seen, name, r.chain[0], [...r.chain, ...r.trains], forms);
   }
-  if (t.support.length) push(out, seen, "Also builds", t.support[0], t.support);
-  if (t.others.length) push(out, seen, "Forms and summons", t.others[0], t.others);
+  if (t.support.length) push(out, seen, "Also builds", t.support[0], t.support, forms);
+  if (t.others.length) push(out, seen, "Summons and more", t.others[0], t.others, forms);
   return out;
 }
 

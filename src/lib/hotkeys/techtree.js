@@ -80,8 +80,23 @@ export function techTree(race) {
       covered.add(c);
     }
   }
-  const others = [...new Set(listed)].filter((id) => !covered.has(id) && own(id));
-  return { worker, rows, support, others, folded };
+  // A form or level of a unit already shown (Gargoyle (Stone Form), Carrion
+  // Beetle (Level 3)) goes with it. Forms keep their own ability entries in
+  // CustomKeys (Bear Form's Roar is ara2, not aroa), so they become an extra
+  // card on the base unit's stop; one with nothing new folds away entirely.
+  const shown = [worker, ...rows.flatMap((r) => [...r.chain, ...r.trains]), ...support];
+  const cmdsOf = (id) => (data.units[id].commands || []).map(([c]) => c);
+  const others = [];
+  const forms = {};
+  for (const id of new Set(listed)) {
+    if (covered.has(id) || !own(id)) continue;
+    const same = [...shown, ...others].filter((o) => o !== id && data.units[o]?.name === data.units[id].name);
+    if (!same.length) { others.push(id); continue; }
+    folded.push(id);
+    const theirs = new Set(same.flatMap(cmdsOf));
+    if (!cmdsOf(id).every((c) => theirs.has(c))) (forms[same[0]] ||= []).push(id);
+  }
+  return { worker, rows, support, others, folded, forms };
 }
 
 /* ---------- neutrals: a tree per map ---------- */

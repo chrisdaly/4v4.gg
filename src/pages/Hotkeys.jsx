@@ -92,7 +92,7 @@ function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unit
         continue;
       }
       const { key: label, passive } = buttonKey(cmds, cell, n);
-      const isSel = selected && selected.card === n && selected.key === cell.key;
+      const isSel = selected && selected.card === n && selected.key === cell.key && (selected.unit || unitId) === unitId;
       const clash = conflicts[n].has(cell.key) || conflicts[n].has(cell.id);
       rows.push(
         <button
@@ -397,7 +397,13 @@ function CommonCard({ cmds, selected, onSelect, clash }) {
 /** One unit at a time, in build order: who, their card, and what's on it. */
 function Walk(p) {
   const { commonClash, steps, stopId, step, prev, next, visited, clashing, goTo, isCommon, cmds, options } = p;
-  const { lay, conflicts, cards, selected, select, onMove, unitId, hotKey, setHotKey, clashCount, changed } = p;
+  const { lay, conflicts, cards, selected, select, onMove, unitId, hotKey, setHotKey, changed } = p;
+
+  const formCards = isCommon ? [] : (step?.forms || []).map((id) => ({
+    id, lay: layout(cmds, id), conflicts: conflictsFor(cmds, id),
+  }));
+  const clashCount = [p.clashCount, ...formCards.map((f) => f.conflicts.reduce((n, set) => n + set.size, 0))]
+    .reduce((a, b) => a + b, 0);
 
   const nav = (st, dir) => st && (
     <button type="button" className={`wk-nav wk-${dir}`} onClick={() => goTo(st.id)}>
@@ -415,7 +421,8 @@ function Walk(p) {
       <div className="wk-focus">
         <div className="wk-who">
           <img className="wk-portrait" src={iconUrl(isCommon ? "cmdmove" : unitId)} alt="" />
-          <h2>{isCommon ? "Every unit" : unitLabel(unitId)}</h2>
+          {/* a unit shown with its other forms or levels goes by its plain name */}
+          <h2>{isCommon ? "Every unit" : formCards.length ? data.units[unitId].name : unitLabel(unitId)}</h2>
           {/* one quiet line, always there so nothing shifts: a clash if there is
               one, otherwise how many pool maps a neutral is on */}
           <span className="wk-status">
@@ -434,25 +441,49 @@ function Walk(p) {
                 <span className="hk-label">Commands</span>
                 <CommonCard cmds={cmds} selected={selected} onSelect={select} clash={commonClash} />
               </div>
-            ) : cards.map((n) => (
-              // every card the unit has, side by side, like opening each in game
-              <div className="wk-card" key={n}>
-                <span className="hk-label">{CARD_TITLES[n] || "Commands"}</span>
-                <CommandCard
-                  n={n}
-                  {...{ lay, cmds, conflicts, selected, unitId, onMove }}
-                  onSelect={select}
-                  hotKey={hotKey}
-                  onHot={setHotKey}
-                />
-              </div>
-            ))}
+            ) : (
+              <>
+                {cards.map((n) => (
+                  // every card the unit has, side by side, like opening each in game
+                  <div className="wk-card" key={n}>
+                    <span className="hk-label">
+                      {CARD_TITLES[n] || (formCards.length && data.units[unitId].suffix) || "Commands"}
+                    </span>
+                    <CommandCard
+                      n={n}
+                      {...{ lay, cmds, conflicts, selected, unitId, onMove }}
+                      onSelect={(sel) => select({ ...sel, unit: unitId })}
+                      hotKey={hotKey}
+                      onHot={setHotKey}
+                    />
+                  </div>
+                ))}
+                {formCards.map((f) => (
+                  // the unit in its other form (Bear Form) keeps its own keys
+                  <div className="wk-card" key={f.id}>
+                    <span className="hk-label">{data.units[f.id].suffix || unitLabel(f.id)}</span>
+                    <CommandCard
+                      n={STANDARD}
+                      lay={f.lay}
+                      cmds={cmds}
+                      conflicts={f.conflicts}
+                      selected={selected}
+                      unitId={f.id}
+                      onMove={(n, from, to, x, y) => { moveButton(cmds, f.id, n, f.lay.grid, from, to, x, y); changed(); }}
+                      onSelect={(sel) => select({ ...sel, unit: f.id })}
+                      hotKey={hotKey}
+                      onHot={setHotKey}
+                    />
+                  </div>
+                ))}
+              </>
+            )}
           </div>
           {selected && (
             <KeyCapture
-              key={`${unitId}-${selected.card}-${selected.key}`}
+              key={`${selected.unit || unitId}-${selected.card}-${selected.key}`}
               cmds={cmds}
-              unitId={unitId}
+              unitId={isCommon ? unitId : selected.unit || unitId}
               selected={selected}
               options={options}
               onChange={changed}
