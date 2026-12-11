@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import W3GReplay from 'w3gjs';
+import { BUILDINGS } from './buildTags.js';
 
 /**
  * Version of what a parsed game's action sequence holds, stamped on each
@@ -24,6 +25,8 @@ export const PARSER_VERSION = 2;
 // Capture early-game (first 60s) hotkey sequences from raw gamedatablock events.
 // Actions 0x17 = assign group, 0x18 = select group. groupNumber is mapped via (n+1)%10.
 const EARLY_GAME_MS = 60000;
+// Workers go to the mine in the first seconds; a right-click this early is the start mine
+const START_MINE_MS = 20000;
 
 // Full-game action IDs to capture for nanoGPT sequences
 const TRACKED_ACTION_IDS = new Set([
@@ -77,6 +80,11 @@ export async function parseReplayBuffer(buffer) {
   const fullSeqs = {}; // playerId -> [{ ms, id, g? }]
   // Control group composition tracking per player
   const groupState = {}; // playerId -> { objectMap, groups }
+  // Where each player started: the gold mine their workers are first sent to
+  // (right-click on the mine, in the opening seconds), and where they placed
+  // their first building, which usually goes behind the base
+  const firstMine = {}; // playerId -> { x, y }
+  const firstBuild = {}; // playerId -> { x, y }
   let elapsed = 0;
 
   const getGroupState = (id) => {
@@ -100,6 +108,10 @@ export async function parseReplayBuffer(buffer) {
           });
         }
 
+        if (action.id === 0x12 && elapsed <= START_MINE_MS && !firstMine[cmd.playerId] && Array.isArray(action.target)) {
+          firstMine[cmd.playerId] = { x: Math.round(action.target[0]), y: Math.round(action.target[1]) };
+        }
+
         // Full-game action capture (all tracked actions, entire duration)
         if (TRACKED_ACTION_IDS.has(action.id)) {
           if (!fullSeqs[cmd.playerId]) fullSeqs[cmd.playerId] = [];
@@ -118,6 +130,9 @@ export async function parseReplayBuffer(buffer) {
             const oid = fourCCToString(orderId)
               || (orderId.length === 4 ? ((orderId[3] << 24 | orderId[2] << 16 | orderId[1] << 8 | orderId[0]) >>> 0).toString(16) : null);
             if (oid) entry.oid = oid;
+            if (action.id === 0x11 && BUILDINGS.has(oid) && !firstBuild[cmd.playerId] && Array.isArray(action.target)) {
+              firstBuild[cmd.playerId] = { x: Math.round(action.target[0]), y: Math.round(action.target[1]) };
+            }
           }
           // Unit count for select actions
           if (action.id === 0x16 && action.units) {
@@ -176,7 +191,7 @@ export async function parseReplayBuffer(buffer) {
     metadata: extractMetadata(result),
     players: extractPlayers(result),
     chat: extractChatMessages(result),
-    actions: extractPlayerActions(result, earlySeqs, fullSeqs, groupComps),
+    actions: extractPlayerActions(result, earlySeqs, fullSeqs, groupComps, spawnsOf(parser.slots, firstBuild, firstMine)),
   };
 }
 
@@ -241,7 +256,29 @@ function extractChatMessages(parsed) {
 /**
  * Extract per-player action summaries from parsed replay.
  */
-function extractPlayerActions(parsed, earlySeqs = {}, fullSeqs = {}, groupComps = {}) {
+/**
+ * Each player's spawn: their lobby slot, the start mine (mx, my) and their
+ * first building (x, y). On W3C the slot does not fix the start position;
+ * the mine does, and the same map always has the same eight.
+ * @returns {Object<number, {slot: number|null, x?: number, y?: number, mx?: number, my?: number}>}
+ */
+export function spawnsOf(slots = [], firstBuild = {}, firstMine = {}) {
+  const out = {};
+  const pos = (id) => ({
+    ...(firstBuild[id] || {}),
+    ...(firstMine[id] ? { mx: firstMine[id].x, my: firstMine[id].y } : {}),
+  });
+  (slots || []).forEach((s, i) => {
+    if (s?.playerId == null) return;
+    out[s.playerId] = { slot: i, ...pos(s.playerId) };
+  });
+  for (const id of new Set([...Object.keys(firstBuild), ...Object.keys(firstMine)])) {
+    if (!out[id]) out[id] = { slot: null, ...pos(id) };
+  }
+  return out;
+}
+
+function extractPlayerActions(parsed, earlySeqs = {}, fullSeqs = {}, groupComps = {}, spawns = {}) {
   const durationMs = parsed.duration || 1;
 
   return (parsed.players || []).map(p => {
@@ -294,6 +331,7 @@ function extractPlayerActions(parsed, earlySeqs = {}, fullSeqs = {}, groupComps 
       earlyGameSequence: earlySeqs[p.id] || [],
       fullActionSequence: fullSeqs[p.id] || [],
       groupCompositions: groupComps[p.id] || {},
+      spawn: spawns[p.id] || null,
     };
   });
 }

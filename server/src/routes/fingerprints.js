@@ -13,6 +13,9 @@ import {
   getActionHeadsForReplays,
   setBuildTimings,
   getPlayerBuildRows,
+  getReplayIdsNeedingPlaystyle,
+  fillPlaystyles,
+  getPlayerPlaystyleRows,
   getReplayIdsNeedingFirstHero,
   getHeroesForReplays,
   setFirstHeroes,
@@ -98,6 +101,7 @@ import { usualCountries, startCountryBackfill, countryBackfillStatus } from '../
 import { importPlayerMatches, importPlayerMatchesBulk, enqueueImport } from '../replayImporter.js';
 import { requireApiKey } from '../middleware/auth.js';
 import { createStampedCache, stampKey, firstHeroOf, buildsOf } from '../playstyleSummary.js';
+import { playstyleSheet } from '../playstyleGame.js';
 import { buildTimings, buildTags, unitBaseline, firstHeroId, raceOf, heroBaseline } from '../buildTags.js';
 
 const router = Router();
@@ -750,7 +754,10 @@ router.get('/profile/:battleTag/summary', (req, res) => {
       const lastBuild = last
         ? { date: last.match_date, order: Object.entries(tryParse(last.timings)).sort((a, b) => a[1] - b[1]).slice(0, 16) }
         : null;
-      return { firstHero: firstHeroOf(rows), builds: builds && { ...builds, tags, timings: medians, lastBuild } };
+      const sheet = playstyleSheet(getPlayerPlaystyleRows(battleTag).map((r) => ({
+        race: r.race, replayId: r.replay_id, map: r.map_name, playstyle: tryParse(r.playstyle),
+      })));
+      return { firstHero: firstHeroOf(rows), builds: builds && { ...builds, tags, timings: medians, lastBuild }, sheet };
     })(),
   };
   summaryCache.set(battleTag, key, body);
@@ -1257,8 +1264,39 @@ async function backfillFirstHeroes() {
   }
 }
 
+// Path and stance per game for rows written before the playstyle column.
+// Reads click-log heads by replay id, a few replays at a time, like the
+// build-timing backfill.
+const PLAYSTYLE_DONE_FILE = join(dirname(config.DB_PATH), 'playstyle-backfill.done');
+let playstyleBackfillRunning = false;
+async function backfillPlaystyles() {
+  if (playstyleBackfillRunning || existsSync(PLAYSTYLE_DONE_FILE)) return;
+  playstyleBackfillRunning = true;
+  let cursor = 0;
+  let done = 0;
+  const startedAt = Date.now();
+  try {
+    for (;;) {
+      const ids = getReplayIdsNeedingPlaystyle(cursor, BUILDS_CHUNK);
+      if (ids.length === 0) break;
+      fillPlaystyles(ids);
+      cursor = ids[ids.length - 1];
+      done += ids.length;
+      buildsVersion += 1;
+      if (done % 500 < BUILDS_CHUNK) console.log(`[builds] playstyle: ${done} replays in ${Math.round((Date.now() - startedAt) / 1000)}s`);
+      await new Promise(r => setTimeout(r, BUILDS_GAP_MS));
+    }
+    console.log(`[builds] playstyle backfill finished: ${done} replays`);
+    writeFileSync(PLAYSTYLE_DONE_FILE, new Date().toISOString());
+  } catch (err) {
+    console.warn('[builds] playstyle backfill stopped:', err.message);
+  } finally {
+    playstyleBackfillRunning = false;
+  }
+}
+
 if (isMainThread) {
-  setTimeout(async () => { await backfillBuildTimings(); await backfillFirstHeroes(); }, 3 * 60 * 1000).unref?.();
+  setTimeout(async () => { await backfillBuildTimings(); await backfillFirstHeroes(); await backfillPlaystyles(); }, 3 * 60 * 1000).unref?.();
 }
 
 // How common each unit is within its race, for the "unusual unit" tag.

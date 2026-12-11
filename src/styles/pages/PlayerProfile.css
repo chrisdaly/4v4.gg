@@ -2366,3 +2366,35 @@
   font-size: 10px;
   color: #6b7186;
 }
+
+/* Playstyle map on the preview card: path across, stance up and down */
+.pss {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.pss-quad {
+  flex: none;
+  width: 132px;
+  height: 132px;
+  overflow: visible;
+}
+.pss-frame { fill: rgba(var(--gold-muted-rgb), 0.04); stroke: var(--panel-border, rgba(255, 255, 255, 0.12)); }
+.pss-axis { stroke: rgba(255, 255, 255, 0.12); stroke-dasharray: 2 3; }
+.pss-al { fill: var(--grey-light); font: 8px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; }
+.pss-bub { fill: rgba(var(--gold-muted-rgb), 0.28); stroke: rgba(var(--gold-muted-rgb), 0.6); }
+.pss-dot { fill: var(--gold); stroke: var(--surface-1, #0c0a07); stroke-width: 2; }
+.pss-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.pss-cap { font: var(--text-xs) var(--font-mono); color: #fff; }
+.pss-of { color: var(--grey-light); }
+.pss-surprise { display: flex; flex-direction: column; gap: var(--space-1); }
+.pss-surprise-row { display: flex; align-items: center; gap: var(--space-2); font: var(--text-xxs) var(--font-mono); color: var(--grey-light); }
+.pss-surprise-row img { width: 22px; height: 22px; border-radius: var(--radius-sm); }
+/* Beside the map, heroes and army are icons only */
+.pbd--sheet .pbd-pair-name { display: none; }
