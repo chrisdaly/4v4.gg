@@ -14,7 +14,6 @@ import {
 import KeyboardMap from "../components/hotkeys/KeyboardMap";
 import TechTreeView from "../components/hotkeys/TechTreeView";
 import RaceKeyboard from "../components/hotkeys/RaceKeyboard";
-import { Tile } from "../components/hotkeys/Tile";
 import { mapsFor, poolSize } from "../lib/hotkeys/pool";
 import { techTree, neutralTree, poolMaps } from "../lib/hotkeys/techtree";
 import { getMapImageUrl } from "../lib/formatters";
@@ -509,21 +508,9 @@ export default function Hotkeys() {
   const clashCount = conflicts ? conflicts.reduce((s, set) => s + set.size, 0) : 0;
   const theme = raceOf(unitId) || "neutral";
 
-  const root = race === "neutral" ? (
-    <div className="tt-maproot">
-      {map ? <img src={getMapImageUrl(map.name)} alt="" /> : <span className="tt-maproot-all">{poolMaps.length}</span>}
-      <span className="tt-name">{map ? map.name : "All pool maps"}</span>
-    </div>
-  ) : t && (
-    <div className="tt-node">
-      <Tile id={t.worker} current={unitId} cmds={cmds} version={version} />
-      <span className="tt-name">{unitLabel(t.worker)}</span>
-    </div>
-  );
-
   return (
     <PageLayout
-      maxWidth="1200px"
+      maxWidth="1440px"
       header={
         <PageHero
           title="Hotkeys"
@@ -564,6 +551,15 @@ export default function Hotkeys() {
               <Button $pill type="button" data-active={view === "tree"} onClick={() => setView("tree")}>Tree</Button>
               <Button $pill type="button" data-active={view === "keyboard"} onClick={() => setView("keyboard")}>Keyboard</Button>
             </div>
+            {race === "neutral" && (
+              <div className="hud-mappick">
+                {map && <img src={getMapImageUrl(map.name)} alt="" />}
+                <Select value={mapId ?? ""} onChange={(e) => setMapId(e.target.value ? Number(e.target.value) : null)}>
+                  <option value="">All {poolMaps.length} pool maps</option>
+                  {poolMaps.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </Select>
+              </div>
+            )}
             <div className="hk-search hud-search">
               <input
                 className="hk-search-input"
@@ -630,7 +626,7 @@ export default function Hotkeys() {
 
           <section className="hud-field" aria-label={view === "tree" ? "Tech tree" : "Keyboard"}>
             {view === "tree" ? (
-              <TechTreeView t={t} root={root} current={unitId} cmds={cmds} version={version} />
+              <TechTreeView t={t} current={unitId} cmds={cmds} version={version} />
             ) : (
               <RaceKeyboard
                 unitIds={raceUnits}
@@ -657,25 +653,6 @@ export default function Hotkeys() {
                 onClose={() => setSelected(null)}
               />
             )}
-
-            <div className="hud-map">
-              <div className="hud-minimap">
-                {map ? (
-                  <img src={getMapImageUrl(map.name)} alt={`${map.name} minimap`} />
-                ) : (
-                  <span className="hud-minimap-all">{poolMaps.length} pool maps</span>
-                )}
-              </div>
-              <Select value={mapId ?? ""} onChange={(e) => setMapId(e.target.value ? Number(e.target.value) : null)}>
-                <option value="">All pool maps</option>
-                {poolMaps.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </Select>
-              {map && race !== "neutral" && (
-                <button type="button" className="hk-link" onClick={() => setRace("neutral")}>
-                  Its neutrals
-                </button>
-              )}
-            </div>
 
             <div className="hud-unit">
               <img className="hud-portrait" src={iconUrl(unitId)} alt="" />

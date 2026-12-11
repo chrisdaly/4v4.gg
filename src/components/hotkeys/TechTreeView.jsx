@@ -2,64 +2,56 @@ import React from "react";
 import { unitLabel } from "../../lib/hotkeys/model";
 import { Tile } from "./Tile";
 
-/** A building and its tiers (Town Hall › Keep › Castle) as one node. */
-function Node({ chain, current, cmds, version }) {
+// "Mercenary Camp (Sunken Ruins)" -> "Sunken Ruins camp": the icon already says merc camp
+const short = (name) => name.replace(/^Mercenary Camp \((.*)\)$/, "$1 camp");
+
+function Card({ head, title, ids, current, cmds, version }) {
   return (
-    <div className="tt-node">
-      <div className="tt-chain">
-        {chain.map((id, i) => (
-          <React.Fragment key={id}>
-            {i > 0 && <span className="tt-tier" aria-hidden="true">›</span>}
-            <Tile id={id} current={current} cmds={cmds} version={version} />
-          </React.Fragment>
-        ))}
+    <section className={`tt-card${ids.length > 8 ? " is-wide" : ""}`}>
+      <header className="tt-head">
+        {head}
+        <span className="tt-name">{title}</span>
+      </header>
+      <div className="tt-kids">
+        {ids.map((id) => <Tile key={id} id={id} current={current} cmds={cmds} version={version} />)}
       </div>
-      <span className="tt-name">{unitLabel(chain[0])}</span>
-    </div>
+    </section>
   );
 }
 
 /**
- * The race's tech tree: worker (or map, for neutrals) on the left, a branch
- * per building that trains something, its units to the right. Buildings that
- * only research, and forms and summons, sit in strips underneath.
+ * The race's buildings as cards that fill the width: the building and its
+ * tiers (Town Hall › Keep › Castle) on top, what it trains underneath. The
+ * worker sits in its town hall's card like any other unit. Buildings that
+ * only research, and forms and summons, get a card each at the end.
  */
-export default function TechTreeView({ t, root, current, cmds, version }) {
+export default function TechTreeView({ t, current, cmds, version }) {
   if (!t) return null;
+  const props = { current, cmds, version };
   return (
     <div className="tt">
-      <div className="tt-main">
-        <div className="tt-root">{root}</div>
-        <div className="tt-branches">
-          {t.rows.map((r) => (
-            <div className="tt-row" key={r.building}>
-              <Node chain={r.chain} current={current} cmds={cmds} version={version} />
-              <span className="tt-link" aria-hidden="true" />
-              <div className="tt-kids">
-                {r.trains.map((id) => (
-                  <Tile key={id} id={id} current={current} cmds={cmds} version={version} />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      {t.rows.map((r) => (
+        <Card
+          key={r.building}
+          {...props}
+          title={short(unitLabel(r.chain[0]))}
+          ids={r.trains}
+          head={
+            <span className="tt-chain">
+              {r.chain.map((id, i) => (
+                <React.Fragment key={id}>
+                  {i > 0 && <span className="tt-tier" aria-hidden="true">›</span>}
+                  <Tile id={id} {...props} />
+                </React.Fragment>
+              ))}
+            </span>
+          }
+        />
+      ))}
       {t.support.length > 0 && (
-        <div className="tt-strip">
-          <span className="hk-label">{t.worker ? "Also builds" : "Shops"}</span>
-          <div className="hk-tiles">
-            {t.support.map((id) => <Tile key={id} id={id} current={current} cmds={cmds} version={version} />)}
-          </div>
-        </div>
+        <Card {...props} title={t.worker ? "Also builds" : "Shops"} ids={t.support} />
       )}
-      {t.others.length > 0 && (
-        <div className="tt-strip">
-          <span className="hk-label">Forms and summons</span>
-          <div className="hk-tiles">
-            {t.others.map((id) => <Tile key={id} id={id} current={current} cmds={cmds} version={version} />)}
-          </div>
-        </div>
-      )}
+      {t.others.length > 0 && <Card {...props} title="Forms and summons" ids={t.others} />}
     </div>
   );
 }
