@@ -66,8 +66,10 @@ export const RULES = {
   fastExpandShare: 0.5,
   fastTechUndeadSec: 240, // Undead build the Crypt first, so: Tier 2 before 4:00
   fastTechShare: 0.5,
-  raidShare: 0.4, // Raiders and Batriders together 40%+ of the army
-  raidGames: 0.4,
+  raidShare: 0.25, // Raiders (Base raider) or Batriders (Batmaster) a quarter of the army
+  raidGames: 0.4, // in 40%+ of games
+  fastAirGames: 0.5, // fast tech becomes "Fast air" when air units are in half the games
+  fastExpandSeen: 0.6, // or: expands in 60%+ of games with a median hall before 4:00
   shredderGames: 0.4, // a Goblin Shredder in 40%+ of games (11% of regulars)
   unpredictableOpeners: 10, // 10+ different openers
   unpredictableTopShare: 0.25, // and none in more than a quarter of games
@@ -86,7 +88,7 @@ export const RULES = {
   casterShare: 0.25, // casters a quarter of all units trained
 };
 
-// Batriders count toward Base raider instead
+// Batriders have their own tag (Batmaster) and count only toward Fast air
 const AIR = new Set(['hgry', 'hdhw', 'hgyr', 'ehip', 'ehpr', 'efdr', 'owyv', 'ufro', 'ugar', 'echm']);
 const CASTERS = new Set(['hmpr', 'hsor', 'osha', 'odoc', 'ospm', 'edoc', 'edot', 'unec', 'uban']);
 
@@ -132,7 +134,7 @@ export function heroBaseline(rows) {
   return share;
 }
 
-const RAIDERS = ['orai', 'otbr'];
+const RAIDERS = { orai: { key: 'base-raider', label: 'Base raider' }, otbr: { key: 'batmaster', label: 'Batmaster' } };
 
 function armyOf(units) {
   const army = {};
@@ -187,8 +189,10 @@ export function buildTags({ timed = [], units = [], baseline = {}, openers = [],
 
   if (games.length >= RULES.minTimedGames) {
     const fastExp = games.filter((g) => g.expand != null && g.expand < RULES.fastExpandSec);
-    if (fastExp.length / games.length >= RULES.fastExpandShare) {
-      tags.push({ key: 'fast-expand', kind: 'fast', label: 'Fast expand', value: median(fastExp.map((g) => g.expand)), games: fastExp.length, of: games.length });
+    const expanders = games.filter((g) => g.expand != null);
+    const usualFast = expanders.length / games.length >= RULES.fastExpandSeen && median(expanders.map((g) => g.expand)) < RULES.fastExpandSec;
+    if (fastExp.length / games.length >= RULES.fastExpandShare || usualFast) {
+      tags.push({ key: 'fast-expand', kind: 'fast', label: 'Fast expand', value: median(expanders.map((g) => g.expand)), games: fastExp.length, of: games.length });
     }
     const fastTech = games.filter((g) =>
       g.tier2 != null && (g.undead ? g.tier2 < RULES.fastTechUndeadSec : g.barracks == null || g.tier2 < g.barracks));
@@ -222,10 +226,15 @@ export function buildTags({ timed = [], units = [], baseline = {}, openers = [],
 
   const armies = units.map(armyOf).filter((a) => a.total > 0);
   if (armies.length >= RULES.minUnitGames) {
-    const raidGames = armies.filter((a) => RAIDERS.reduce((n, id) => n + (a.army[id] || 0), 0) / a.total >= RULES.raidShare);
-    if (raidGames.length / armies.length >= RULES.raidGames) {
-      const used = RAIDERS.filter((id) => raidGames.filter((a) => a.army[id]).length / raidGames.length >= 0.3);
-      tags.push({ key: 'base-raider', kind: 'lame', label: 'Base raider', units: used, games: raidGames.length, of: armies.length });
+    for (const [id, { key, label }] of Object.entries(RAIDERS)) {
+      const n = armies.filter((a) => (a.army[id] || 0) / a.total >= RULES.raidShare).length;
+      if (n / armies.length >= RULES.raidGames) tags.push({ key, kind: 'lame', label, unit: id, games: n, of: armies.length });
+    }
+    // Fast tech into flyers reads as Fast air
+    const fastTechTag = tags.find((t) => t.key === 'fast-tech');
+    const airGames = armies.filter((a) => Object.keys(a.army).some((id) => AIR.has(id) || id === 'otbr')).length;
+    if (fastTechTag && airGames / armies.length >= RULES.fastAirGames) {
+      Object.assign(fastTechTag, { key: 'fast-air', label: 'Fast air' });
     }
     const shredders = units.filter((u) => u?.ngir > 0 && armyOf(u).total > 0).length;
     if (shredders / armies.length >= RULES.shredderGames) {

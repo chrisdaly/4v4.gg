@@ -58,9 +58,10 @@ describe('first heroes', () => {
   const base = { stats: {}, statsLoading: false, seasonGames: [], currentSeason: 25, onOpen: () => {}, battleTag: 'X#1' };
   const summary = (firstHero) => ({ summary: { replayCount: 300, segments: { apm: [0.6], hotkey: [] }, groupUsage: [], transitionPairs: [], groupCompositions: {}, firstHero } });
 
-  it('names one hero when it opens most games', () => {
+  it('leaves one usual opener to the Runs row', () => {
     render(<ProfilePreviews {...base} playstyle={summary({ id: 'Udea', games: 300, of: 300, top: [{ id: 'Udea', games: 300 }], distinct: 1 })} />);
-    expect(screen.getByText('DK first, 300 of 300')).toBeInTheDocument();
+    expect(screen.queryByText(/first, 300 of 300/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/different heroes/)).not.toBeInTheDocument();
   });
 
   it('shows the spread when no hero does', () => {

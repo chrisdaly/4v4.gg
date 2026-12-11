@@ -42,8 +42,9 @@ describe('build tags', () => {
   });
 
   it('calls out a base raider, a Chimaera rush, and an unusual unit', () => {
-    const bats = buildTags({ units: [...times({ opeo: 20, otbr: 6, orai: 6, ohun: 4 }, 5), ...times({ ohun: 8, oshm: 4 }, 5)] });
-    expect(bats.tags.find((t) => t.key === 'base-raider')).toMatchObject({ units: ['orai', 'otbr'], games: 5, of: 10 });
+    const raid = buildTags({ units: [...times({ opeo: 20, otbr: 4, orai: 6, ohun: 4 }, 5), ...times({ ohun: 8, oshm: 4 }, 5)] });
+    expect(raid.tags.map((t) => t.key)).toEqual(['base-raider', 'batmaster']);
+    expect(raid.tags[0]).toMatchObject({ label: 'Base raider', games: 5, of: 10 });
 
     const chim = buildTags({ units: [...times({ echm: 7, earc: 2 }, 2), ...times({ earc: 10, ehip: 4 }, 8)] });
     expect(chim.tags.find((t) => t.key === 'chimaera')).toMatchObject({ games: 2, of: 10 });
@@ -100,5 +101,14 @@ describe('build tags', () => {
     const ids = ['Hamg', 'Hmkg', 'Hpal', 'Obla', 'Ofar', 'Ekee', 'Edem', 'Udea', 'Ulic', 'Udre'];
     const spread = buildTags({ openers: ids.flatMap((hero) => times({ hero, race: hero[0].toLowerCase() }, 2)) });
     expect(spread.tags.find((t) => t.key === 'unpredictable')).toMatchObject({ distinct: 10, topShare: 10 });
+  });
+
+  it('calls fast tech into flyers Fast air, and a usual early hall a fast expand', () => {
+    const air = buildTags({ timed: times(buche, 5), units: times({ owyv: 6, ogru: 4 }, 10) });
+    expect(air.tags.map((t) => t.key)).toEqual(expect.arrayContaining(['fast-air', 'air']));
+    expect(air.tags.map((t) => t.key)).not.toContain('fast-tech');
+    // Expands in 4 of 6 games, median 3:44, but only 3 under 4:00
+    const timed = [...times({ ...alanHarper, htow: 200 }, 2), { ...alanHarper, htow: 224 }, { ...alanHarper, htow: 250 }, ...times({ halt: 7, hbar: 19 }, 2)];
+    expect(buildTags({ timed }).tags.find((t) => t.key === 'fast-expand')).toMatchObject({ value: 224, games: 3, of: 6 });
   });
 });

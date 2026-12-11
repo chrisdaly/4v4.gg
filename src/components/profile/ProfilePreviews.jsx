@@ -121,16 +121,8 @@ const MIN_OPENER_SHARE = 0.03;
 function FirstHeroes({ hero }) {
   const all = hero.top || [{ id: hero.id, games: hero.games }];
   const top = all.filter((h, i) => i === 0 || h.games / hero.of >= MIN_OPENER_SHARE);
-  if (hero.games / hero.of >= ONE_HERO_SHARE || all.length < 2) {
-    return (
-      <span className="pv-hero">
-        {heroImg(hero.id) && <img src={heroImg(hero.id)} alt="" />}
-        <span>
-          {heroName(hero.id)} first, {fmt(hero.games)} of {fmt(hero.of)}
-        </span>
-      </span>
-    );
-  }
+  // One usual opener: "Runs" below already names it
+  if (hero.games / hero.of >= ONE_HERO_SHARE || all.length < 2) return null;
   return (
     <span className="pv-heroes">
       <span className="ps-label ps-label--row">Opens with {hero.distinct} different heroes</span>

@@ -2253,7 +2253,7 @@
   color: var(--grey-light);
   border: 1px solid var(--grey-mid);
 }
-.pbd-tag b { font-weight: 700; }
+.pbd-tag b { font-weight: 700; color: inherit; }
 .pbd-tag img { width: 14px; height: 14px; border-radius: 3px; align-self: center; margin-right: -2px; }
 .pbd-tag[data-kind="fast"] { color: #0b0f1a; background: var(--gold); border-color: var(--gold); }
 .pbd-tag[data-kind="lame"] { color: #fca5a5; background: rgba(248, 113, 113, 0.14); border-color: rgba(248, 113, 113, 0.55); }
