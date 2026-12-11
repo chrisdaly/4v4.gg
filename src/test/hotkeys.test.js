@@ -5,7 +5,7 @@ import {
   editHotkey, moveButton, resetCommand, tipLines, tipToText, textToTip,
   searchUnits, STANDARD, RESEARCH, BUILD, DEFAULT_OPTIONS,
 } from "../lib/hotkeys/model";
-import { neutralGroups, mapsFor } from "../lib/hotkeys/pool";
+import { neutralGroups, mapsFor, tree } from "../lib/hotkeys/pool";
 
 const defaultsText = fs.readFileSync(
   path.join(__dirname, "../../public/hotkeys/presets/default.txt"),
@@ -97,6 +97,26 @@ describe("tooltips", () => {
   it("round-trips the edit format", () => {
     const tip = '"Upgrade |cffffcc00A|r, level 1",|cffc3dbffhint|r';
     expect(textToTip(tipToText(tip))).toBe(tip);
+  });
+});
+
+describe("unit list", () => {
+  const ids = (items) => items.flatMap((i) => [i.id, ...(i.children ? ids(i.children) : [])]).filter(Boolean);
+  const labels = (items) => items.flatMap((i) => [i.label, ...(i.children ? labels(i.children) : [])]);
+
+  it("hides units that only have the shared commands", () => {
+    const human = tree.human.flatMap((g) => g.items);
+    expect(ids(human)).not.toContain("hhou"); // Farm
+    expect(ids(human)).not.toContain("hwat"); // Water Elemental
+    expect(ids(human)).toContain("hpea");
+    expect(labels(human)).toContain("Summons");
+  });
+
+  it("folds identical levels into one entry", () => {
+    const orc = tree.orc.flatMap((g) => g.items);
+    const feral = labels(orc).filter((l) => l === "Feral Spirit");
+    expect(feral).toHaveLength(1);
+    expect(ids(orc)).not.toContain("osw3");
   });
 });
 
