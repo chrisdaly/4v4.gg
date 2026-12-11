@@ -1,10 +1,12 @@
 import React from "react";
 import { buttonKey, iconUrl } from "../../lib/hotkeys/model";
 
-const ROWS = ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
+// Esc always sits where ` does, so the board keeps one shape whether or not
+// the card binds it
+const ROWS = [["ESC", ..."1234567890"], [..."QWERTYUIOP"], [..."ASDFGHJKL"], [..."ZXCVBNM"]];
 // stagger like a real keyboard, in key widths
-const OFFSETS = [0, 0.5, 0.75, 1.25];
-const ON_BOARD = new Set(ROWS.join(""));
+const OFFSETS = [0, 1.5, 1.75, 2.25];
+const ON_BOARD = new Set(ROWS.flat());
 
 /**
  * The keys one command card uses, on a keyboard. Hovering a key lights its
@@ -54,8 +56,8 @@ export default function KeyboardMap({ cmds, lay, conflicts, card, unitId, hotKey
   return (
     <div className="hk-kb">
       {ROWS.map((row, i) => (
-        <div key={row} className="hk-kb-row" style={{ paddingLeft: `calc(${OFFSETS[i]} * var(--hk-kb-key))` }}>
-          {[...row].map(renderKey)}
+        <div key={i} className="hk-kb-row" style={{ paddingLeft: `calc(${OFFSETS[i]} * var(--hk-kb-key))` }}>
+          {row.map(renderKey)}
         </div>
       ))}
       {extra.length > 0 && <div className="hk-kb-row hk-kb-extra">{extra.map(renderKey)}</div>}

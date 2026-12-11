@@ -4,9 +4,11 @@ import {
   STANDARD, RESEARCH, BUILD,
 } from "../../lib/hotkeys/model";
 
-const ROWS = ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
-const OFFSETS = [0, 0.5, 0.75, 1.25];
-const ON_BOARD = new Set(ROWS.join(""));
+// Esc always sits where ` does, so the board keeps one shape whether or not
+// the card binds it
+const ROWS = [["ESC", ..."1234567890"], [..."QWERTYUIOP"], [..."ASDFGHJKL"], [..."ZXCVBNM"]];
+const OFFSETS = [0, 1.5, 1.75, 2.25];
+const ON_BOARD = new Set(ROWS.flat());
 
 /**
  * Every button of a race on one keyboard. Each key lists the distinct
@@ -91,8 +93,8 @@ export default function RaceKeyboard({ unitIds, cmds, version, onOpen }) {
           which is where outliers hide. Red keys clash on some unit.
         </p>
         {ROWS.map((row, i) => (
-          <div key={row} className="rk-row" style={{ paddingLeft: `calc(${OFFSETS[i]} * var(--rk-key))` }}>
-            {[...row].map(renderKey)}
+          <div key={i} className="rk-row" style={{ paddingLeft: `calc(${OFFSETS[i]} * var(--rk-key))` }}>
+            {row.map(renderKey)}
           </div>
         ))}
         {extra.length > 0 && <div className="rk-row rk-extra">{extra.map(renderKey)}</div>}
