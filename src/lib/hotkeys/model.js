@@ -203,7 +203,7 @@ export function iconUrl(id, card = STANDARD, unitId) {
     if (icon.startsWith("pas")) icon = icon.slice(3);
     else if (icon.endsWith("off")) icon = icon.slice(0, -3);
   }
-  return ICON_BASE + icon + ".webp";
+  return ICON_BASE + icon + ".jpg";
 }
 
 export function keyInfo(hotkey) {

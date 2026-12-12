@@ -10,7 +10,8 @@
  *   src/lib/hotkeys/data.json        units, common commands, key table, icon map
  *   src/lib/hotkeys/tree.json        the curated unit list per race
  *   public/hotkeys/presets/*.txt     default.txt (the baseline) + presets
- *   public/hotkeys/icons/*.webp      classic icons, 64px (needs cwebp)
+ *   public/hotkeys/icons/*.jpg       classic icons, 64px (macOS sips; jpg because
+ *                                    Amplify rewrites .webp to index.html)
  *
  * Which neutral buildings each 4v4 map has comes from map_neutrals.py, run
  * separately, because it needs the map files themselves.
@@ -117,12 +118,12 @@ let made = 0;
 for (const name of usedIcons) {
   const classic = path.join(classicDir, name + ".png");
   const reforged = path.join(reforgedDir, name + ".jpg");
-  const to = path.join(iconOut, name + ".webp");
+  const to = path.join(iconOut, name + ".jpg");
   if (fs.existsSync(classic)) {
     // classic art is 64px already
-    execFileSync("cwebp", ["-quiet", "-q", "90", classic, "-o", to]);
+    execFileSync("sips", ["-s", "format", "jpeg", "-s", "formatOptions", "88", classic, "--out", to], { stdio: "ignore" });
   } else if (fs.existsSync(reforged)) {
-    execFileSync("cwebp", ["-quiet", "-q", "80", "-resize", "64", "64", reforged, "-o", to]);
+    execFileSync("sips", ["-s", "format", "jpeg", "-s", "formatOptions", "85", "-z", "64", "64", reforged, "--out", to], { stdio: "ignore" });
   } else {
     continue;
   }
