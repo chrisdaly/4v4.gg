@@ -7,7 +7,7 @@ import PeonLoader from "../components/PeonLoader";
 import {
   data, Commands, parseKeys, serializeKeys, layout, conflictsFor,
   buttonKey, hotkeyFields, tipLines, editHotkey, resetCommand, moveButton, iconUrl, unitLabel, searchUnits,
-  raceOf, keySymbol, DEFAULT_OPTIONS, hasConflict,
+  raceOf, keySymbol, DEFAULT_OPTIONS,
   applyGrid, GRID_LAYOUTS, STANDARD, RESEARCH, BUILD, COLS, ROWS,
 } from "../lib/hotkeys/model";
 import RaceKeyboard from "../components/hotkeys/RaceKeyboard";
@@ -107,6 +107,8 @@ function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unit
             isOver && "is-over",
             cell.displaced && "is-displaced",
             COMMON_SET.has(cell.id) && "is-common",
+            cmds.isChanged(cell.id) && "is-changed",
+            clash && "has-clash",
             !cell.state && "is-off",
             // same key on another card is fine (different menu), so only this card lights up
             hotKey && label && hotKey === `${n}:${label.toUpperCase()}` && "is-hot",
@@ -334,6 +336,22 @@ function GridModal({ onApply, onClose }) {
 /* ------------------------------------------------------------------ */
 
 
+/** Name for a stop: "Lordaeron Summer Mercamp" rather than "Mercenary Camp (Lordaeron Summer)". */
+function stopName(id) {
+  if (id === COMMON_STEP) return "Every unit";
+  const u = data.units[id];
+  if (u?.name === "Mercenary Camp" && u.suffix) return `${u.suffix} Mercamp`;
+  return unitLabel(id);
+}
+
+/** Has a button whose key or position differs from the default (shared commands aside). */
+function hasChanges(cmds, unitId) {
+  if (unitId === COMMON_STEP) return COMMON.some((id) => cmds.isChanged(id));
+  const lay = layout(cmds, unitId);
+  return [STANDARD, RESEARCH, BUILD].some((n) =>
+    lay.cells[n].some((cell) => !COMMON_SET.has(cell.id) && cmds.isChanged(cell.id)));
+}
+
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const steps0 = (race) => walkSteps(race)[0]?.id;
 const lastOf = (race) => walkSteps(race).at(-1)?.id;
@@ -350,7 +368,7 @@ function hasOwnKeys(cmds, unitId) {
 const FOLD_AT = 10;
 
 /** The path along the top: every stop of the race, chapter by chapter. */
-function WalkPath({ steps, stopId, visited, clashing, goTo }) {
+function WalkPath({ steps, stopId, visited, clashing, changedStops, goTo }) {
   const here = useRef(null);
   useEffect(() => {
     here.current?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
@@ -371,9 +389,10 @@ function WalkPath({ steps, stopId, visited, clashing, goTo }) {
         st.id === stopId && "is-here",
         visited.has(st.id) && "is-done",
         clashing.has(st.id) && "is-clash",
+        changedStops.has(st.id) && "is-changed",
       ].filter(Boolean).join(" ")}
       onClick={() => goTo(st.id)}
-      title={st.id === COMMON_STEP ? "Shared commands" : unitLabel(st.id)}
+      title={stopName(st.id)}
     >
       <img src={iconUrl(st.id === COMMON_STEP ? "cmdmove" : st.id)} alt="" loading="lazy" />
     </button>
@@ -435,7 +454,7 @@ function CommonCard({ cmds, selected, onSelect, clash }) {
         <button
           key={c.id}
           type="button"
-          className={`hk-btn${selected?.id === c.id ? " is-selected" : ""}`}
+          className={`hk-btn${selected?.id === c.id ? " is-selected" : ""}${cmds.isChanged(c.id) ? " is-changed" : ""}`}
           title={clash.has(c.id) ? `${COMMON_NAMES[c.id]}: clashes on ${clash.get(c.id)}` : COMMON_NAMES[c.id] || c.id}
           onClick={() => onSelect({ card: STANDARD, key: c.id, id: c.id, state: true })}
         >
@@ -462,20 +481,23 @@ function Walk(p) {
     <button type="button" className={`wk-nav wk-${dir}`} onClick={() => goTo(st.id)}>
       {dir === "prev" && <span className="wk-arrow">&larr;</span>}
       <img src={iconUrl(st.id === COMMON_STEP ? "cmdmove" : st.id)} alt="" />
-      <span>{st.id === COMMON_STEP ? "Every unit" : unitLabel(st.id)}</span>
+      <span>{stopName(st.id)}</span>
       {dir === "next" && <span className="wk-arrow">&rarr;</span>}
     </button>
   );
 
   return (
     <section className="wk" aria-label="Walk">
-      <WalkPath steps={steps} stopId={stopId} visited={visited} clashing={clashing} goTo={goTo} />
+      <WalkPath steps={steps} stopId={stopId} visited={visited} clashing={clashing} changedStops={p.changedStops} goTo={goTo} />
 
       <div className="wk-focus">
         <div className="wk-who">
           <img className="wk-portrait" src={iconUrl(isCommon ? "cmdmove" : unitId)} alt="" />
           {/* a unit shown with its other forms or levels goes by its plain name */}
-          <h2>{isCommon ? "Every unit" : formCards.length || step?.levels?.length ? data.units[unitId].name : unitLabel(unitId)}</h2>
+          {(() => {
+            const name = isCommon ? "Every unit" : formCards.length || step?.levels?.length ? data.units[unitId].name : stopName(unitId);
+            return <h2 className={name.length > 18 ? "is-long" : undefined}>{name}</h2>;
+          })()}
           {/* one quiet line, always there so nothing shifts: a clash if there is
               one, otherwise a note when keys carry across levels */}
           <span className="wk-status">
@@ -628,29 +650,39 @@ export default function Hotkeys() {
   const raceAt = (i) => order[(i + order.length) % order.length];
   const prev = pos > 0 ? steps[pos - 1] : { id: lastOf(raceAt(order.indexOf(race) - 1)) };
   const next = pos >= 0 && pos < steps.length - 1 ? steps[pos + 1] : { id: steps0(raceAt(order.indexOf(race) + 1)) };
-  // a shared key clashes when some unit, of any race, has both buttons on one card
-  const commonClash = useMemo(() => {
-    const out = new Map();
-    if (!cmds) return out;
-    const ids = new Set(["human", "orc", "undead", "nightelf", "neutral"].flatMap((r) => walkSteps(r).map((st) => st.id)));
-    for (const uid of ids) {
-      if (!data.units[uid]) continue;
-      const c = conflictsFor(cmds, uid);
-      for (const id of COMMON) {
-        if (!out.has(id) && c.some((set) => set.has(id))) out.set(id, unitLabel(uid));
+  // a shared key clashes when some unit, of any race, has both buttons on one card;
+  // the same pass notes which races have a clash anywhere, for the race tabs
+  const { commonClash, raceClash } = useMemo(() => {
+    const common = new Map();
+    const races = {};
+    if (!cmds) return { commonClash: common, raceClash: races };
+    for (const r of ["human", "orc", "undead", "nightelf", "neutral"]) {
+      races[r] = new Set();
+      for (const st of walkSteps(r)) {
+        const uid = st.id;
+        if (!data.units[uid]) continue;
+        const c = conflictsFor(cmds, uid);
+        if (c.some((set) => set.size)) races[r].add(uid);
+        for (const id of COMMON) {
+          if (!common.has(id) && c.some((set) => set.has(id))) common.set(id, unitLabel(uid));
+        }
       }
     }
-    return out;
+    return { commonClash: common, raceClash: races };
   }, [cmds, version]);
-  const clashing = useMemo(
-    () => {
-      if (!cmds) return new Set();
-      const out = new Set(raceUnits.filter((id) => hasConflict(cmds, id)));
-      if (commonClash.size) out.add(COMMON_STEP);
-      return out;
-    },
-    [cmds, raceUnits, version, commonClash],
+  const clashing = useMemo(() => {
+    const out = new Set(raceClash[race] || []);
+    if (commonClash.size) out.add(COMMON_STEP);
+    return out;
+  }, [raceClash, commonClash, race]);
+  const changedStops = useMemo(
+    () => new Set(cmds ? steps.filter((st) => hasChanges(cmds, st.id)).map((st) => st.id) : []),
+    [cmds, steps, version],
   );
+  // stops per race (after skipping keyless ones), for "12 / 27" on the tabs
+  const raceStops = useMemo(() => Object.fromEntries(RACES.map((r) => [
+    r.id, cmds ? walkSteps(r.id).filter((st) => st.id === COMMON_STEP || hasOwnKeys(cmds, st.id)).map((st) => st.id) : [],
+  ])), [cmds]);
   const results = useMemo(() => searchUnits(query).slice(0, 40), [query]);
 
   const goTo = (id) => {
@@ -694,19 +726,9 @@ export default function Hotkeys() {
   return (
     <PageLayout
       maxWidth="1440px"
+      className="hk-page"
       header={
-        <PageHero
-          title="Hotkeys"
-          lead="Edit your Warcraft III hotkeys and export a CustomKeys.txt. Neutrals follow the current 4v4 map pool."
-          actions={
-            <div className="hk-row">
-              <Button $ghost type="button" onClick={() => setModal("import")}>Load</Button>
-              <Button $primary type="button" disabled={!cmds} onClick={() => setModal("export")}>
-                Save{changedCount ? ` (${changedCount})` : ""}
-              </Button>
-            </div>
-          }
-        />
+        <PageHero title="Hotkeys" />
       }
     >
       {error && <p className="hk-muted">Could not load the default hotkeys ({error}).</p>}
@@ -732,8 +754,15 @@ export default function Hotkeys() {
                   {r.id === "neutral" || r.id === "general"
                     ? <img src={iconUrl(r.id === "neutral" ? "ntav" : "cmdmove")} alt="" />
                     : <RaceIcon race={r.id} />}
-                  {r.id === "general" && commonClash.size > 0 && <span className="hk-race-dot" aria-label="clash" />}
+                  {(r.id === "general" ? commonClash.size > 0 : raceClash[r.id]?.size > 0) && (
+                    <span className="hk-race-dot" aria-label="has clashes" />
+                  )}
                   <span>{r.label}</span>
+                  {r.id !== "general" && (() => {
+                    const ids = raceStops[r.id] || [];
+                    const seen = ids.filter((id) => visited.has(id)).length;
+                    return <span className="hk-race-count">{seen ? `${seen} / ${ids.length}` : ids.length}</span>;
+                  })()}
                 </button>
               ))}
             </div>
@@ -768,12 +797,18 @@ export default function Hotkeys() {
               )}
             </div>
             <div className="hk-row hud-tools">
-              <span className="hk-label">Start from</span>
-              <Button $pill type="button" onClick={() => setModal("default")}>Default</Button>
-              <Button $pill type="button" onClick={() => setModal("grid")}>Grid</Button>
               <details className="hud-options">
-                <summary>Options</summary>
-                <div className="hud-options-pop">
+                <summary aria-label="More">More</summary>
+                <div
+                  className="hud-options-pop"
+                  onClick={(e) => { if (e.target.closest("button")) e.currentTarget.closest("details").open = false; }}
+                >
+                  <div className="hk-row">
+                    <span className="hk-label">Start from</span>
+                    <Button $pill type="button" onClick={() => setModal("default")}>Default</Button>
+                    <Button $pill type="button" onClick={() => setModal("grid")}>Grid</Button>
+                  </div>
+                  <Button $pill type="button" onClick={() => setModal("import")}>Load a CustomKeys.txt</Button>
                   <label className="hk-toggle">
                     <input
                       type="checkbox"
@@ -805,12 +840,15 @@ export default function Hotkeys() {
                   )}
                 </div>
               </details>
+              <Button $primary type="button" onClick={() => setModal("export")}>
+                Save{changedCount ? ` (${changedCount})` : ""}
+              </Button>
             </div>
           </div>
 
           {view === "walk" ? (
             <Walk
-              {...{ commonClash, steps, stopId, step, prev, next, visited, clashing, goTo, isCommon, cmds, version, options }}
+              {...{ changedStops, commonClash, steps, stopId, step, prev, next, visited, clashing, goTo, isCommon, cmds, version, options }}
               {...{ lay, conflicts, cards, selected, setSelected, select, onMove, unitId, hotKey, setHotKey, clashCount, changed }}
             />
           ) : (

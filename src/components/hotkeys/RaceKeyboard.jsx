@@ -127,7 +127,7 @@ export default function RaceKeyboard({ unitIds, cmds, version, onOpen }) {
             </ul>
           </>
         ) : (
-          <p className="hk-muted hk-small">Pick a key to see every button on it, then open one to edit it below.</p>
+          <p className="hk-muted hk-small">Pick a key to see every button on it, then open one to edit it.</p>
         )}
       </aside>
     </div>
