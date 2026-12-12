@@ -50,6 +50,8 @@ export function families(candidates, shown) {
   return { others, folded, forms, levels };
 }
 
+const MADE_FROM = { hmil: "hpea" };
+
 /** Upgrade chain from a building: [htow, hkee, hcas]. */
 function tiers(id, seen = new Set()) {
   const chain = [id];
@@ -106,6 +108,14 @@ export function techTree(race) {
       if (!row.trains.includes(c) && !row.chain.includes(c)) row.trains.push(c);
       covered.add(c);
     }
+  }
+  // units made from another unit go right after it (Call to Arms turns a
+  // Peasant into Militia)
+  for (const [made, from] of Object.entries(MADE_FROM)) {
+    const row = rows.find((r) => r.trains.includes(from));
+    if (!row || !listed.includes(made) || covered.has(made)) continue;
+    row.trains.splice(row.trains.indexOf(from) + 1, 0, made);
+    covered.add(made);
   }
   const shown = [worker, ...rows.flatMap((r) => [...r.chain, ...r.trains]), ...support];
   const fam = families([...new Set(listed)].filter((id) => !covered.has(id) && own(id)), shown);

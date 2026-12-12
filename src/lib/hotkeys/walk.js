@@ -55,7 +55,8 @@ function raceSteps(race) {
   const forms = (id) => ({ forms: t.forms[id] || [], levels: t.levels[id] || [] });
   for (const r of t.rows) {
     const name = data.units[r.chain[0]].name;
-    push(out, seen, name, r.chain[0], [...r.chain, ...r.trains], forms);
+    const tiers = r.chain.length > 1 ? new Set(r.chain) : new Set();
+    push(out, seen, name, r.chain[0], [...r.chain, ...r.trains], (id) => ({ ...forms(id), tier: tiers.has(id) }));
   }
   if (t.support.length) push(out, seen, "Also builds", t.support[0], t.support, forms);
   if (t.others.length) push(out, seen, "Summons and more", t.others[0], t.others, forms);

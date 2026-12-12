@@ -553,7 +553,11 @@
   padding-top: var(--space-4);
 }
 
+/* two rows' height whatever the race, so switching race never moves the cards */
 .wk-path {
+  min-height: 167px;
+  align-content: flex-start;
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3) var(--space-6);
@@ -564,7 +568,8 @@
 .wk-steps { display: flex; flex-wrap: wrap; gap: 12px 5px; padding-bottom: 8px; }
 /* the open long chapter takes the rest of the row and scrolls sideways, so
    stepping into the creeps never pushes the cards down */
-.wk-group.is-wide { flex: 1 1 0; min-width: 240px; }
+/* a long chapter is the same width folded or open, so the path never rewraps */
+.wk-group.is-long { flex: none; width: 240px; }
 .wk-group.is-wide .wk-steps {
   flex-wrap: nowrap;
   overflow-x: auto;
@@ -626,12 +631,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 0.6fr);
   gap: var(--space-12);
-  align-items: center;
+  /* everything hangs from the top: a two-line name never moves the cards */
+  align-items: start;
   padding: var(--space-6) 0;
 }
-.wk-who { display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: var(--space-2); }
+/* the portrait lines up with the cards (below their "Commands" label) */
+.wk-who { display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: var(--space-2); padding-top: 26px; }
 .wk-portrait { width: 156px; height: 156px; border: 2px solid #000; box-shadow: 0 0 0 2px #6b6f78, 0 18px 40px rgba(0, 0, 0, 0.6); }
-.wk-who h2 { margin: var(--space-3) 0 0; font: 700 48px/1.1 var(--font-display); color: #fff; text-wrap: balance; }
+.wk-who h2 { margin: var(--space-3) 0 0; font: 700 48px/1.1 var(--font-display); color: #fff; text-wrap: balance; min-height: 106px; }
 .wk-where { font-style: italic; color: var(--grey-light); }
 .wk-who .wk-status { min-height: 20px; font: var(--text-xs) var(--font-mono); }
 
@@ -681,7 +688,8 @@
 @media (prefers-reduced-motion: reduce) { .wk-step img { transition: none; } .wk-card .hk-btn.is-selected { animation: none; } }
 @media (max-width: 1000px) {
   .wk-focus { grid-template-columns: 1fr; gap: var(--space-6); justify-items: center; }
-  .wk-who { align-items: center; text-align: center; }
+  .wk-who { align-items: center; text-align: center; padding-top: 0; }
+  .wk-who h2 { min-height: 0; }
 }
 @media (max-width: 500px) {
   .wk-cards { --wk-btn: 64px; width: auto; }
@@ -758,10 +766,10 @@
   .hk-race > span:not(.hk-race-dot):not(.hk-race-count) { font-size: 9px; }
   .hud-tools { margin-left: 0; width: 100%; justify-content: space-between; }
   .hud-options-pop { left: 0; right: auto; width: min(300px, calc(100vw - 48px)); min-width: 0; }
-  .wk-path { gap: var(--space-3) var(--space-4); }
+  .wk-path { gap: var(--space-3) var(--space-4); min-height: 0; }
   .wk-step img { width: 28px; height: 28px; }
-  .wk-group.is-wide { min-width: 0; flex-basis: 100%; }
-  .wk-who h2, .wk-who h2.is-long { font-size: var(--text-lg); }
+  .wk-group.is-long { width: 100%; }
+  .wk-who h2, .wk-who h2.is-long { font-size: var(--text-lg); min-height: 0; }
   .wk-portrait { width: 88px; height: 88px; }
   .wk-cards { --wk-btn: 60px; }
 }
@@ -769,3 +777,13 @@
 /* the themed box is width 100% plus its own padding and border; count them
    inside so it never pokes past a phone screen */
 .hk-page.hk-page { box-sizing: border-box; }
+
+/* a building's tiers (Town Hall, Keep, Castle) sit together as one piece */
+.wk-tiers {
+  display: flex;
+  gap: 3px;
+  padding: 2px;
+  margin: -2px 6px -2px -2px;
+  border-radius: 3px;
+  background: rgba(143, 152, 168, 0.12);
+}

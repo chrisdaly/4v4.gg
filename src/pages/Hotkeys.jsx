@@ -405,7 +405,7 @@ function WalkPath({ steps, stopId, visited, clashing, changedStops, goTo }) {
         const folded = g.steps.length > FOLD_AT && !inside;
         const done = g.steps.filter((st) => visited.has(st.id)).length;
         return (
-          <div key={g.chapter} className={`wk-group${inside && g.steps.length > FOLD_AT ? " is-wide" : ""}`}>
+          <div key={g.chapter} className={`wk-group${g.steps.length > FOLD_AT ? " is-long" : ""}${inside && g.steps.length > FOLD_AT ? " is-wide" : ""}`}>
             <span className="wk-chapter">{g.chapter}</span>
             {folded ? (
               <button
@@ -418,7 +418,14 @@ function WalkPath({ steps, stopId, visited, clashing, changedStops, goTo }) {
                 <span>{done ? `${done} / ${g.steps.length}` : g.steps.length}</span>
               </button>
             ) : (
-              <div className="wk-steps">{g.steps.map(stepButton)}</div>
+              <div className="wk-steps">
+                {g.steps.some((st) => st.tier) && (
+                  <span className="wk-tiers" title="Upgrades of one building">
+                    {g.steps.filter((st) => st.tier).map(stepButton)}
+                  </span>
+                )}
+                {g.steps.filter((st) => !st.tier).map(stepButton)}
+              </div>
             )}
           </div>
         );
