@@ -550,7 +550,6 @@ function Walk(p) {
 
       <div className="wk-foot">
         {nav(prev, "prev") || <span />}
-        <span className="hk-muted hk-small">Click a button, press a key. Backspace resets it. Arrows walk.</span>
         {nav(next, "next")}
       </div>
     </section>
