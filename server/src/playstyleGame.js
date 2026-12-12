@@ -32,16 +32,31 @@ export const RULES = {
   aowHomeBy: 240, // an AoW that never uproots by 4:00 stays home
   creepExpandBy: 180, // AoW creep straight into a hall by 3:00
   t3ExpandWithin: 180, // Orc Fortress, then the pocket hall within three minutes (a later hall is just a late expansion)
+  proxyRange: 3000, // a tower this close to an enemy start, and closer to it than home, is a tower rush
 };
 
+/**
+ * Whether a building order went up in an enemy base. ctx is { home: [x, y],
+ * enemies: [[x, y], ...] } from the start positions; entries carry x, y only
+ * in games parsed since positions were stored.
+ */
+function inEnemyBase(e, ctx) {
+  if (e.x == null || !ctx?.home || !ctx.enemies?.length) return false;
+  const d = ([x, y]) => Math.hypot(e.x - x, e.y - y);
+  const enemy = Math.min(...ctx.enemies.map(d));
+  return enemy <= RULES.proxyRange && enemy < d(ctx.home);
+}
+
 /** @returns {{path: string, stance: string, why: string[], ap: boolean} | null} */
-export function classifyGame(race, seq) {
+export function classifyGame(race, seq, ctx = null) {
   const R = RULES;
   const first = {};
   const count = {};
   const late = {};
   const towerTimes = [];
   const uproots = [];
+  let proxyTowers = 0;
+  let proxyProtectors = 0;
   let any = false;
   for (const e of seq || []) {
     if (!e?.oid) continue;
@@ -53,7 +68,12 @@ export function classifyGame(race, seq) {
     }
     if (!(e.oid in first)) first[e.oid] = s;
     count[e.oid] = (count[e.oid] || 0) + 1;
-    if (TOWERS.has(e.oid)) towerTimes.push(s);
+    if (TOWERS.has(e.oid)) {
+      if (inEnemyBase(e, ctx)) {
+        proxyTowers += 1;
+        if (e.oid === 'etrp') proxyProtectors += 1;
+      } else towerTimes.push(s);
+    }
     if (e.oid === UPROOT) uproots.push(s);
   }
   if (!any) return null;
@@ -84,7 +104,9 @@ export function classifyGame(race, seq) {
   else if (fastTech) path = 'tech';
 
   const hunt = elf && at('edob') <= R.huntBy && has('esen');
-  const ap = elf && at('edob') <= R.huntBy && (count.etrp || 0) >= 2 && at('etrp') <= R.apBy;
+  // Protectors in an enemy base are an AP rush whenever they go up; without positions, fall back to an early Hunter's Hall and two Protectors
+  const ap = elf && (proxyProtectors > 0 || (at('edob') <= R.huntBy && (count.etrp || 0) >= 2 && at('etrp') <= R.apBy));
+  const towerRush = proxyTowers > 0;
   const dkGhouls = undead && has('Udea') && at('ugho') <= R.ghoulsBy && !has('skul') && exp == null;
   const earlyShop = shop != null && race in R.shopBy && shop <= R.shopBy[race];
 
@@ -96,7 +118,8 @@ export function classifyGame(race, seq) {
     else if (exp != null && s >= exp - R.expoCoverBefore && s <= exp + R.expoCoverAfter) excused += 1;
     else towers += 1;
   }
-  const aowHome = elf && at('eaom') <= 60 && !uproots.some((s) => s <= R.aowHomeBy);
+  // An AoW left home while the Keeper takes an early expansion is greed, not turtling
+  const aowHome = elf && at('eaom') <= 60 && !uproots.some((s) => s <= R.aowHomeBy) && !(exp != null && exp <= R.expandBy);
   // Fast tech behind a tower, or walled in on one base: teching safely, not pressure
   const towerFirst = fastTech && towerTimes.some((s) => s < t2);
   const walled = exp == null && towerTimes.length >= 2;
@@ -107,14 +130,16 @@ export function classifyGame(race, seq) {
   const creepExpand = elf && exp != null && exp <= R.creepExpandBy && uproots.some((s) => s < exp);
 
   let stance = 'neutral';
+  // Teching on top of an early expansion is greed, not pressure
+  const pressureTech = fastTech && !(exp != null && exp < t2);
   if (defensiveTech) stance = 'defensive';
-  else if (fastTech || treeFirst || creepExpand || earlyShop || hunt || ap || dkGhouls) stance = 'aggressive';
+  else if (pressureTech || treeFirst || creepExpand || earlyShop || hunt || ap || towerRush || dkGhouls) stance = 'aggressive';
   else if (towers >= R.defensiveTowers || aowHome) stance = 'defensive';
 
   const why = [
     ['tree-first', treeFirst], ['creep-expand', creepExpand], ['tower-before-tech', towerFirst],
     ['walled', walled], ['fast-tech', fastTech], ['early-shop', earlyShop], ['hunt', hunt],
-    ['ap-rush', ap], ['dk-ghouls', dkGhouls], ['towers', towers >= R.defensiveTowers], ['aow-home', aowHome],
+    ['ap-rush', ap], ['tower-rush', towerRush], ['dk-ghouls', dkGhouls], ['towers', towers >= R.defensiveTowers], ['aow-home', aowHome],
     ['t3-expand', t3Expand],
   ].filter(([, on]) => on).map(([k]) => k);
   return { path, stance, why, ap };
@@ -126,6 +151,44 @@ const PX = { expand: -1, '1 base': 0, tech: 1 };
 const SY = { aggressive: 1, neutral: 0, defensive: -1 };
 // Below this many games on the main race the sheet is too thin to read
 export const SHEET_MIN_GAMES = 4;
+// A player whose most played race is under this share of their games plays Random: count every race
+const RANDOM_SHARE = 0.5;
+
+/**
+ * Which side of the team a player started on, from the start gold mines:
+ * the half of each team nearest an enemy start is outside. starts are
+ * [{ id, team, xy }]; returns { id: 'inside' | 'outside' }.
+ */
+export function spawnSides(starts) {
+  const out = {};
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  for (const team of new Set(starts.map((s) => s.team))) {
+    const mates = starts.filter((s) => s.team === team);
+    const enemies = starts.filter((s) => s.team !== team);
+    if (mates.length < 2 || enemies.length === 0) continue;
+    const near = (s) => Math.min(...enemies.map((e) => d(s.xy, e.xy)));
+    [...mates].sort((a, b) => near(a) - near(b)).forEach((s, i) => { out[s.id] = i < mates.length / 2 ? 'outside' : 'inside'; });
+  }
+  return out;
+}
+
+function topCell(games) {
+  const c = {};
+  for (const g of games) {
+    const k = `${g.playstyle.stance}|${g.playstyle.path}`;
+    c[k] = (c[k] || 0) + 1;
+  }
+  const [k, n] = Object.entries(c).sort((a, b) => b[1] - a[1])[0] || [];
+  if (!k) return null;
+  const [stance, path] = k.split('|');
+  return { stance, path, games: n };
+}
+
+function pathCounts(games) {
+  const c = Object.fromEntries(PATHS.map((p) => [p, 0]));
+  for (const g of games) c[g.playstyle.path] += 1;
+  return c;
+}
 
 /**
  * A player's sheet from their recent games, newest first: only games on their
@@ -138,8 +201,10 @@ export function playstyleSheet(rows, limit = 30) {
   if (games.length === 0) return null;
   const byRace = {};
   for (const g of games) byRace[g.race] = (byRace[g.race] || 0) + 1;
-  const [race, raceGames] = Object.entries(byRace).sort((a, b) => b[1] - a[1])[0];
-  const main = games.filter((g) => g.race === race).slice(0, limit);
+  const [topRace, raceGames] = Object.entries(byRace).sort((a, b) => b[1] - a[1])[0];
+  const random = raceGames / games.length < RANDOM_SHARE;
+  const race = random ? 'Random' : topRace;
+  const main = (random ? games : games.filter((g) => g.race === race)).slice(0, limit);
   const cells = {};
   let x = 0;
   let y = 0;
@@ -158,6 +223,11 @@ export function playstyleSheet(rows, limit = 30) {
     games: n,
     cells: STANCES.flatMap((stance) => PATHS.map((path) => ({ stance, path, games: cells[`${stance}|${path}`] || 0 }))),
     avg: { x: x / n, y: y / n },
+    // Games by spawn side, where the start positions are known
+    sides: Object.fromEntries(['inside', 'outside'].map((side) => {
+      const g = main.filter((x) => x.playstyle.side === side);
+      return [side, { games: g.length, paths: pathCounts(g), top: topCell(g) }];
+    })),
     surprise: ap.length > 0 && ap.length / n <= 0.25 ? { kind: 'ap-rush', games: ap.length, maps: [...new Set(ap.map((g) => g.map).filter(Boolean))] } : null,
   };
 }

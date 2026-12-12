@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sheetHeadline, cleanMapName } from '../components/profile/PlaystyleSheet';
+import { sheetHeadline, cleanMapName, sideClause } from '../components/profile/PlaystyleSheet';
 
 const cells = (pairs) => pairs.map(([stance, path, games]) => ({ stance, path, games }));
 
@@ -21,5 +21,24 @@ describe('cleanMapName', () => {
     expect(cleanMapName('(4)Ferocity.w3x')).toBe('Ferocity');
     expect(cleanMapName('5149_w3c_260919_1153_MountHyjal_v1.25')).toBe('Mount Hyjal');
     expect(cleanMapName('')).toBe('');
+  });
+});
+
+describe('sideClause', () => {
+  // FOALS: expands inside, one base or tech outside
+  const sheet = {
+    games: 30,
+    cells: cells([['neutral', 'expand', 19], ['neutral', 'tech', 4], ['neutral', '1 base', 7]]),
+    sides: {
+      inside: { games: 18, paths: { expand: 16, tech: 0, '1 base': 2 } },
+      outside: { games: 12, paths: { expand: 3, tech: 4, '1 base': 5 } },
+    },
+  };
+  it('names what changes on the outside spawn', () => {
+    expect(sideClause(sheet)).toEqual({ side: 'outside', text: 'One base or tech when outside', games: 9, of: 12 });
+  });
+  it('is null when a side plays the habit or has too few games', () => {
+    expect(sideClause({ ...sheet, sides: { inside: sheet.sides.inside, outside: { games: 3, paths: { expand: 0, tech: 1, '1 base': 2 } } } })).toBe(null);
+    expect(sideClause({ ...sheet, sides: undefined })).toBe(null);
   });
 });
