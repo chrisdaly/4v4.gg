@@ -5,7 +5,8 @@ import { dirname } from 'path';
 import config from './config.js';
 import { groupTransitionCounts } from './groupTransitions.js';
 import { PARSER_VERSION } from './replayParser.js';
-import { buildTimings } from './buildTags.js';
+import { buildTimings, firstHeroId } from './buildTags.js';
+import { classifyGame, spawnSides } from './playstyleGame.js';
 
 let db;
 
@@ -539,6 +540,12 @@ export function initDb() {
       PRIMARY KEY (replay_id, player_id)
     )
   `);
+  // The hero taken first: '' when none, NULL until the hero backfill reads it
+  tryAddColumn(`ALTER TABLE replay_player_builds ADD COLUMN first_hero TEXT`);
+  // Path and stance of the game as JSON: '' when the click log has no orders, NULL until the playstyle backfill reads it
+  tryAddColumn(`ALTER TABLE replay_player_builds ADD COLUMN playstyle TEXT`);
+  // Lobby slot and first building position as JSON, for inside or outside spawn. Only games imported since it was added
+  tryAddColumn(`ALTER TABLE replay_player_builds ADD COLUMN spawn TEXT`);
 
   // Migration: add embedding column for nanoGPT embeddings
   tryAddColumn(`ALTER TABLE player_fingerprints ADD COLUMN embedding TEXT`);
@@ -1999,10 +2006,36 @@ export function getReplayChat(replayId) {
   return db.prepare('SELECT * FROM replay_chat WHERE replay_id = ? ORDER BY time_ms ASC').all(replayId);
 }
 
-function saveBuildTimings(replayId, playerId, seq, units) {
+const playstyleJson = (race, seq, ctx) => {
+  const p = classifyGame(race, seq, ctx);
+  if (!p) return '';
+  return JSON.stringify(ctx?.side ? { ...p, side: ctx.side } : p);
+};
+
+/**
+ * Each player's own start, the enemy starts and their side (inside or
+ * outside), from the start gold mines ({ playerId: { mx, my } }) and the
+ * teams in replay_players. Players with no start get no context, and
+ * classifyGame then ignores building positions.
+ */
+function startContexts(replayId, spawns) {
+  const teams = new Map(db.prepare('SELECT player_id, team_id FROM replay_players WHERE replay_id = ?').all(replayId).map((r) => [r.player_id, r.team_id]));
+  const starts = Object.entries(spawns)
+    .filter(([id, s]) => s?.mx != null && teams.has(Number(id)))
+    .map(([id, s]) => ({ id: Number(id), team: teams.get(Number(id)), xy: [s.mx, s.my] }));
+  const sides = spawnSides(starts);
+  const out = {};
+  for (const p of starts) {
+    out[p.id] = { home: p.xy, enemies: starts.filter((q) => q.team !== p.team).map((q) => q.xy), side: sides[p.id] };
+  }
+  return out;
+}
+
+function saveBuildTimings(replayId, playerId, seq, units, heroes, spawn, ctx) {
+  const race = db.prepare('SELECT race FROM replay_players WHERE replay_id = ? AND player_id = ?').get(replayId, playerId)?.race;
   db.prepare(`
-    INSERT OR REPLACE INTO replay_player_builds (replay_id, player_id, timings, units) VALUES (?, ?, ?, ?)
-  `).run(replayId, playerId, JSON.stringify(buildTimings(seq)), JSON.stringify(units || {}));
+    INSERT OR REPLACE INTO replay_player_builds (replay_id, player_id, timings, units, first_hero, playstyle, spawn) VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(replayId, playerId, JSON.stringify(buildTimings(seq)), JSON.stringify(units || {}), firstHeroId(heroes) || '', playstyleJson(race, seq, ctx), spawn ? JSON.stringify(spawn) : null);
 }
 
 /** Replays at parser version 2+ (their click logs carry build orders) with no
@@ -2044,6 +2077,88 @@ export function getPlayerBuildRows(battleTag, limit = 100) {
   `).all(battleTag, limit);
 }
 
+/** Builds rows whose first hero is not read yet, as replay ids after a cursor. */
+export function getReplayIdsNeedingFirstHero(afterId, limit) {
+  return db.prepare(`
+    SELECT DISTINCT replay_id AS id FROM replay_player_builds
+    WHERE replay_id > ? AND first_hero IS NULL ORDER BY replay_id LIMIT ?
+  `).all(afterId, limit).map((r) => r.id);
+}
+
+/** The stored heroes of every player in a few replays (a small column, read by key). */
+export function getHeroesForReplays(replayIds) {
+  if (replayIds.length === 0) return [];
+  return db.prepare(`
+    SELECT replay_id, player_id, heroes FROM replay_player_actions
+    WHERE replay_id IN (${replayIds.map(() => '?').join(',')})
+  `).all(...replayIds);
+}
+
+/** @param {Array<{replayId: number, playerId: number, hero: string}>} rows */
+export function setFirstHeroes(rows) {
+  const stmt = db.prepare('UPDATE replay_player_builds SET first_hero = ? WHERE replay_id = ? AND player_id = ?');
+  db.transaction(() => { for (const r of rows) stmt.run(r.hero || '', r.replayId, r.playerId); })();
+}
+
+/** Builds rows whose playstyle is not read yet, as replay ids after a cursor. */
+/** Replays with build rows after a cursor, for reclassifying every game when the playstyle rules change. */
+export function getReplayIdsNeedingPlaystyle(afterId, limit) {
+  return db.prepare(`
+    SELECT DISTINCT replay_id AS id FROM replay_player_builds
+    WHERE replay_id > ? ORDER BY replay_id LIMIT ?
+  `).all(afterId, limit).map((r) => r.id);
+}
+
+/** Path and stance for each player in a few replays, from the click-log heads. */
+export function fillPlaystyles(replayIds) {
+  if (replayIds.length === 0) return 0;
+  const marks = replayIds.map(() => '?').join(',');
+  const heads = db.prepare(`
+    SELECT a.replay_id, a.player_id, rp.race, b.spawn,
+           substr(a.full_action_sequence, 1, ${SEQUENCE_HEAD_CHARS}) AS seq
+    FROM replay_player_actions a
+    LEFT JOIN replay_players rp ON rp.replay_id = a.replay_id AND rp.player_id = a.player_id
+    LEFT JOIN replay_player_builds b ON b.replay_id = a.replay_id AND b.player_id = a.player_id
+    WHERE a.replay_id IN (${marks})
+  `).all(...replayIds);
+  const spawns = {};
+  for (const h of heads) {
+    let sp = null;
+    try { sp = h.spawn ? JSON.parse(h.spawn) : null; } catch { /* unreadable spawn */ }
+    (spawns[h.replay_id] ||= {})[h.player_id] = sp;
+  }
+  const ctxs = {};
+  for (const id of Object.keys(spawns)) ctxs[id] = startContexts(Number(id), spawns[id]);
+  const stmt = db.prepare('UPDATE replay_player_builds SET playstyle = ? WHERE replay_id = ? AND player_id = ?');
+  db.transaction(() => {
+    for (const h of heads) {
+      let seq = null;
+      try { seq = JSON.parse(sequenceHead(h.seq)); } catch { /* unreadable log */ }
+      stmt.run(playstyleJson(h.race, seq, ctxs[h.replay_id]?.[h.player_id]), h.replay_id, h.player_id);
+    }
+    // Rows with no click log at all: mark read so the backfill moves on
+    db.prepare(`UPDATE replay_player_builds SET playstyle = '' WHERE playstyle IS NULL AND replay_id IN (${marks})`).run(...replayIds);
+  })();
+  return heads.length;
+}
+
+/** A player's per-game playstyle, race and map, newest first. */
+export function getPlayerPlaystyleRows(battleTag, limit = 60) {
+  return db.prepare(`
+    SELECT b.replay_id, b.playstyle, rp.race, r.map_name
+    FROM replay_player_builds b
+    JOIN replay_players rp ON rp.replay_id = b.replay_id AND rp.player_id = b.player_id
+    JOIN replays r ON r.id = b.replay_id
+    WHERE rp.battle_tag = ? AND b.playstyle IS NOT NULL AND b.playstyle != ''
+    ORDER BY b.replay_id DESC LIMIT ?
+  `).all(battleTag, limit);
+}
+
+/** Every game's first hero and units, for how common each opener is within its race. */
+export function getAllFirstHeroes() {
+  return db.prepare("SELECT first_hero, units FROM replay_player_builds WHERE first_hero IS NOT NULL AND first_hero != ''").all();
+}
+
 /** Every game's units, for how common each unit is within its race. */
 export function getAllBuildUnits() {
   return db.prepare('SELECT units FROM replay_player_builds WHERE units IS NOT NULL').all();
@@ -2065,6 +2180,7 @@ export function insertReplayPlayerActions(replayId, actions) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const tx = db.transaction(() => {
+    const ctxs = startContexts(replayId, Object.fromEntries(actions.map((a) => [a.playerId, a.spawn])));
     for (const a of actions) {
       stmt.run(
         replayId, a.playerId,
@@ -2081,7 +2197,7 @@ export function insertReplayPlayerActions(replayId, actions) {
         PARSER_VERSION
       );
       saveGroupTransitions(replayId, a.playerId, a.fullActionSequence);
-      saveBuildTimings(replayId, a.playerId, a.fullActionSequence, a.unitsSummary);
+      saveBuildTimings(replayId, a.playerId, a.fullActionSequence, a.unitsSummary, a.heroes, a.spawn, ctxs[a.playerId]);
     }
     stampReplayVersion(replayId);
   });

@@ -62,19 +62,79 @@ const median = (xs) => {
 export const RULES = {
   minTimedGames: 5,
   minUnitGames: 10,
-  fastExpandSec: 300, // new hall before 5:00
+  fastExpandSec: 240, // new hall before 4:00 (at 5:00, 24 of 60 regulars qualified)
   fastExpandShare: 0.5,
   fastTechUndeadSec: 240, // Undead build the Crypt first, so: Tier 2 before 4:00
   fastTechShare: 0.5,
-  massShare: 0.5, // Raiders or Batriders half the army or more
-  massGames: 0.4,
+  raidShare: 0.25, // Raiders (Base raider) or Batriders (Batmaster) a quarter of the army
+  raidGames: 0.4, // in 40%+ of games
+  fastAirGames: 0.5, // fast tech becomes "Fast air" when air units are in half the games
+  fastExpandSeen: 0.6, // or: expands in 60%+ of games with a median hall before 4:00
+  shredderGames: 0.4, // a Goblin Shredder in 40%+ of games (11% of regulars)
+  unpredictableOpeners: 10, // 10+ different openers
+  unpredictableTopShare: 0.25, // and none in more than a quarter of games
   chimaeraShare: 0.6,
   chimaeraGames: 0.15,
   rareUnitRaceGames: 0.1, // in under 10% of that race's games
   rareUnitArmyShare: 0.15, // but 15%+ of this player's army
+  fastTier3Sec: 360, // Tier 3 before 6:00 (regulars' median is about 7:30)
+  fastTier3Share: 0.5,
+  minHeroGames: 10,
+  tavernGames: 0.2, // a tavern hero first in 20%+ of games
+  offMetaRaceShare: 0.1, // a race hero under 10% of that race's openers
+  offMetaGames: 0.3, // and this player opens with it in 30%+ of games
+  airShare: 0.5, // flyers half the army or more
+  airGames: 0.4,
+  casterShare: 0.25, // casters a quarter of all units trained
 };
 
-const MASS_UNITS = { orai: 'Raiders', otbr: 'Batriders' };
+// Batriders have their own tag (Batmaster) and count only toward Fast air
+const AIR = new Set(['hgry', 'hdhw', 'hgyr', 'ehip', 'ehpr', 'efdr', 'owyv', 'ufro', 'ugar', 'echm']);
+const CASTERS = new Set(['hmpr', 'hsor', 'osha', 'odoc', 'ospm', 'edoc', 'edot', 'unec', 'uban']);
+
+const heroStart = (h) => {
+  const t = (h.abilityOrder || []).map((a) => a?.time).filter((x) => typeof x === 'number');
+  return t.length ? Math.min(...t) : Infinity;
+};
+
+/** The hero a player took first in one game, from the stored heroes list. */
+export function firstHeroId(heroes) {
+  const first = (Array.isArray(heroes) ? heroes : [])
+    .filter((h) => h?.id)
+    .map((h, i) => ({ id: h.id, start: heroStart(h), i }))
+    .sort((a, b) => a.start - b.start || a.i - b.i)[0];
+  return first ? first.id : null;
+}
+
+/** A game's race, h/o/e/u, from the units trained (workers count), else the hero's prefix. */
+export function raceOf(units, hero) {
+  const n = { h: 0, o: 0, e: 0, u: 0 };
+  for (const [id, c] of Object.entries(units || {})) if (c > 0 && id[0] in n) n[id[0]] += c;
+  const best = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+  if (best[1] > 0) return best[0];
+  const p = hero?.[0]?.toLowerCase();
+  return p && p in n ? p : null;
+}
+
+/** Share of each race's games that open with each hero. Rows are { hero, race }. */
+export function heroBaseline(rows) {
+  const games = {};
+  const by = {};
+  for (const { hero, race } of rows) {
+    if (!hero || !race) continue;
+    games[race] = (games[race] || 0) + 1;
+    by[race] = by[race] || {};
+    by[race][hero] = (by[race][hero] || 0) + 1;
+  }
+  const share = {};
+  for (const [race, heroes] of Object.entries(by)) {
+    share[race] = {};
+    for (const [hero, n] of Object.entries(heroes)) share[race][hero] = n / games[race];
+  }
+  return share;
+}
+
+const RAIDERS = { orai: { key: 'base-raider', label: 'Base raider' }, otbr: { key: 'batmaster', label: 'Batmaster' } };
 
 function armyOf(units) {
   const army = {};
@@ -111,8 +171,10 @@ export function unitBaseline(unitRows) {
  * @param timed   per-game building timings, newest first
  * @param units   per-game units-trained summaries, newest first
  * @param baseline unitBaseline() over everyone, for "unusual"
+ * @param openers  per-game { hero, race }: the hero taken first
+ * @param heroShare heroBaseline() over everyone, for "off meta"
  */
-export function buildTags({ timed = [], units = [], baseline = {} }) {
+export function buildTags({ timed = [], units = [], baseline = {}, openers = [], heroShare = {} }) {
   const tags = [];
   const games = timed.map(milestones);
 
@@ -127,21 +189,56 @@ export function buildTags({ timed = [], units = [], baseline = {} }) {
 
   if (games.length >= RULES.minTimedGames) {
     const fastExp = games.filter((g) => g.expand != null && g.expand < RULES.fastExpandSec);
-    if (fastExp.length / games.length >= RULES.fastExpandShare) {
-      tags.push({ key: 'fast-expand', kind: 'fast', label: 'Fast expand', value: median(fastExp.map((g) => g.expand)), games: fastExp.length, of: games.length });
+    const expanders = games.filter((g) => g.expand != null);
+    const usualFast = expanders.length / games.length >= RULES.fastExpandSeen && median(expanders.map((g) => g.expand)) < RULES.fastExpandSec;
+    if (fastExp.length / games.length >= RULES.fastExpandShare || usualFast) {
+      tags.push({ key: 'fast-expand', kind: 'fast', label: 'Fast expand', value: median(expanders.map((g) => g.expand)), games: fastExp.length, of: games.length });
     }
     const fastTech = games.filter((g) =>
       g.tier2 != null && (g.undead ? g.tier2 < RULES.fastTechUndeadSec : g.barracks == null || g.tier2 < g.barracks));
     if (fastTech.length / games.length >= RULES.fastTechShare) {
       tags.push({ key: 'fast-tech', kind: 'fast', label: 'Fast tech', value: median(fastTech.map((g) => g.tier2)), games: fastTech.length, of: games.length });
     }
+    const fastT3 = games.filter((g) => g.tier3 != null && g.tier3 < RULES.fastTier3Sec);
+    if (fastT3.length / games.length >= RULES.fastTier3Share) {
+      tags.push({ key: 'fast-t3', kind: 'fast', label: 'Fast Tier 3', value: median(fastT3.map((g) => g.tier3)), games: fastT3.length, of: games.length });
+    }
+  }
+
+  const opened = openers.filter((o) => o?.hero);
+  if (opened.length >= RULES.minHeroGames) {
+    const count = (list) => Object.entries(list.reduce((c, o) => ({ ...c, [o.hero]: (c[o.hero] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
+    const tavern = opened.filter((o) => o.hero[0] === 'N');
+    if (tavern.length / opened.length >= RULES.tavernGames) {
+      tags.push({ key: 'tavern', kind: 'rare', label: 'Tavern hero first', heroes: count(tavern).slice(0, 3).map(([id]) => id), games: tavern.length, of: opened.length });
+    }
+    const ranked = count(opened);
+    if (ranked.length >= RULES.unpredictableOpeners && ranked[0][1] / opened.length <= RULES.unpredictableTopShare) {
+      tags.push({ key: 'unpredictable', kind: 'rare', label: 'Unpredictable', distinct: ranked.length, topShare: Math.round((ranked[0][1] / opened.length) * 100), of: opened.length });
+    }
+    const off = opened.filter((o) => o.hero[0] !== 'N' && o.race && heroShare[o.race]?.[o.hero] != null && heroShare[o.race][o.hero] < RULES.offMetaRaceShare);
+    const [top] = count(off);
+    if (top && top[1] / opened.length >= RULES.offMetaGames) {
+      const race = off.find((o) => o.hero === top[0]).race;
+      tags.push({ key: `offmeta-${top[0]}`, kind: 'rare', label: 'Off-meta opener', hero: top[0], games: top[1], of: opened.length, raceShare: Math.round(heroShare[race][top[0]] * 100) });
+    }
   }
 
   const armies = units.map(armyOf).filter((a) => a.total > 0);
   if (armies.length >= RULES.minUnitGames) {
-    for (const [id, name] of Object.entries(MASS_UNITS)) {
-      const n = armies.filter((a) => (a.army[id] || 0) / a.total >= RULES.massShare).length;
-      if (n / armies.length >= RULES.massGames) tags.push({ key: `mass-${id}`, kind: 'lame', label: `Mass ${name}`, unit: id, games: n, of: armies.length });
+    for (const [id, { key, label }] of Object.entries(RAIDERS)) {
+      const n = armies.filter((a) => (a.army[id] || 0) / a.total >= RULES.raidShare).length;
+      if (n / armies.length >= RULES.raidGames) tags.push({ key, kind: 'lame', label, unit: id, games: n, of: armies.length });
+    }
+    // Fast tech into flyers reads as Fast air
+    const fastTechTag = tags.find((t) => t.key === 'fast-tech');
+    const airGames = armies.filter((a) => Object.keys(a.army).some((id) => AIR.has(id) || id === 'otbr')).length;
+    if (fastTechTag && airGames / armies.length >= RULES.fastAirGames) {
+      Object.assign(fastTechTag, { key: 'fast-air', label: 'Fast air' });
+    }
+    const shredders = units.filter((u) => u?.ngir > 0 && armyOf(u).total > 0).length;
+    if (shredders / armies.length >= RULES.shredderGames) {
+      tags.push({ key: 'shredder', kind: 'strat', label: 'Shredder', unit: 'ngir', games: shredders, of: armies.length });
     }
     const chim = armies.filter((a) => (a.army.echm || 0) / a.total >= RULES.chimaeraShare).length;
     if (chim / armies.length >= RULES.chimaeraGames) {
@@ -154,6 +251,15 @@ export function buildTags({ timed = [], units = [], baseline = {} }) {
       .map(([id, n]) => ({ id, share: n / all }))
       .filter((u) => baseline[u.id] != null && baseline[u.id] < RULES.rareUnitRaceGames && u.share >= RULES.rareUnitArmyShare)
       .sort((a, b) => b.share - a.share)[0];
+    const has = (k) => tags.some((t) => t.key === k);
+    const air = armies.filter((a) => Object.entries(a.army).reduce((n, [id, c]) => n + (AIR.has(id) ? c : 0), 0) / a.total >= RULES.airShare).length;
+    if (air / armies.length >= RULES.airGames && !has('chimaera')) {
+      tags.push({ key: 'air', kind: 'strat', label: 'Air army', games: air, of: armies.length });
+    }
+    const casters = Object.entries(totals).reduce((n, [id, c]) => n + (CASTERS.has(id) ? c : 0), 0);
+    if (all > 0 && casters / all >= RULES.casterShare) {
+      tags.push({ key: 'casters', kind: 'strat', label: 'Caster heavy', armyShare: Math.round((casters / all) * 100) });
+    }
     if (rare) tags.push({ key: `rare-${rare.id}`, kind: 'rare', label: 'Unusual unit', unit: rare.id, armyShare: Math.round(rare.share * 100), raceShare: Math.round(baseline[rare.id] * 100) });
   }
 

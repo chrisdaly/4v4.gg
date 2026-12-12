@@ -2,6 +2,7 @@ import React from "react";
 import { Skeleton } from "../ui";
 import TransitionGlyph from "../replay-lab/TransitionGlyph";
 import ProfileBuilds from "./ProfileBuilds";
+import PlaystyleSheet, { SHEET_MIN_GAMES } from "./PlaystyleSheet";
 import { HERO_IMAGES, SHORT_NAMES } from "../replay-lab/PlaystyleReport";
 
 // Games together before a teammate or opponent counts in the preview. Lower
@@ -115,18 +116,14 @@ export const ONE_HERO_SHARE = 0.6;
 const heroImg = (id) => (HERO_IMAGES[id] ? `/heroes/${HERO_IMAGES[id]}.jpeg` : null);
 const heroName = (id) => SHORT_NAMES[id] || id;
 
+// Openers under this share are left to "and N more"
+const MIN_OPENER_SHARE = 0.03;
+
 function FirstHeroes({ hero }) {
-  const top = hero.top || [{ id: hero.id, games: hero.games }];
-  if (hero.games / hero.of >= ONE_HERO_SHARE || top.length < 2) {
-    return (
-      <span className="pv-hero">
-        {heroImg(hero.id) && <img src={heroImg(hero.id)} alt="" />}
-        <span>
-          {heroName(hero.id)} first, {fmt(hero.games)} of {fmt(hero.of)}
-        </span>
-      </span>
-    );
-  }
+  const all = hero.top || [{ id: hero.id, games: hero.games }];
+  const top = all.filter((h, i) => i === 0 || h.games / hero.of >= MIN_OPENER_SHARE);
+  // One usual opener: "Runs" below already names it
+  if (hero.games / hero.of >= ONE_HERO_SHARE || all.length < 2) return null;
   return (
     <span className="pv-heroes">
       <span className="ps-label ps-label--row">Opens with {hero.distinct} different heroes</span>
@@ -149,9 +146,13 @@ function FirstHeroes({ hero }) {
 function PlaystyleCard({ playstyle, battleTag, onOpen }) {
   const s = playstyle?.summary;
   const hero = s?.firstHero;
+  // Enough games on the main race: the path and stance map leads the card
+  const sheet = s?.sheet?.games >= SHEET_MIN_GAMES ? s.sheet : null;
   return (
     <Card label="Playstyle" onOpen={() => onOpen("playstyle")}>
-      {s ? (
+      {sheet ? (
+        <PlaystyleSheet sheet={sheet} />
+      ) : s ? (
         <span className="pv-style">
           <span className="pv-glyph">
             <TransitionGlyph
@@ -172,8 +173,12 @@ function PlaystyleCard({ playstyle, battleTag, onOpen }) {
       ) : (
         <Skeleton $w="120px" $h="120px" />
       )}
-      {s?.builds && <ProfileBuilds builds={s.builds} compact />}
-      {s && <span className="pv-foot">from {fmt(s.replayCount)} replays</span>}
+      {s?.builds && <ProfileBuilds builds={s.builds} compact sheet={!!sheet} />}
+      {sheet ? (
+        <span className="pv-foot">{sheet.race}, {sheet.games} recent games</span>
+      ) : (
+        s && <span className="pv-foot">from {fmt(s.replayCount)} replays</span>
+      )}
     </Card>
   );
 }

@@ -19,14 +19,33 @@ const BUILDING_NAMES = {
   uzg1: "Spirit Tower", uzg2: "Nerubian Tower", ugol: "Haunted Mine", usap: "Sacrificial Pit",
 };
 // Plural names for tag units; anything else uses the short name
-const UNIT_PLURALS = { unec: "Necromancers", umtw: "Meat Wagons", uban: "Banshees", ugar: "Gargoyles", uabo: "Abominations",
+const UNIT_PLURALS = { orai: "Raiders", otbr: "Batriders", unec: "Necromancers", umtw: "Meat Wagons", uban: "Banshees", ugar: "Gargoyles", uabo: "Abominations",
   hmpr: "Priests", hsor: "Sorceresses", hspt: "Spell Breakers", hmtm: "Mortar Teams", hsie: "Siege Engines", hgry: "Gryphon Riders",
   hdhw: "Dragonhawks", odoc: "Witch Doctors", ospm: "Spirit Walkers", ocat: "Demolishers", owyv: "Wind Riders", otau: "Tauren",
   edry: "Dryads", edoc: "Druids of the Claw", edot: "Druids of the Talon", efdr: "Faerie Dragons", emtg: "Mountain Giants", ebal: "Glaive Throwers" };
 
+const HERO_NAMES = {
+  Hamg: "Archmage", Hmkg: "Mountain King", Hpal: "Paladin", Hblm: "Blood Mage",
+  Obla: "Blademaster", Ofar: "Far Seer", Otch: "Tauren Chieftain", Oshd: "Shadow Hunter",
+  Ekee: "Keeper", Edem: "Demon Hunter", Ewar: "Warden", Emoo: "Priestess",
+  Udea: "Death Knight", Ulic: "Lich", Udre: "Dreadlord", Ucrl: "Crypt Lord",
+  Nalc: "Alchemist", Nbrn: "Dark Ranger", Nbst: "Beastmaster", Nfir: "Firelord", Nngs: "Naga",
+  Npbm: "Brewmaster", Nplh: "Pit Lord", Ntin: "Tinker",
+};
+const heroName = (id) => HERO_NAMES[id] || SHORT_NAMES[id] || id;
+
 // A tag, as the relay sends it, in words
 function tagText(t) {
-  if (t.key === "fast-expand") return { text: "Fast expand", sub: mmss(t.value), title: `Expands before 5:00 in ${t.games} of ${t.of} games` };
+  if (t.key === "tavern") return { heroes: t.heroes, text: "Tavern first", sub: `${t.games} of ${t.of} games`, title: `Opens with ${t.heroes.map(heroName).join(", ")}` };
+  if (t.key.startsWith("offmeta-")) return { heroes: [t.hero], text: `${heroName(t.hero)} first`, sub: `${t.games} of ${t.of} games`, title: `Off meta: ${t.raceShare}% of that race's games open with it ladder-wide` };
+  if (t.key === "fast-t3") return { text: "Fast Tier 3", sub: mmss(t.value), title: `Tier 3 before 6:00 in ${t.games} of ${t.of} games` };
+  if (t.key === "base-raider") return { text: "Base raider", sub: `${t.games} of ${t.of} games`, title: "Raiders a quarter or more of the army" };
+  if (t.key === "batmaster") return { text: "Batmaster", sub: `${t.games} of ${t.of} games`, title: "Batriders a quarter or more of the army" };
+  if (t.key === "fast-air") return { text: "Fast air", sub: `Tier 2 ${mmss(t.value)}`, title: `Fast tech into flyers: Tier 2 before barracks in ${t.games} of ${t.of} games` };
+  if (t.key === "shredder") return { text: "Shredder", sub: `${t.games} of ${t.of} games`, title: "Goblin Shredder for wood: a macro habit that backs an expansion" };
+  if (t.key === "unpredictable") return { text: "Unpredictable", sub: `${t.distinct} openers`, title: `No opener in more than ${t.topShare}% of games` };
+  if (t.key === "casters") return { text: "Caster heavy", sub: `${t.armyShare}% of army`, title: "Priests, Sorceresses, Shamans, Druids, Necromancers and the like" };
+  if (t.key === "fast-expand") return { text: "Fast expand", sub: mmss(t.value), title: `Expands before 4:00 in ${t.games} of ${t.of} games` };
   if (t.key === "fast-tech") return { text: "Fast tech", sub: `Tier 2 ${mmss(t.value)}`, title: `Tier 2 before barracks in ${t.games} of ${t.of} games` };
   if (t.kind === "rare") return { text: UNIT_PLURALS[t.unit] || name(t.unit), sub: `${t.armyShare}% of army`, title: `In ${t.raceShare}% of that race's games ladder-wide` };
   return { text: t.label, sub: `${t.games} of ${t.of} games`, title: null };
@@ -37,9 +56,10 @@ export function BuildTags({ tags }) {
   return (
     <span className="pbd-tags">
       {tags.map((t) => {
-        const { text, sub, title } = tagText(t);
+        const { text, sub, title, heroes } = tagText(t);
         return (
           <span key={t.key} className="pbd-tag" data-kind={t.kind} title={title || undefined}>
+            {heroes?.map((id) => heroImg(id) && <img key={id} src={heroImg(id)} alt="" />)}
             <b>{text}</b> {sub}
           </span>
         );
@@ -48,7 +68,7 @@ export function BuildTags({ tags }) {
   );
 }
 
-// Median timings on a 0-10 minute line, the first five minutes shaded
+// Median timings on a 0-10 minute line, the first four minutes shaded
 const AXIS = 600;
 function Timeline({ timings }) {
   const marks = [
@@ -60,7 +80,7 @@ function Timeline({ timings }) {
   if (marks.length === 0) return null;
   const pos = (s) => Math.max(3, Math.min(97, (s / AXIS) * 100));
   // Markers closer than this share a row badly: the later one drops below
-  const MIN_GAP = 11;
+  const MIN_GAP = 16;
   const placed = [...marks].sort((a, b) => a[2] - b[2]).map((m, i, all) => ({ m, lane: 0 }));
   for (let i = 1; i < placed.length; i++) {
     const prev = placed.slice(0, i).reverse().find((p) => p.lane === 0);
@@ -76,8 +96,8 @@ function Timeline({ timings }) {
         </span>
       ))}
       <span className="pbd-axis">
-        {[0, 120, 240, 300, 360, 480, 600].map((t) => (
-          <span key={t} style={{ left: `${(t / AXIS) * 100}%` }} data-fast={t === 300 ? "true" : undefined}>{mmss(t)}</span>
+        {[0, 120, 240, 360, 480, 600].map((t) => (
+          <span key={t} style={{ left: `${(t / AXIS) * 100}%` }} data-fast={t === 240 ? "true" : undefined}>{mmss(t)}</span>
         ))}
       </span>
     </span>
@@ -100,6 +120,8 @@ export function BuildOrder({ lastBuild }) {
   );
 }
 const name = (id) => SHORT_NAMES[id] || id;
+// The usual third hero, when the pair takes one in at least half its games
+const third = (p) => (p.third && p.third.games / p.games >= 0.5 ? p.third : null);
 const heroImg = (id) => (HERO_IMAGES[id] ? `/heroes/${HERO_IMAGES[id]}.jpeg` : null);
 
 function Icon({ src, label }) {
@@ -112,16 +134,21 @@ function Icon({ src, label }) {
  * `compact` is the preview card (one pair, four units); the tab shows more.
  * Spans throughout: the preview card is a button, which may hold no divs.
  */
-export default function ProfileBuilds({ builds, compact = false }) {
+// Tags the playstyle map already says: path and stance
+const SHEET_TAGS = new Set(["fast-tech", "fast-expand"]);
+
+export default function ProfileBuilds({ builds, compact = false, sheet = false }) {
   if (!builds || builds.of === 0) return null;
   const pairs = builds.heroPairs.slice(0, compact ? 1 : 3);
-  const units = builds.units.slice(0, compact ? 4 : 6);
+  // Beside the map the army row is the fighting army: neutral units such as the Shredder are left out
+  const units = builds.units.filter((u) => !sheet || !u.id.startsWith("n")).slice(0, compact ? 4 : 6);
+  const tags = sheet ? (builds.tags || []).filter((t) => !SHEET_TAGS.has(t.key)) : builds.tags;
   const timed = builds.timings?.games >= 3;
 
   return (
-    <span className={`pbd${compact ? " pbd--compact" : ""}`}>
-      <BuildTags tags={builds.tags} />
-      {timed && (
+    <span className={`pbd${compact ? " pbd--compact" : ""}${sheet ? " pbd--sheet" : ""}`}>
+      <BuildTags tags={tags} />
+      {timed && !compact && (
         <span className="pbd-row pbd-row--line">
           <span className="ps-label ps-label--row">Timing</span>
           <Timeline timings={builds.timings} />
@@ -132,9 +159,9 @@ export default function ProfileBuilds({ builds, compact = false }) {
           <span className="ps-label ps-label--row">{compact ? "Runs" : "Hero pairs"}</span>
           <span className="pbd-items">
             {pairs.map((p) => (
-              <span key={p.ids.join("+")} className="pbd-pair" title={`${p.ids.map(name).join(" + ")} in ${p.games} of ${builds.of} games`}>
-                {p.ids.map((id) => <Icon key={id} src={heroImg(id)} label={name(id)} />)}
-                <span className="pbd-pair-name">{p.ids.map(name).join(" + ")}</span>
+              <span key={p.ids.join("+")} className="pbd-pair" title={`${p.ids.map(name).join(" + ")} in ${p.games} of ${builds.of} games${third(p) ? `, then ${name(p.third.id)} in ${p.third.games}` : ""}`}>
+                {[...p.ids, ...(third(p) ? [p.third.id] : [])].map((id) => <Icon key={id} src={heroImg(id)} label={name(id)} />)}
+                <span className="pbd-pair-name">{[...p.ids, ...(third(p) ? [p.third.id] : [])].map(name).join(" + ")}</span>
                 <span className="pbd-pct">{pct(p.games, builds.of)}</span>
               </span>
             ))}
@@ -154,13 +181,13 @@ export default function ProfileBuilds({ builds, compact = false }) {
           </span>
         </span>
       )}
-      <span className="pbd-row">
+      {!sheet && <span className="pbd-row">
         <span className="ps-label ps-label--row">Expands</span>
         <span className="pbd-expand">
           in {pct(builds.expands, builds.of)} of games
           {timed && builds.timings.expand != null && `, median ${mmss(builds.timings.expand)}`}
         </span>
-      </span>
+      </span>}
     </span>
   );
 }
