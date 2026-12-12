@@ -308,7 +308,7 @@ function GridModal({ onApply, onClose }) {
   const [layoutId, setLayoutId] = useState("qwerty");
   const rows = GRID_LAYOUTS[layoutId].rows;
   return (
-    <Modal title="Grid every key" onClose={onClose}>
+    <Modal title="Start from the grid" onClose={onClose}>
       <p className="hk-muted">
         Every button gets the key under its slot on the card, for every unit at once. Learn keys follow the hero
         abilities card. Edits you made to those keys are replaced; positions stay as they are.
@@ -768,7 +768,9 @@ export default function Hotkeys() {
               )}
             </div>
             <div className="hk-row hud-tools">
-              <Button $pill type="button" onClick={() => setModal("grid")}>Grid every key</Button>
+              <span className="hk-label">Start from</span>
+              <Button $pill type="button" onClick={() => setModal("default")}>Default</Button>
+              <Button $pill type="button" onClick={() => setModal("grid")}>Grid</Button>
               <details className="hud-options">
                 <summary>Options</summary>
                 <div className="hud-options-pop">
@@ -856,6 +858,29 @@ export default function Hotkeys() {
             setModal(null);
           }}
         />
+      )}
+      {modal === "default" && (
+        <Modal title="Start from the defaults" onClose={() => setModal(null)}>
+          <p className="hk-muted">
+            Every key and button goes back to Blizzard&apos;s defaults.
+            {changedCount > 0 && ` Your ${changedCount} ${changedCount === 1 ? "change is" : "changes are"} dropped.`}
+          </p>
+          <div className="hk-row hk-spread">
+            <Button $ghost type="button" onClick={() => setModal(null)}>Cancel</Button>
+            <Button
+              $primary
+              type="button"
+              onClick={() => {
+                cmdsRef.current = new Commands(cmds.defaults, {});
+                setSelected(null);
+                changed();
+                setModal(null);
+              }}
+            >
+              Use defaults
+            </Button>
+          </div>
+        </Modal>
       )}
       {modal === "export" && <ExportModal text={serializeKeys(cmds.list)} onClose={() => setModal(null)} />}
 
