@@ -12,17 +12,22 @@ import mapNeutrals from "./mapNeutrals.json";
 export const COMMON = [
   "cmdmove", "cmdstop", "cmdholdpos", "cmdattack", "cmdpatrol",
   "cmdselectskill", "cmdcancel", "cmdrally", "cmdattackground", "cmdcancelbuild",
+  // Hide: Shadowmeld on Archers, Huntresses, Wardens, Rogues..., and the
+  // Cloak of Shadows' own copy. One key each, wherever it shows up.
+  "ashm", "aihm",
 ];
 export const COMMON_SET = new Set(COMMON);
 export const COMMON_STEP = "common";
 /** A unit that has each common command, for reading and editing it. */
 export const COMMON_OWNER = {
   cmdselectskill: "hamg", cmdcancel: "hamg", cmdrally: "htow", cmdattackground: "hmtm", cmdcancelbuild: "htow",
+  ashm: "earc", aihm: "clsd",
 };
 export const COMMON_NAMES = {
   cmdmove: "Move", cmdstop: "Stop", cmdholdpos: "Hold Position", cmdattack: "Attack", cmdpatrol: "Patrol",
   cmdselectskill: "Hero Abilities", cmdcancel: "Cancel (menus)", cmdrally: "Set Rally Point",
   cmdattackground: "Attack Ground", cmdcancelbuild: "Cancel (buildings)",
+  ashm: "Hide (Shadowmeld)", aihm: "Hide (Cloak of Shadows)",
 };
 export const commonOwner = (id) => COMMON_OWNER[id] || "hfoo";
 

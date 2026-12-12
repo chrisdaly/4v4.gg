@@ -113,7 +113,7 @@ function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unit
           ].filter(Boolean).join(" ")}
           onMouseEnter={() => onHot?.(label ? `${n}:${label.toUpperCase()}` : null)}
           onMouseLeave={() => onHot?.(null)}
-          title={COMMON_SET.has(cell.id) ? `${cell.name}: shared by every unit` : cellName(cmds, cell)}
+          title={COMMON_SET.has(cell.id) ? `${cell.name}: shared, set it in General` : cellName(cmds, cell)}
           onClick={() => onSelect({ card: n, key: cell.key, id: cell.id, state: cell.state })}
           onDoubleClick={() => opens && onOpen(cell.id)}
           onDragStart={(e) => {
