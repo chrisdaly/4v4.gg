@@ -1,0 +1,701 @@
+import React, { useEffect, useRef, useState } from "react";
+import styled from "styled-components";
+import { getMapImageUrl } from "../lib/formatters";
+import { raceIcons } from "../lib/constants";
+
+// Scrollytelling map: a pinned minimap on the left, five story steps on the
+// right. Each step draws one still scene (no animated trails: order targets
+// are too noisy to read as movement).
+//   openings - each hero's first creep camp, level-3 time, harassers
+//   expos    - second bases as they land
+//   fight    - everyone where they were when it started; missing players ringed,
+//              with a dashed line to the fight
+
+const TEAM_HEX = { 1: "#4da6ff", 2: "#ef4444" };
+const raceSrc = (r) => raceIcons[r === "nightelf" ? "elf" : r] || raceIcons.random;
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+function posAt(data, name, t) {
+  const tr = data.tracks[name] || [];
+  const home = data.spawns.find((s) => s.name === name);
+  const q = tr[Math.max(0, Math.min(tr.length - 1, Math.floor(t / 30)))];
+  return q ? { x: q[0], y: q[1] } : { x: home.x, y: home.y };
+}
+
+const sumLv = (hs) => hs.reduce((a, h) => a + h.lv, 0);
+const teamGain = (st, tm) => Object.entries(st.heroes || {})
+  .filter(([n]) => [...st.roster.present[tm], ...st.roster.missing.filter((m) => m.team === tm).map((m) => m.name)].includes(n))
+  .reduce((a, [, h]) => a + sumLv(h.after) - sumLv(h.before), 0);
+const HOTKEY_ICON = { owyv: "btnwyvernrider", ospm: "btnspiritwalker", hmtt: "btnseigeengine" };
+const unitSrc = (id) => (HOTKEY_ICON[id] ? `/hotkeys/icons/${HOTKEY_ICON[id]}.webp` : `/units/${id}.png`);
+function UnitImg({ id, n, x, y, size = 40 }) {
+  return (
+    <g>
+      <image href={unitSrc(id)} x={x} y={y} width={size} height={size} />
+      <rect x={x} y={y} width={size} height={size} fill="none" stroke="#777" strokeWidth="2" />
+      <text x={x + size - 2} y={y + size - 2} textAnchor="end" fontSize="20" fontWeight="700" fontFamily="var(--font-mono)" fill="#fff" stroke="#000" strokeWidth="5" paintOrder="stroke">{n}</text>
+    </g>
+  );
+}
+function HeroImg({ icon, x, y, size = 36, stroke = "#888" }) {
+  return (
+    <g>
+      <image href={`/heroes/${icon}.jpeg`} x={x} y={y} width={size} height={size} />
+      <rect x={x} y={y} width={size} height={size} fill="none" stroke={stroke} strokeWidth="3" />
+    </g>
+  );
+}
+// hero portrait with the level in the corner, as on the scorecard; a green arrow when it went up during the fight
+function HeroBadge({ st, n }) {
+  const h = st.heroes?.[n];
+  if (!h) return null;
+  const list = h.after.length ? h.after : h.before;
+  return (
+    <Badges>
+      {list.filter((x) => x.icon).map((b) => {
+        const a = h.before.find((y) => y.hero === b.hero);
+        return (
+          <Badge key={b.hero} title={`${b.hero} ${b.lv}`}>
+            <img src={`/heroes/${b.icon}.jpeg`} alt={b.hero} />
+            <b>{a ? a.lv : b.lv}</b>
+            {a && b.lv > a.lv && <i>→{b.lv}</i>}
+          </Badge>
+        );
+      })}
+    </Badges>
+  );
+}
+function Units({ st, n }) {
+  const m = st.army_mix?.[n];
+  if (!m || !m.length) return null;
+  return (
+    <UnitRow title="Units ordered in the 8 minutes before (orders, not survivors)">
+      {m.map((u) => <span key={u.id}><img src={unitSrc(u.id)} alt={u.unit} title={u.unit} /><b>{u.n}</b></span>)}
+    </UnitRow>
+  );
+}
+function Fighter({ st, n, team, away }) {
+  return (
+    <FighterRow $team={team} $away={away}>
+      <span className="nm">{n}</span>
+      <div className="kit"><HeroBadge st={st} n={n} /><Units st={st} n={n} /></div>
+    </FighterRow>
+  );
+}
+
+// fast-expansion count: one row per team, a chip per expansion (fast = before 4:00)
+function Race({ race }) {
+  return (
+    <RaceBox>
+      {[1, 2].map((t) => {
+        const es = race.filter((e) => e.team === t);
+        const fast = es.filter((e) => e.t < 240).length;
+        return (
+          <div key={t} className="row">
+            <span className="tm" style={{ color: TEAM_HEX[t] }}>{t === 1 ? "Blue" : "Red"}</span>
+            <span className="n" style={{ color: TEAM_HEX[t] }}>{fast}</span>
+            <span className="chips">
+              {es.map((e) => (
+                <span key={e.name} className={e.t < 240 ? "chip" : "chip slow"} style={{ borderColor: TEAM_HEX[t] }}>
+                  <i style={{ borderBottomColor: TEAM_HEX[t] }} />{e.name} <em>{mmss(e.t)}</em>
+                </span>
+              ))}
+            </span>
+          </div>
+        );
+      })}
+      <span className="foot">fast expansions, before 4:00</span>
+    </RaceBox>
+  );
+}
+
+export default function ReplayStory({ data, mapId }) {
+  const steps = data.story;
+  const [active, setActive] = useState(0);
+  const refs = useRef([]);
+
+  useEffect(() => {
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) setActive(Number(e.target.dataset.i)); }),
+      { rootMargin: "-45% 0px -45% 0px" },
+    );
+    refs.current.forEach((el) => el && io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+
+  const s = steps[active];
+  const V = 1000;
+  const [c0, c1] = data.mapCrop || [0, 1];
+  const vy = c0 * V, vh = (c1 - c0) * V;
+  const P = (q) => [q.x * V, q.y * V];
+
+  // ghost = an earlier step, drawn faintly under the current one
+  const scene = (s, ghost = false) => {
+    if (s.kind === "spawns") {
+      const mid = (ns) => {
+        const ps = ns.map((n) => data.spawns.find((p) => p.name === n));
+        return [(ps[0].x + ps[1].x) / 2 * V, (ps[0].y + ps[1].y) / 2 * V];
+      };
+      return ["top", "bottom"].map((ln) => {
+        const [ax, ay] = mid(s.lanes[ln].slice(0, 2)), [bx, by] = mid(s.lanes[ln].slice(2));
+        const my = (ay + by) / 2;
+        return (
+          <g key={ln}>
+            <line x1={ax + 40} y1={ay} x2={bx - 40} y2={by} stroke="#fcdb33" strokeOpacity="0.6" strokeWidth="3" strokeDasharray="10 10" />
+            <text x={V / 2} y={my - 14} textAnchor="middle" fill="#fcdb33" fontSize="30" fontFamily="var(--font-display)"
+              stroke="#0b0a08" strokeWidth="7" paintOrder="stroke">{ln === "top" ? "Top lane" : "Bottom lane"}</text>
+            {s.laneMmr && (
+              <text x={V / 2} y={my + 26} textAnchor="middle" fontSize="28" fontFamily="var(--font-mono)" stroke="#0b0a08" strokeWidth="7" paintOrder="stroke">
+                <tspan fill={TEAM_HEX[1]}>{s.laneMmr[ln].blue}</tspan><tspan fill="#fff"> v </tspan><tspan fill={TEAM_HEX[2]}>{s.laneMmr[ln].red}</tspan>
+              </text>
+            )}
+          </g>
+        );
+      });
+    }
+    if (s.kind === "openings") {
+      const seen = [];
+      return s.openings.filter((r) => r.first || r.harass).map((r) => {
+        const to = r.harass && r.harass.x !== undefined ? r.harass : r.first;
+        let cx = to.x * V, cy = to.y * V;
+        while (seen.some(([a, b]) => Math.hypot(a - cx, b - cy) < 44)) cy += 44;
+        seen.push([cx, cy]);
+        const [hx, hy] = P(data.spawns.find((p) => p.name === r.name));
+        const len = Math.hypot(cx - hx, cy - hy) || 1;
+        const ex = cx - (cx - hx) / len * 30, ey = cy - (cy - hy) / len * 30;
+        return (
+          <g key={r.name}>
+            <title>{`${r.name}: ${r.harass ? `harassed ${r.harass.target} from ${mmss(r.harass.first)}` : `${r.first.short} ${mmss(r.first.t)}`}`}</title>
+            <line x1={hx} y1={hy} x2={ex} y2={ey} stroke={TEAM_HEX[r.team]} strokeWidth="4" strokeOpacity="0.8"
+              strokeDasharray={r.harass ? "12 8" : undefined} markerEnd={`url(#arrow-${r.team})`} />
+            {!ghost && r.icon && <HeroImg icon={r.icon} x={cx - 22} y={cy - 22} size={44} stroke={TEAM_HEX[r.team]} />}
+          </g>
+        );
+      });
+    }
+    if (s.kind === "heroes") {
+      return s.heroRows.map((r) => {
+        const home = data.spawns.find((p) => p.name === r.name);
+        const right = home.x > 0.5;
+        const y = home.y * V + (home.y < 0.2 ? 52 : home.y < 0.5 ? -34 : -4);
+        const X = (k) => home.x * V + (right ? -1 : 1) * (26 + k * 40) - (right ? 36 : 0);
+        return (
+          <g key={r.name}>
+            {r.heroes.map((h, k) => h.icon && (
+              <g key={h.hero}><title>{`${r.name}: ${h.hero} ${mmss(h.t)}${h.tavern ? " (tavern)" : ""}`}</title>
+                <HeroImg icon={h.icon} x={X(k)} y={y} size={36} stroke={TEAM_HEX[r.team]} /></g>
+            ))}
+            {(r.army || []).map((u, k) => <UnitImg key={u.id} id={u.id} n={u.n} x={X(r.heroes.length + k) + (right ? -10 : 10)} y={y} size={36} />)}
+          </g>
+        );
+      });
+    }
+    if (s.kind === "raids") {
+      const home = data.spawns.find((p) => p.name === s.raider);
+      const [hx, hy] = P(home);
+      const byT = {};
+      s.visits.forEach((v) => { (byT[v.target] ||= []).push(v.t); });
+      return (
+        <>
+          {Object.entries(byT).map(([tgt, ts]) => {
+            const b = data.spawns.find((p) => p.name === tgt);
+            const [bx, by] = P(b);
+            return (
+              <g key={tgt}>
+                <line x1={hx} y1={hy} x2={bx} y2={by} stroke={TEAM_HEX[home.team]} strokeWidth={2 + ts.length * 1.5} strokeOpacity="0.7" strokeDasharray="12 8" />
+                <circle cx={bx} cy={by} r="40" fill="none" stroke="#fcdb33" strokeWidth="3" />
+                {!ghost && <text x={bx + (bx > V / 2 ? -50 : 50)} y={by + 8} textAnchor={bx > V / 2 ? "end" : "start"} fontSize="24" fontFamily="var(--font-mono)" fill="#fff" stroke="#0b0a08" strokeWidth="6" paintOrder="stroke">{ts.length}x</text>}
+              </g>
+            );
+          })}
+          {!ghost && s.icon && <HeroImg icon={s.icon} x={hx + 20} y={hy - 60} size={44} stroke={TEAM_HEX[home.team]} />}
+          {!ghost && s.unit && <UnitImg id={s.unit.id} n={s.unit.n} x={hx + 70} y={hy - 60} />}
+        </>
+      );
+    }
+    if (s.kind === "reds") {
+      const others = (s.otherReds || []).map((r) => {
+        const x = r.x * V, y = r.y * V;
+        const label = r.beside ? "base" : r.name ? `${mmss(r.t)}` : "none";
+        return (
+          <g key={`o-${r.x}-${r.y}`}>
+            <title>{r.beside ? `beside ${r.beside}'s base` : r.name ? `first creeped later: ${r.name} ${mmss(r.t)}` : "not cleared"}</title>
+            <circle cx={x} cy={y} r="28" fill="#0b0a08" fillOpacity="0.5" stroke={r.team ? TEAM_HEX[r.team] : "#999"} strokeOpacity="0.7" strokeWidth="3" strokeDasharray="6 6" />
+            {!ghost && <text x={x} y={y + 50} textAnchor="middle" fontSize="18" fontFamily="var(--font-mono)" fill="#bbb" stroke="#0b0a08" strokeWidth="5" paintOrder="stroke">{label}</text>}
+          </g>
+        );
+      });
+      return [...others, ...s.reds.map((r) => {
+        const x = r.x * V, y = r.y * V;
+        return (
+          <g key={`${r.x}-${r.y}`}>
+            <title>{r.contested ? `contested at ${mmss(r.t)}: ${r.contested.join(", ")}` : `${r.name} ${mmss(r.t)}`}</title>
+            <circle cx={x} cy={y} r="34" fill="#0b0a08" fillOpacity="0.6" stroke={r.contested ? "#fcdb33" : TEAM_HEX[r.team]} strokeWidth="5" />
+            {!ghost && !r.contested && r.icon && <HeroImg icon={r.icon} x={x - 20} y={y - 20} size={40} />}
+            {!ghost && r.contested && <text x={x} y={y + 9} textAnchor="middle" fontSize="26" fill="#fcdb33" fontFamily="var(--font-display)">?</text>}
+            <text x={x} y={y > vy + vh - 70 ? y - 44 : y + 58} textAnchor="middle" fontSize="22" fontFamily="var(--font-mono)" fill="#fff" stroke="#0b0a08" strokeWidth="6" paintOrder="stroke">{mmss(r.t)}</text>
+          </g>
+        );
+      })];
+    }
+    if (s.kind === "expos") {
+      const icons = [], labels = [];
+      const bottom = vy + vh;
+      return (data.expos || []).filter((e) => e.t <= s.t1 && e.t >= (s.from || 0)).map((e) => {
+        let x = e.x * V;
+        const y = e.y * V;
+        while (icons.some((q) => Math.hypot(q[0] - x, q[1] - y) < 44)) x += 46;
+        icons.push([x, y]);
+        // under the icon, or beside it when that would fall off the bottom; never on another icon or label
+        const spots = y + 50 > bottom - 8
+          ? [[x - 30, y + 8, "end"], [x + 30, y + 8, "start"], [x, y - 30, "middle"]]
+          : [[x, y + 44, "middle"], [x, y - 30, "middle"], [x + 30, y + 8, "start"]];
+        const box = ([lx, ly2, an]) => [an === "end" ? lx - 60 : an === "start" ? lx : lx - 30, ly2 - 20, 60, 24];
+        const hit = (b1) => labels.some((b2) => b1[0] < b2[0] + b2[2] && b2[0] < b1[0] + b1[2] && b1[1] < b2[1] + b2[3] && b2[1] < b1[1] + b1[3])
+          || icons.some((q) => q[0] > b1[0] - 18 && q[0] < b1[0] + b1[2] + 18 && q[1] > b1[1] - 18 && q[1] < b1[1] + b1[3] + 18);
+        const [lx, ly, anchor] = spots.find((sp) => !hit(box(sp))) || spots[0];
+        labels.push(box([lx, ly, anchor]));
+        return (
+          <g key={`${e.name}-${e.t}`}>
+            {!ghost && <circle cx={x} cy={y - 2} r="30" fill="#fcdb33" fillOpacity="0.18" stroke="#fcdb33" strokeWidth="2" />}
+            <path d={`M ${x - 16} ${y + 14} V ${y - 4} L ${x} ${y - 18} L ${x + 16} ${y - 4} V ${y + 14} Z`}
+              fill="#0b0a08" stroke={TEAM_HEX[e.team]} strokeWidth="4" strokeLinejoin="round" />
+            <title>{`${e.name} ${mmss(e.t)}`}</title>
+            <text x={lx} y={ly} textAnchor={anchor} fontSize="22" fontFamily="var(--font-mono)"
+              fill="#fff" stroke="#0b0a08" strokeWidth="6" paintOrder="stroke">{mmss(e.t)}</text>
+          </g>
+        );
+      });
+    }
+    if (s.kind === "fight") {
+      const missing = new Set(s.roster.missing.map((m) => m.name));
+      const focusSet = s.focusGroup !== undefined ? new Set([...s.groups[s.focusGroup].blue, ...s.groups[s.focusGroup].red])
+        : new Set([...s.roster.present[1], ...s.roster.present[2]]);
+      const fx = s.fx * V, fy = s.fy * V;
+      if (ghost) return <circle cx={fx} cy={fy} r="95" fill="none" stroke="#fcdb33" strokeWidth="3" strokeDasharray="10 10" />;
+      return (
+        <>
+          <circle cx={fx} cy={fy} r="95" fill="#fcdb33" fillOpacity="0.12" stroke="#fcdb33" strokeWidth="3" />
+          <g transform={`translate(${Math.min(Math.max(fx, 130), V - 130)}, ${fy > 500 ? fy - 125 : fy + 150})`}>
+            <rect x="-110" y="-38" width="220" height="56" rx="8" fill="#0b0a08" fillOpacity="0.85" stroke="#fcdb33" strokeWidth="2" />
+            <text x="0" y="6" textAnchor="middle" fontSize="38" fontFamily="var(--font-mono)">
+              <tspan fill={TEAM_HEX[1]}>{s.roster.present[1].length}</tspan>
+              <tspan fill="#fff"> v </tspan>
+              <tspan fill={TEAM_HEX[2]}>{s.roster.present[2].length}</tspan>
+            </text>
+          </g>
+          {(() => {
+            const seen = [];
+            return data.spawns.map((p) => {
+              let [x, y] = P(posAt(data, p.name, s.t0));
+              while (seen.some(([a, b]) => Math.hypot(a - x, b - y) < 26)) { x += 22; y += 14; }
+              seen.push([x, y]);
+              return { p, x, y };
+            });
+          })().map(({ p, x, y }) => {
+            const miss = missing.has(p.name);
+            const top = s.army_mix?.[p.name]?.[0];
+            return (
+              <g key={p.name} opacity={focusSet && !focusSet.has(p.name) ? 0.25 : 1}>
+                {top && s.sub && (!focusSet || focusSet.has(p.name)) && <UnitImg id={top.id} n={top.n} x={x + (x > V * 0.7 ? -66 : 22)} y={y - 46} />}
+                {miss && <line x1={x} y1={y} x2={fx} y2={fy} stroke="#fff" strokeOpacity="0.5" strokeWidth="2" strokeDasharray="8 8" />}
+                {miss && <circle cx={x} cy={y} r="28" fill="none" stroke="#fff" strokeWidth="3" strokeDasharray="6 5" />}
+                <circle cx={x} cy={y} r="15" fill={TEAM_HEX[p.team]} stroke="#0b0a08" strokeWidth="4" />
+                {miss && Math.hypot(x - p.x * V, y - p.y * V) > 80 && (
+                  <text x={Math.min(Math.max(x, 110), V - 110)} y={y > 500 ? y - 42 : y + 60} textAnchor="middle" fill="#fff" fontSize="28"
+                    fontFamily="var(--font-display)" stroke="#0b0a08" strokeWidth="7" paintOrder="stroke">{p.name}</text>
+                )}
+              </g>
+            );
+          })}
+        </>
+      );
+    }
+    if (s.kind === "towers") {
+      // a tower in the main is the warning sign, so those get a ring; expansion towers are normal
+      return s.towers.map((o, i) => {
+        const x = o.x * V, y = o.y * V;
+        const d = `M ${x} ${y - 10} L ${x + 10} ${y} L ${x} ${y + 10} L ${x - 10} ${y} Z`;
+        return (
+          <g key={i}>
+            <title>{`${o.name} ${o.zig ? "ziggurat" : "tower"} ${mmss(o.t)} (${o.where})`}</title>
+            {o.where === "main" && !o.zig && <circle cx={x} cy={y} r="18" fill="none" stroke="#fcdb33" strokeWidth="2" />}
+            <path d={d} fill={o.zig ? "#0b0a08" : TEAM_HEX[o.team]} stroke={o.zig ? TEAM_HEX[o.team] : "#0b0a08"} strokeWidth="3" />
+          </g>
+        );
+      });
+    }
+    if (s.kind === "why") {
+      return data.spawns.map((p) => {
+        const k = s.heroKills[p.name] || 0;
+        const right = p.x > 0.5;
+        const x = p.x * V + (right ? -40 : 40), y = p.y * V + (p.y < 0.5 ? 60 : -50);
+        return (
+          <g key={p.name}>
+            {Array.from({ length: k }).map((_, i) => (
+              <circle key={i} cx={x + (right ? -1 : 1) * i * 22} cy={y} r="8" fill={TEAM_HEX[p.team]} stroke="#0b0a08" strokeWidth="2" />
+            ))}
+            {k === 0 && <text x={x} y={y + 8} textAnchor={right ? "end" : "start"} fontSize="22" fill="#888" fontFamily="var(--font-mono)">0</text>}
+          </g>
+        );
+      });
+    }
+    return null;
+  };
+
+  return (
+    <Wrap>
+      <Pin>
+        <MapFrame style={{ aspectRatio: `${V} / ${vh}` }}>
+          <svg viewBox={`0 ${vy} ${V} ${vh}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
+            <defs>
+              {[1, 2].map((t) => (
+                <marker key={t} id={`arrow-${t}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill={TEAM_HEX[t]} />
+                </marker>
+              ))}
+            </defs>
+            <image href={getMapImageUrl(mapId)} x="0" y="0" width={V} height={V} preserveAspectRatio="none"
+              style={{ filter: "grayscale(0.85) brightness(0.42) contrast(1.15)" }} />
+            <rect x="0" y="0" width={V / 2} height={V} fill={TEAM_HEX[1]} fillOpacity="0.1" />
+            <rect x={V / 2} y="0" width={V / 2} height={V} fill={TEAM_HEX[2]} fillOpacity="0.1" />
+            <line x1={V / 2} x2={V / 2} y1="0" y2={V} stroke="#fff" strokeOpacity="0.15" strokeDasharray="6 8" />
+            {data.spawns.map((p) => {
+              const right = p.x > 0.5;
+              return (
+                <g key={`h-${p.name}`}>
+                  <rect x={p.x * V - 14} y={p.y * V - 14} width="28" height="28" rx="3" fill="#0b0a08" stroke={TEAM_HEX[p.team]} strokeWidth="3" />
+                  {s.races?.[p.name] && <image href={raceSrc(s.races[p.name])} x={p.x * V - 11} y={p.y * V - 11} width="22" height="22" />}
+                  <text x={p.x * V + (right ? -22 : 22)} y={p.y * V + (p.y < 0.5 ? 40 : -20)} textAnchor={right ? "end" : "start"}
+                    fill={TEAM_HEX[p.team]} fontSize="24" fontFamily="var(--font-display)" stroke="#0b0a08" strokeWidth="6" paintOrder="stroke">{p.name}</text>
+                </g>
+              );
+            })}
+            {steps.slice(0, active).filter((st) => st.kind === "expos").map((st, i) => (
+              <g key={`ghost-${i}`} className="ri-ghost" opacity="0.3">{scene(st, true)}</g>
+            ))}
+            {s.kind !== "spawns" && s.kind !== "openings" && <rect x="0" y="0" width={V} height={V} fill="#0b0a08" fillOpacity="0.35" />}
+            <g key={active} style={{ animation: "riFade 0.35s ease-out" }}>{scene(s)}</g>
+          </svg>
+        </MapFrame>
+        <Legend>
+          <Clock>{s.kind === "openings" ? "0:00 - 7:00" : s.kind === "spawns" ? "0:00" : s.kind === "why" ? `end ${mmss(s.t0)}` : s.kind === "fight" ? mmss(s.t0) : `${mmss(s.t0)} - ${mmss(s.t1)}`}</Clock>
+          <span><Square /> base</span>
+          {s.kind === "openings" && <span><Ring /> first creep camp (dashed line = went to harass a base)</span>}
+          {s.kind === "expos" && <span><Hall /> expansion (town hall order)</span>}
+          {s.kind === "reds" && <span><Ring /> red camp, ring = team that creeped it first, gold = both teams; dashed = not before 10:00</span>}
+          {s.kind === "fight" && <span><Ring /> not at the fight when it started</span>}
+          {s.kind === "why" && <span><Dot2 /> one hero kill</span>}
+          {s.kind === "towers" && <span>◆ tower, ◇ Undead ziggurat outside the main, ring = in the main</span>}
+        </Legend>
+      </Pin>
+      <Steps>
+        {steps.map((st, i) => (
+          <Step key={i} data-i={i} ref={(el) => { refs.current[i] = el; }} $on={i === active} $kind={st.kind}>
+            <StepTime>{st.kind === "openings" ? "0:00 - 7:00" : st.kind === "spawns" ? "0:00" : st.kind === "why" ? `end ${mmss(st.t0)}` : `${mmss(st.t0)} - ${mmss(st.t1)}`}</StepTime>
+            <StepTitle>{st.title}</StepTitle>
+            <StepText>{st.text}</StepText>
+            {st.race && <Race race={st.race} />}
+            {st.list && (
+              <Chips>
+                {[1, 2].map((t) => (
+                  <div key={t}>
+                    <span className="tm" style={{ color: TEAM_HEX[t] }}>{t === 1 ? "Blue" : "Red"}</span>
+                    {st.list.filter((c) => c.team === t).map((c) => (
+                      <span key={`${c.name}-${c.t}`} className="chip" style={{ borderColor: TEAM_HEX[t] }}>
+                        {c.name} <em>{c.label}{c.tag ? `, ${c.tag}` : ""} {mmss(c.t)}</em>
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </Chips>
+            )}
+            {st.signs?.length > 0 && <Signs>{st.signs.map((x) => <li key={x}>{x}</li>)}</Signs>}
+            {st.whyRows && (
+              <Stats>
+                <span />
+                <b style={{ color: TEAM_HEX[1] }}>Blue</b>
+                <b style={{ color: TEAM_HEX[2] }}>Red</b>
+                {st.whyRows.map((r) => (
+                  <React.Fragment key={r.label}>
+                    <span>{r.label}</span>
+                    {[1, 2].map((tm) => (
+                      <b key={tm} style={{ color: r.edge === 0 ? "#bbb" : r.edge === tm ? "var(--green)" : "var(--red)", fontWeight: r.edge === tm ? 700 : 400 }}>{r.v[tm]}</b>
+                    ))}
+                  </React.Fragment>
+                ))}
+              </Stats>
+            )}
+            {st.heroRows && (
+              <HeroList>
+                {[...st.heroRows].sort((a, b) => a.team - b.team).map((r) => (
+                  <div key={r.name} style={{ borderLeftColor: TEAM_HEX[r.team] }}>
+                    <span className="nm">{r.name}</span>
+                    {r.heroes.map((h) => (
+                      <span key={h.hero} className="h" title={h.tavern ? "tavern hero" : ""}>
+                        {h.icon && <img src={`/heroes/${h.icon}.jpeg`} alt={h.hero} />}<em>{mmss(h.t)}</em>
+                      </span>
+                    ))}
+                    <span className="army" title="Main units ordered in the first 15 minutes, by gold and wood spent">
+                      {(r.army || []).map((u) => <span key={u.id}><img src={unitSrc(u.id)} alt={u.unit} title={u.unit} /><b>{u.n}</b></span>)}
+                    </span>
+                  </div>
+                ))}
+              </HeroList>
+            )}
+            {st.races && st.lanes && (
+              <Lanes>
+                {["top", "bottom"].map((ln) => {
+                  const ps = st.lanes[ln];
+                  const at = (n) => st.ats?.find((a) => a.names.includes(n));
+                  const P = (n, t) => (
+                    <span key={n} className="pl" style={{ borderLeftColor: TEAM_HEX[t] }}>
+                      <img src={raceSrc(st.races[n])} alt={st.races[n]} />{n}
+                      <em>{st.mmr?.[n]}{at(n) ? " AT" : ""}</em>
+                    </span>
+                  );
+                  const l = st.laneMmr?.[ln];
+                  return (
+                    <div key={ln} className="lane">
+                      <span className="hd">{ln} lane{l && <> · <b style={{ color: TEAM_HEX[1] }}>{l.blue}</b> v <b style={{ color: TEAM_HEX[2] }}>{l.red}</b></>}</span>
+                      <div className="vs">
+                        <div>{ps.slice(0, 2).map((n) => P(n, 1))}</div>
+                        <div>{ps.slice(2).map((n) => P(n, 2))}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </Lanes>
+            )}
+            {st.groups && (
+              <Groups>
+                {st.groups.filter((g, gi) => (st.focusGroup !== undefined ? gi === st.focusGroup : g.fight)).map((g) => (
+                  <Group key={g.place} $fight={g.fight}>
+                    <GroupHead>{g.place}{g.fight ? ` · ${g.blue.length} v ${g.red.length}` : ""}</GroupHead>
+                    <div className="sides">
+                      <div>{g.blue.map((n) => <Fighter key={n} st={st} n={n} team={1} away={!g.fight} />)}</div>
+                      <div>{g.red.map((n) => <Fighter key={n} st={st} n={n} team={2} away={!g.fight} />)}</div>
+                    </div>
+                  </Group>
+                ))}
+              </Groups>
+            )}
+            {st.army && !st.sub && (
+              <Stats>
+                <span>Hero levels gained</span>
+                {[1, 2].map((tm) => <b key={tm} style={{ color: TEAM_HEX[tm] }}>+{teamGain(st, tm)}</b>)}
+                <span>Spent on units, 3 min before</span>
+                {[1, 2].map((tm) => <b key={tm} style={{ color: TEAM_HEX[tm] }}>{st.army[tm].before.toLocaleString("en-US")}</b>)}
+                <span>Spent on units, 2 min after</span>
+                {[1, 2].map((tm) => <b key={tm} style={{ color: TEAM_HEX[tm] }}>{st.army[tm].after.toLocaleString("en-US")}</b>)}
+              </Stats>
+            )}
+            {st.standouts && (
+              <Standouts>
+                {st.standouts.map((o, i) => (
+                  <span key={i} className={o.good ? "good" : "bad"}>
+                    <i style={{ background: TEAM_HEX[o.team] }} /><span className="nm">{o.name}</span> {o.text}
+                  </span>
+                ))}
+              </Standouts>
+            )}
+            {st.note && <Note>{st.note}</Note>}
+          </Step>
+        ))}
+        <div style={{ height: "30vh" }} />
+      </Steps>
+    </Wrap>
+  );
+}
+
+const Wrap = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--space-8);
+  @keyframes riFade { from { opacity: 0; } to { opacity: 1; } }
+  .ri-ghost text { display: none; }
+  @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); }
+`;
+const Pin = styled.div`
+  align-self: start;
+  position: sticky;
+  top: 80px;
+  @media (max-width: 900px) { position: static; }
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+`;
+const MapFrame = styled.div`
+  position: relative;
+  width: 100%;
+  border: 1px solid var(--grey-mid);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #000;
+`;
+const Legend = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  font: var(--text-xxs) var(--font-mono);
+  color: #ddd;
+  span { display: inline-flex; align-items: center; gap: 6px; }
+`;
+const Ring = styled.span`
+  width: 10px; height: 10px; border-radius: 50%; border: 1px dashed #fff;
+`;
+const Square = styled.span`
+  width: 9px; height: 9px; border: 2px solid #aaa; border-radius: 2px;
+`;
+const Hall = styled.span`
+  width: 10px; height: 10px; border: 2px solid #aaa; border-top: none; position: relative; margin-top: 4px;
+  &::before { content: ""; position: absolute; left: -2px; top: -6px; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 6px solid #aaa; }
+`;
+const Steps = styled.div`
+  display: flex;
+  flex-direction: column;
+  padding-top: 15vh;
+`;
+const Step = styled.div`
+  min-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  opacity: ${(p) => (p.$on ? 1 : 0.3)};
+  transition: opacity 0.3s;
+  border-left: 2px solid ${(p) => (p.$on ? (p.$kind === "fight" ? "var(--gold)" : "#ddd") : "transparent")};
+  padding-left: var(--space-4);
+`;
+const StepTime = styled.span`
+  font: var(--text-xs) var(--font-mono);
+  color: var(--grey-light);
+`;
+const StepTitle = styled.h4`
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  color: #fff;
+  margin: 0;
+`;
+const StepText = styled.p`
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--text-body, #ddd);
+  margin: 0;
+`;
+const Stats = styled.div`
+  display: grid;
+  grid-template-columns: 1fr 80px 80px;
+  gap: 4px 12px;
+  margin-top: var(--space-3);
+  font: var(--text-xs) var(--font-mono);
+  color: var(--grey-light);
+  b { font-weight: 400; text-align: right; }
+`;
+const Badges = styled.span`
+  display: inline-flex; gap: 14px; flex: none;
+`;
+const Badge = styled.span`
+  position: relative; display: inline-block; width: 30px; height: 30px; flex: none;
+  img { width: 30px; height: 30px; border: 1px solid #888; border-radius: 2px; display: block; }
+  b { position: absolute; right: 1px; bottom: -1px; font: 700 12px var(--font-mono); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  i { position: absolute; left: 32px; bottom: -1px; font: 11px var(--font-mono); font-style: normal; color: var(--green); }
+`;
+const UnitRow = styled.span`
+  display: inline-flex; gap: 6px; margin-left: auto;
+  span { position: relative; display: inline-block; }
+  img { width: 24px; height: 24px; border: 1px solid #555; border-radius: 2px; display: block; }
+  b { position: absolute; right: 1px; bottom: -2px; font: 700 11px var(--font-mono); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+`;
+const FighterRow = styled.div`
+  display: flex; flex-direction: column; gap: 4px; padding: 4px 0; opacity: ${(p) => (p.$away ? 0.75 : 1)};
+  .nm { font-family: var(--font-display); color: var(--gold); font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kit { display: flex; align-items: center; gap: 10px; }
+`;
+const Groups = styled.div`
+  display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-2);
+`;
+const Group = styled.div`
+  border-top: 1px solid ${(p) => (p.$fight ? "var(--gold)" : "#333")};
+  padding-top: 6px;
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+  .sides > div:first-child { border-left: 2px solid #4da6ff; padding-left: 8px; }
+  .sides > div:last-child { border-left: 2px solid #ef4444; padding-left: 8px; }
+`;
+const GroupHead = styled.span`
+  font: var(--text-xxs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--grey-light);
+`;
+const RaceBox = styled.div`
+  display: flex; flex-direction: column; gap: 8px; margin-top: var(--space-3);
+  .row { display: grid; grid-template-columns: 44px 34px 1fr; align-items: center; gap: 8px; }
+  .tm { font: var(--text-xxs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; }
+  .n { font: 700 28px var(--font-mono); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid; border-radius: var(--radius-sm); padding: 3px 8px;
+    font-family: var(--font-display); color: var(--gold); font-size: var(--text-xs); }
+  .chip.slow { opacity: 0.5; border-style: dashed; }
+  .chip i { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 7px solid; }
+  .chip em { font: var(--text-xxs) var(--font-mono); font-style: normal; color: #ccc; }
+  .foot { font: var(--text-xxs) var(--font-mono); color: var(--grey-light); }
+`;
+const HeroList = styled.div`
+  display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-3);
+  > div { display: flex; align-items: center; gap: 10px; border-left: 2px solid; padding-left: 8px; }
+  .nm { font-family: var(--font-display); color: var(--gold); width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .h { display: inline-flex; align-items: center; gap: 4px; }
+  .h img { width: 26px; height: 26px; border: 1px solid #777; border-radius: 2px; }
+  .h em { font: var(--text-xxs) var(--font-mono); font-style: normal; color: #ccc; }
+  .army { display: inline-flex; gap: 6px; margin-left: auto; }
+  .army span { position: relative; }
+  .army img { width: 26px; height: 26px; border: 1px solid #777; border-radius: 2px; display: block; }
+  .army b { position: absolute; right: 1px; bottom: -1px; font: 700 11px var(--font-mono); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+`;
+const Note = styled.p`
+  font: var(--text-xs) var(--font-mono);
+  color: var(--grey-light);
+  margin: var(--space-2) 0 0;
+`;
+const Clock = styled.b`
+  font: 700 var(--text-base) var(--font-mono);
+  color: #fff;
+  margin-right: var(--space-2);
+`;
+const Dot2 = styled.span`
+  width: 10px; height: 10px; border-radius: 50%; background: #aaa;
+`;
+const Chips = styled.div`
+  display: flex; flex-direction: column; gap: 8px; margin-top: var(--space-3);
+  > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .tm { font: var(--text-xxs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; width: 40px; }
+  .chip { border: 1px solid; border-radius: var(--radius-sm); padding: 2px 8px; font-family: var(--font-display); color: var(--gold); font-size: var(--text-sm); }
+  .chip em { font: var(--text-xxs) var(--font-mono); font-style: normal; color: #ccc; margin-left: 4px; }
+`;
+const Signs = styled.ul`
+  margin: var(--space-2) 0 0;
+  padding-left: 20px;
+  font: var(--text-sm) var(--font-body);
+  color: #ddd;
+  line-height: 1.5;
+  li { margin-bottom: 4px; }
+`;
+const Lanes = styled.div`
+  display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3);
+  .hd { font: var(--text-xxs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--grey-light); }
+  .hd b { font-weight: 700; }
+  .vs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-top: 4px; }
+  .vs > div { display: flex; flex-direction: column; gap: 4px; }
+  .pl { display: flex; align-items: center; gap: 6px; border-left: 2px solid; padding-left: 8px; font-family: var(--font-display); color: var(--gold); font-size: var(--text-sm); }
+  .pl img { width: 20px; height: 20px; }
+  .pl em { margin-left: auto; font: var(--text-xs) var(--font-mono); font-style: normal; color: #fff; }
+`;
+const Standouts = styled.div`
+  display: flex; flex-direction: column; gap: 4px; margin-top: var(--space-3);
+  font: var(--text-xs) var(--font-mono);
+  > span { display: flex; align-items: center; gap: 8px; }
+  .good { color: var(--green); }
+  .bad { color: var(--red); }
+  i { width: 3px; height: 14px; display: inline-block; }
+  .nm { font-family: var(--font-display); color: var(--gold); font-size: var(--text-sm); }
+`;

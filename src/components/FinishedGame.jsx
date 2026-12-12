@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import Game from "./Game";
 import PeonLoader from "./PeonLoader";
 import PlayerPlaystyleCard from "./PlayerPlaystyleCard";
+import ReplayInsights from "./ReplayInsights";
 import { renderBlurbText } from "./MatchNote";
 import { preprocessPlayerScores } from "../lib/utils";
 import { cache } from "../lib/cache";
@@ -172,6 +173,8 @@ const FinishedGame = ({ data, compact = false, embed: embedProp = false, summary
               })()}
             </NoteFooter>
           )}
+
+          {!compact && !embed && <ReplayInsights matchId={data?.match?.id} mapId={metaData?.mapId} />}
 
           {/* Playstyle Section - only shown when replay exists for this match */}
           {!compact && !embed && gameProfiles && (
