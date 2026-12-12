@@ -2064,10 +2064,11 @@ export function setFirstHeroes(rows) {
 }
 
 /** Builds rows whose playstyle is not read yet, as replay ids after a cursor. */
+/** Replays with build rows after a cursor, for reclassifying every game when the playstyle rules change. */
 export function getReplayIdsNeedingPlaystyle(afterId, limit) {
   return db.prepare(`
     SELECT DISTINCT replay_id AS id FROM replay_player_builds
-    WHERE replay_id > ? AND playstyle IS NULL ORDER BY replay_id LIMIT ?
+    WHERE replay_id > ? ORDER BY replay_id LIMIT ?
   `).all(afterId, limit).map((r) => r.id);
 }
 

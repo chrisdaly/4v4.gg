@@ -1264,10 +1264,11 @@ async function backfillFirstHeroes() {
   }
 }
 
-// Path and stance per game for rows written before the playstyle column.
-// Reads click-log heads by replay id, a few replays at a time, like the
-// build-timing backfill.
-const PLAYSTYLE_DONE_FILE = join(dirname(config.DB_PATH), 'playstyle-backfill.done');
+// Path and stance for every game, rerun whenever the rules change (bump the
+// version in the done-file name). Reads click-log heads by replay id, a few
+// replays at a time, like the build-timing backfill.
+const PLAYSTYLE_RULES_VERSION = 2;
+const PLAYSTYLE_DONE_FILE = join(dirname(config.DB_PATH), `playstyle-backfill-v${PLAYSTYLE_RULES_VERSION}.done`);
 let playstyleBackfillRunning = false;
 async function backfillPlaystyles() {
   if (playstyleBackfillRunning || existsSync(PLAYSTYLE_DONE_FILE)) return;
