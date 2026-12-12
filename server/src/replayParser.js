@@ -130,6 +130,11 @@ export async function parseReplayBuffer(buffer) {
             const oid = fourCCToString(orderId)
               || (orderId.length === 4 ? ((orderId[3] << 24 | orderId[2] << 16 | orderId[1] << 8 | orderId[0]) >>> 0).toString(16) : null);
             if (oid) entry.oid = oid;
+            // Where buildings go: a tower or Protector by an enemy start is a rush, at home it is defence
+            if (action.id === 0x11 && BUILDINGS.has(oid) && Array.isArray(action.target)) {
+              entry.x = Math.round(action.target[0]);
+              entry.y = Math.round(action.target[1]);
+            }
             if (action.id === 0x11 && BUILDINGS.has(oid) && !firstBuild[cmd.playerId] && Array.isArray(action.target)) {
               firstBuild[cmd.playerId] = { x: Math.round(action.target[0]), y: Math.round(action.target[1]) };
             }

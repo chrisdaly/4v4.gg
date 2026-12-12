@@ -6,7 +6,7 @@ import config from './config.js';
 import { groupTransitionCounts } from './groupTransitions.js';
 import { PARSER_VERSION } from './replayParser.js';
 import { buildTimings, firstHeroId } from './buildTags.js';
-import { classifyGame } from './playstyleGame.js';
+import { classifyGame, spawnSides } from './playstyleGame.js';
 
 let db;
 
@@ -1969,16 +1969,36 @@ export function getReplayChat(replayId) {
   return db.prepare('SELECT * FROM replay_chat WHERE replay_id = ? ORDER BY time_ms ASC').all(replayId);
 }
 
-const playstyleJson = (race, seq) => {
-  const p = classifyGame(race, seq);
-  return p ? JSON.stringify(p) : '';
+const playstyleJson = (race, seq, ctx) => {
+  const p = classifyGame(race, seq, ctx);
+  if (!p) return '';
+  return JSON.stringify(ctx?.side ? { ...p, side: ctx.side } : p);
 };
 
-function saveBuildTimings(replayId, playerId, seq, units, heroes, spawn) {
+/**
+ * Each player's own start, the enemy starts and their side (inside or
+ * outside), from the start gold mines ({ playerId: { mx, my } }) and the
+ * teams in replay_players. Players with no start get no context, and
+ * classifyGame then ignores building positions.
+ */
+function startContexts(replayId, spawns) {
+  const teams = new Map(db.prepare('SELECT player_id, team_id FROM replay_players WHERE replay_id = ?').all(replayId).map((r) => [r.player_id, r.team_id]));
+  const starts = Object.entries(spawns)
+    .filter(([id, s]) => s?.mx != null && teams.has(Number(id)))
+    .map(([id, s]) => ({ id: Number(id), team: teams.get(Number(id)), xy: [s.mx, s.my] }));
+  const sides = spawnSides(starts);
+  const out = {};
+  for (const p of starts) {
+    out[p.id] = { home: p.xy, enemies: starts.filter((q) => q.team !== p.team).map((q) => q.xy), side: sides[p.id] };
+  }
+  return out;
+}
+
+function saveBuildTimings(replayId, playerId, seq, units, heroes, spawn, ctx) {
   const race = db.prepare('SELECT race FROM replay_players WHERE replay_id = ? AND player_id = ?').get(replayId, playerId)?.race;
   db.prepare(`
     INSERT OR REPLACE INTO replay_player_builds (replay_id, player_id, timings, units, first_hero, playstyle, spawn) VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(replayId, playerId, JSON.stringify(buildTimings(seq)), JSON.stringify(units || {}), firstHeroId(heroes) || '', playstyleJson(race, seq), spawn ? JSON.stringify(spawn) : null);
+  `).run(replayId, playerId, JSON.stringify(buildTimings(seq)), JSON.stringify(units || {}), firstHeroId(heroes) || '', playstyleJson(race, seq, ctx), spawn ? JSON.stringify(spawn) : null);
 }
 
 /** Replays at parser version 2+ (their click logs carry build orders) with no
@@ -2056,18 +2076,27 @@ export function fillPlaystyles(replayIds) {
   if (replayIds.length === 0) return 0;
   const marks = replayIds.map(() => '?').join(',');
   const heads = db.prepare(`
-    SELECT a.replay_id, a.player_id, rp.race,
+    SELECT a.replay_id, a.player_id, rp.race, b.spawn,
            substr(a.full_action_sequence, 1, ${SEQUENCE_HEAD_CHARS}) AS seq
     FROM replay_player_actions a
     LEFT JOIN replay_players rp ON rp.replay_id = a.replay_id AND rp.player_id = a.player_id
+    LEFT JOIN replay_player_builds b ON b.replay_id = a.replay_id AND b.player_id = a.player_id
     WHERE a.replay_id IN (${marks})
   `).all(...replayIds);
+  const spawns = {};
+  for (const h of heads) {
+    let sp = null;
+    try { sp = h.spawn ? JSON.parse(h.spawn) : null; } catch { /* unreadable spawn */ }
+    (spawns[h.replay_id] ||= {})[h.player_id] = sp;
+  }
+  const ctxs = {};
+  for (const id of Object.keys(spawns)) ctxs[id] = startContexts(Number(id), spawns[id]);
   const stmt = db.prepare('UPDATE replay_player_builds SET playstyle = ? WHERE replay_id = ? AND player_id = ?');
   db.transaction(() => {
     for (const h of heads) {
       let seq = null;
       try { seq = JSON.parse(sequenceHead(h.seq)); } catch { /* unreadable log */ }
-      stmt.run(playstyleJson(h.race, seq), h.replay_id, h.player_id);
+      stmt.run(playstyleJson(h.race, seq, ctxs[h.replay_id]?.[h.player_id]), h.replay_id, h.player_id);
     }
     // Rows with no click log at all: mark read so the backfill moves on
     db.prepare(`UPDATE replay_player_builds SET playstyle = '' WHERE playstyle IS NULL AND replay_id IN (${marks})`).run(...replayIds);
@@ -2113,6 +2142,7 @@ export function insertReplayPlayerActions(replayId, actions) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const tx = db.transaction(() => {
+    const ctxs = startContexts(replayId, Object.fromEntries(actions.map((a) => [a.playerId, a.spawn])));
     for (const a of actions) {
       stmt.run(
         replayId, a.playerId,
@@ -2129,7 +2159,7 @@ export function insertReplayPlayerActions(replayId, actions) {
         PARSER_VERSION
       );
       saveGroupTransitions(replayId, a.playerId, a.fullActionSequence);
-      saveBuildTimings(replayId, a.playerId, a.fullActionSequence, a.unitsSummary, a.heroes, a.spawn);
+      saveBuildTimings(replayId, a.playerId, a.fullActionSequence, a.unitsSummary, a.heroes, a.spawn, ctxs[a.playerId]);
     }
     stampReplayVersion(replayId);
   });

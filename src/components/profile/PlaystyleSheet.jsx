@@ -19,6 +19,33 @@ export function sheetHeadline(sheet) {
   return { text: `${cap(top.stance)} ${NOUN[top.path]}`, games: top.games };
 }
 
+const PATH_WORDS = { expand: "expand", tech: "tech", "1 base": "one base" };
+// A path takes at least this share of a side's games to be named in its clause
+const SIDE_PATH_SHARE = 0.3;
+
+/**
+ * How the player changes with their spawn: "One base or tech when outside",
+ * when a side with enough games mostly plays a different path from their
+ * overall habit. Null when spawns are unknown or nothing changes.
+ */
+export function sideClause(sheet) {
+  if (!sheet?.sides || !sheet.cells?.length) return null;
+  const overall = {};
+  for (const c of sheet.cells) overall[c.path] = (overall[c.path] || 0) + c.games;
+  const habit = Object.entries(overall).sort((a, b) => b[1] - a[1])[0][0];
+  for (const side of ["outside", "inside"]) {
+    const s = sheet.sides[side];
+    if (!s || s.games < SHEET_MIN_GAMES) continue;
+    const ranked = Object.entries(s.paths).sort((a, b) => b[1] - a[1]);
+    if (ranked[0][0] === habit) continue;
+    const named = ranked.filter(([path, n]) => path !== habit && n / s.games >= SIDE_PATH_SHARE);
+    if (named.length === 0) continue;
+    const words = named.map(([path]) => PATH_WORDS[path]).join(" or ");
+    return { side, text: `${cap(words)} when ${side}`, games: named.reduce((t, [, n]) => t + n, 0), of: s.games };
+  }
+  return null;
+}
+
 /** A map name from the replay's file name: "w3c_260615_Arathor_v1.2.w3x" -> "Arathor". */
 export function cleanMapName(raw) {
   if (!raw) return "";
@@ -68,6 +95,7 @@ function Quad({ sheet, size = 132 }) {
 export default function PlaystyleSheet({ sheet }) {
   if (!sheet || sheet.games < SHEET_MIN_GAMES) return null;
   const head = sheetHeadline(sheet);
+  const side = sideClause(sheet);
   const s = sheet.surprise;
   return (
     <span className="pss">
@@ -77,6 +105,12 @@ export default function PlaystyleSheet({ sheet }) {
           {head.text}
           {head.games != null && <span className="pss-of"> {head.games} of {sheet.games}</span>}
         </span>
+        {side && (
+          <span className="pss-side-clause" title={`${side.games} of ${side.of} games on the ${side.side} spawn`}>
+            {side.text}
+            <span className="pss-of"> {side.games} of {side.of}</span>
+          </span>
+        )}
         {s?.kind === "ap-rush" && (
           <span className="pss-surprise" title={`Hunter's Hall and Ancient Protectors early in ${s.games} of ${sheet.games} games`}>
             <span className="ps-label ps-label--row">Surprise</span>
