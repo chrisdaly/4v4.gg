@@ -669,6 +669,10 @@
 @keyframes wk-wait { 50% { outline-color: rgba(252, 219, 51, 0.35); } }
 .wk-say { margin: 0; font: italic var(--text-sm)/1.6 var(--font-body); color: var(--grey-light); max-width: 34ch; }
 
+/* one line under the cards, always present so nothing moves when it fills */
+.wk-hint { margin: 0; min-height: 24px; font: var(--text-sm) var(--font-mono); color: var(--grey-light); }
+.wk-hint.is-live { color: #fff; }
+.wk-hint strong { color: var(--gold); font-weight: 700; }
 .wk-foot { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
 .wk-nav {
   display: inline-flex;

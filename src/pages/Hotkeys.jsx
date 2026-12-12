@@ -116,7 +116,7 @@ function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unit
           onMouseEnter={() => onHot?.(label ? `${n}:${label.toUpperCase()}` : null)}
           onMouseLeave={() => onHot?.(null)}
           title={COMMON_SET.has(cell.id) ? `${cell.name}: shared, set it in General` : cellName(cmds, cell)}
-          onClick={() => onSelect({ card: n, key: cell.key, id: cell.id, state: cell.state })}
+          onClick={() => onSelect({ card: n, key: cell.key, id: cell.id, state: cell.state, name: cellName(cmds, cell) })}
           onDoubleClick={() => opens && onOpen(cell.id)}
           onDragStart={(e) => {
             e.dataTransfer.setData("text/x-hk", `${n}:${cell.key}`);
@@ -463,7 +463,7 @@ function CommonCard({ cmds, selected, onSelect, clash }) {
           type="button"
           className={`hk-btn${selected?.id === c.id ? " is-selected" : ""}${cmds.isChanged(c.id) ? " is-changed" : ""}`}
           title={clash.has(c.id) ? `${COMMON_NAMES[c.id]}: clashes on ${clash.get(c.id)}` : COMMON_NAMES[c.id] || c.id}
-          onClick={() => onSelect({ card: STANDARD, key: c.id, id: c.id, state: true })}
+          onClick={() => onSelect({ card: STANDARD, key: c.id, id: c.id, state: true, name: COMMON_NAMES[c.id] })}
         >
           <img src={iconUrl(c.id, STANDARD, commonOwner(c.id))} alt="" />
           {c.key && <span className={`hk-key${clash.has(c.id) ? " is-clash" : ""}`}>{c.key}</span>}
@@ -487,6 +487,7 @@ function Walk(p) {
   const nav = (st, dir) => st && (
     <button type="button" className={`wk-nav wk-${dir}`} onClick={() => goTo(st.id)}>
       {dir === "prev" && <span className="wk-arrow">&larr;</span>}
+      {st.back && <span className="hk-muted">Back to</span>}
       <img src={iconUrl(st.id === COMMON_STEP ? "cmdmove" : st.id)} alt="" />
       <span>{stopName(st.id)}</span>
       {dir === "next" && <span className="wk-arrow">&rarr;</span>}
@@ -563,6 +564,14 @@ function Walk(p) {
               </>
             )}
           </div>
+          <p className={`wk-hint${selected ? " is-live" : ""}`} aria-live="polite">
+            {selected ? (
+              <>Press a key for <strong>{selected.name || COMMON_NAMES[selected.id] || selected.id}</strong>
+                <span className="hk-muted"> &middot; Backspace resets &middot; Esc cancels</span></>
+            ) : (
+              <span className="hk-muted">Click a button, then press a key</span>
+            )}
+          </p>
           {selected && (
             <KeyCapture
               key={`${selected.unit || unitId}-${selected.card}-${selected.key}`}
@@ -598,6 +607,8 @@ export default function Hotkeys() {
   const [view, setView] = useState("walk");
   const [hotKey, setHotKey] = useState(null);
   const [visited, setVisited] = useState(() => new Set());
+  // the unit a shared command was clicked on, so General can lead back to it
+  const [cameFrom, setCameFrom] = useState(null);
 
   const hashUnit = location.hash.replace("#", "");
   const isCommon = hashUnit === COMMON_STEP;
@@ -625,6 +636,7 @@ export default function Hotkeys() {
     setSelected(null);
     setHotKey(null);
     setVisited((v) => (v.has(stopId) ? v : new Set(v).add(stopId)));
+    if (stopId !== COMMON_STEP) setCameFrom(null);
   }, [stopId]);
 
   const cmds = cmdsRef.current;
@@ -655,7 +667,8 @@ export default function Hotkeys() {
   // the walk runs General, Human, Orc, Undead, Night Elf, Neutral, end to end
   const order = RACES.map((r) => r.id);
   const raceAt = (i) => order[(i + order.length) % order.length];
-  const prev = pos > 0 ? steps[pos - 1] : { id: lastOf(raceAt(order.indexOf(race) - 1)) };
+  const back = isCommon && cameFrom ? { id: cameFrom, back: true } : null;
+  const prev = back || (pos > 0 ? steps[pos - 1] : { id: lastOf(raceAt(order.indexOf(race) - 1)) });
   const next = pos >= 0 && pos < steps.length - 1 ? steps[pos + 1] : { id: steps0(raceAt(order.indexOf(race) + 1)) };
   // a shared key clashes when some unit, of any race, has both buttons on one card;
   // the same pass notes which races have a clash anywhere, for the race tabs
@@ -700,7 +713,8 @@ export default function Hotkeys() {
     // a shared command belongs to the "Every unit" stop, not to this unit
     if (!isCommon && COMMON_SET.has(sel.id)) {
       goTo(COMMON_STEP);
-      setTimeout(() => setSelected({ card: STANDARD, key: sel.id, id: sel.id, state: true }), 0);
+      setCameFrom(stopId);
+      setTimeout(() => setSelected({ card: STANDARD, key: sel.id, id: sel.id, state: true, name: COMMON_NAMES[sel.id] }), 0);
       return;
     }
     setSelected(sel);
