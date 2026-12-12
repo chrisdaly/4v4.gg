@@ -195,7 +195,8 @@ html {
 }
 
 body {
-  overflow-x: hidden;
+  /* clip, not hidden: hidden makes body a scroll container, which breaks position: sticky everywhere */
+  overflow-x: clip;
 }
 
 .App-logo {
