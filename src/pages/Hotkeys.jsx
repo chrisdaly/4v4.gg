@@ -67,7 +67,7 @@ function cellName(cmds, cell) {
   return line ? line.map((r) => r.text).join("").replace(/\s*\(.*\)\s*$/, "") : cell.name;
 }
 
-function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unitId, hotKey, onHot }) {
+function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unitId, hotKey, onHot, onOpen }) {
   const [over, setOver] = useState(null);
   const byKey = new Map(lay.cells[n].map((c) => [c.key, c]));
   const rows = [];
@@ -92,6 +92,8 @@ function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unit
         continue;
       }
       const { key: label, passive } = buttonKey(cmds, cell, n);
+      // a button that trains, hires or builds a unit can take you to it
+      const opens = onOpen && data.units[cell.id] && cell.id !== unitId;
       const isSel = selected && selected.card === n && selected.key === cell.key && (selected.unit || unitId) === unitId;
       const clash = conflicts[n].has(cell.key) || conflicts[n].has(cell.id);
       rows.push(
@@ -113,6 +115,7 @@ function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unit
           onMouseLeave={() => onHot?.(null)}
           title={COMMON_SET.has(cell.id) ? `${cell.name}: shared by every unit` : cellName(cmds, cell)}
           onClick={() => onSelect({ card: n, key: cell.key, id: cell.id, state: cell.state })}
+          onDoubleClick={() => opens && onOpen(cell.id)}
           onDragStart={(e) => {
             e.dataTransfer.setData("text/x-hk", `${n}:${cell.key}`);
             e.dataTransfer.effectAllowed = "move";
@@ -120,6 +123,17 @@ function CommandCard({ n, lay, cmds, conflicts, selected, onSelect, onMove, unit
           {...dropProps}
         >
           <img src={iconUrl(cellIcon(cell), n, unitId)} alt="" draggable={false} />
+          {opens && (
+            <span
+              className="hk-open"
+              role="link"
+              aria-label={`Go to ${unitLabel(cell.id)}`}
+              title={`Go to ${unitLabel(cell.id)}`}
+              onClick={(e) => { e.stopPropagation(); onOpen(cell.id); }}
+            >
+              &#8599;
+            </span>
+          )}
           {label && (
             <span className={`hk-key${clash ? " is-clash" : ""}${passive ? " is-passive" : ""}`}>{label}</span>
           )}
@@ -492,6 +506,7 @@ function Walk(p) {
                       n={n}
                       {...{ lay, cmds, conflicts, selected, unitId, onMove }}
                       onSelect={(sel) => select({ ...sel, unit: unitId })}
+                      onOpen={goTo}
                       hotKey={hotKey}
                       onHot={setHotKey}
                     />
@@ -510,6 +525,7 @@ function Walk(p) {
                       unitId={f.id}
                       onMove={(n, from, to, x, y) => { moveButton(cmds, f.id, n, f.lay.grid, from, to, x, y); changed(); }}
                       onSelect={(sel) => select({ ...sel, unit: f.id })}
+                      onOpen={goTo}
                       hotKey={hotKey}
                       onHot={setHotKey}
                     />

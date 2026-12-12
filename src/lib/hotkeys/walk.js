@@ -81,7 +81,8 @@ function neutralSteps() {
     push(out, seen, data.units[b].name, b, [b, ...sells(b)], onMaps);
   }
   // shops sell items, not units: their cards are the buy keys
-  const shops = buildings.filter((x) => !isCamp(x) && x !== "ntav" && !sells(x).length && data.units[x].commands?.length);
+  // (the Marketplace's only button is its item-cycle, so it is left out)
+  const shops = buildings.filter((x) => !isCamp(x) && x !== "ntav" && x !== "nmrk" && !sells(x).length && data.units[x].commands?.length);
   if (shops.length) push(out, seen, "Shops", shops[0], shops, onMaps);
 
   const creepMaps = (id) => mapCount((m) => m.creeps?.includes(id));

@@ -693,3 +693,22 @@
 
 .hk-race { position: relative; }
 .hk-race-dot { position: absolute; top: 4px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--red); }
+
+/* jump to the unit a button trains or hires: shows on hover, or double-click */
+.hk-open {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  font: 700 13px/1 var(--font-mono);
+  color: #111;
+  background: var(--gold);
+  border-radius: 2px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.hk-btn:hover .hk-open, .hk-btn:focus-visible .hk-open, .hk-btn.is-selected .hk-open { opacity: 1; }
+@media (hover: none) { .hk-open { opacity: 0.85; } }
