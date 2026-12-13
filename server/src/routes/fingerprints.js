@@ -1673,8 +1673,13 @@ router.post('/upload', (req, res, next) => {
       rawParsed: JSON.stringify(parsed),
     });
 
-    // If a battleTag hint was provided, match it to the parsed player by name
+    // W3C replays carry the full battleTag as the player name ("Chainlink#21653").
+    // Trust it only on admin uploads: on the public route a doctored replay
+    // could attach someone else's games to a real account. Without a tag,
+    // identify can't find the player at all.
+    const isAdmin = !!process.env.ADMIN_API_KEY && req.headers['x-api-key'] === process.env.ADMIN_API_KEY;
     const playersWithTags = parsed.players.map(p => {
+      if (isAdmin && p.playerName.includes('#')) return { ...p, battleTag: p.playerName };
       if (hintBattleTag) {
         const hintName = hintBattleTag.split('#')[0].toLowerCase();
         if (p.playerName.toLowerCase() === hintName) return { ...p, battleTag: hintBattleTag };

@@ -1593,6 +1593,12 @@ export default function InvestigateTab() {
             return obj;
           });
         });
+        // Uploaded replays can exist without a battle_tag (the list endpoint
+        // falls back to player name), so a 404 here doesn't mean no replays.
+        fetch(`${RELAY_URL}/api/fingerprints/profile/${encodeURIComponent(battleTag)}/replays`)
+          .then(r => r.ok ? r.json() : null)
+          .then(d => { if (d?.replays) setPlayerReplayLists(prev => new Map([...prev, [battleTag, d.replays]])); })
+          .catch(() => {});
       }
     } catch (err) { console.error("Add player failed:", err); }
     setAddLoading(false);
