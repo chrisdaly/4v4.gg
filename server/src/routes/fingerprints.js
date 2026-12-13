@@ -67,7 +67,11 @@ import {
   getPairLabels,
   getWatchedPairs,
   pairLabelKey,
+  getPlayerSpans,
+  getChatSince,
+  getFreshPlayers,
 } from '../db.js';
+import { screenChat, buildNameIndex } from '../smurfScreen.js';
 import { groupTransitionCounts } from '../groupTransitions.js';
 import { buildChatIndex, chatEvidence } from '../chatStyle.js';
 import {
@@ -2363,9 +2367,9 @@ let suspectsAge = 0;
 let suspectsBuild = null; // Promise while a worker is running
 
 /** Runs one build ('suspects' or 'gallery') in buildWorker.js and returns its result. */
-function runInWorker(job) {
+function runInWorker(job, args = null) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('../buildWorker.js', import.meta.url), { workerData: { job } });
+    const worker = new Worker(new URL('../buildWorker.js', import.meta.url), { workerData: { job, args } });
     worker.once('message', msg => (msg.error ? reject(new Error(msg.error)) : resolve(msg.data)));
     worker.once('error', reject);
     worker.once('exit', code => reject(new Error(`${job} worker exited with code ${code}`)));
@@ -2469,6 +2473,151 @@ export function computeSuspectsSnapshot() {
     calibration: cal ? { mean: cal.mean, stddev: cal.stddev, scores: cal.scores } : null,
   };
 }
+
+// ── Smurf screen ────────────────────────────────────
+// Once a day: accounts that started (or came back after three months) in the
+// last two weeks, and accounts named in smurf talk in chat, each with its
+// closest accounts by playstyle. Chris works through it on the Smurfs page;
+// a verdict there is an ordinary pair label. Built in the worker, like the
+// suspects list, and kept on the volume so a restart serves the last one.
+const SCREEN_FILE = join(dirname(config.DB_PATH), 'smurf-screen.json');
+const SCREEN_WINDOW_DAYS = 14;
+const SCREEN_GAP_DAYS = 90;
+const SCREEN_MIN_GAMES = 5;
+const SCREEN_CHAT_HOURS = 36; // a day and a half, so nothing falls between runs
+const SCREEN_MAX_IMPORTS = 40; // accounts queued for replays per run
+let screenCache = null;
+let screenBuild = null;
+
+const dayIso = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * Builds the screen. Runs in the worker: parses every fingerprint and scores
+ * each screened account against the whole pool.
+ */
+export function computeScreenSnapshot() {
+  const now = Date.now();
+  const spans = getPlayerSpans(dayIso(now - 365 * 86400000));
+  const spanOf = new Map(spans.map(s => [s.battle_tag, s]));
+
+  const chat = screenChat(getChatSince(new Date(now - SCREEN_CHAT_HOURS * 3600000).toISOString()), buildNameIndex(spans));
+
+  const screened = new Map();
+  for (const r of getFreshPlayers(dayIso(now - SCREEN_WINDOW_DAYS * 86400000), SCREEN_GAP_DAYS)) {
+    if (r.games < SCREEN_MIN_GAMES) continue;
+    screened.set(r.battle_tag, {
+      tag: r.battle_tag, sources: [r.prev_date ? 'returning' : 'new'],
+      firstRecent: r.first_recent, prevDate: r.prev_date || null, maxMmr: r.max_mmr, games: r.games,
+    });
+  }
+  for (const thread of chat) {
+    for (const tag of thread.named) {
+      const e = screened.get(tag);
+      if (e) { if (!e.sources.includes('chat')) e.sources.push('chat'); continue; }
+      screened.set(tag, { tag, sources: ['chat'], firstRecent: null, prevDate: null, maxMmr: null, games: null });
+    }
+  }
+
+  const lookup = new Map(getParsedPlayers().map(p => [p.battleTag, p]));
+  const pool = getVerdictPool();
+  const poolEmb = pool.map(p => p.embedding);
+  const poolIndex = new Map(pool.map((p, i) => [p.battleTag, i]));
+  const reference = getVerdictReference();
+  const cal = getCalibration();
+
+  const accounts = [];
+  for (const acc of screened.values()) {
+    const me = lookup.get(acc.tag);
+    acc.replays = me?.replayCount || 0;
+    acc.race = me?.race ?? null;
+    acc.candidates = [];
+    if (!me || me.replayCount < MIN_VERDICT_REPLAYS) { accounts.push(acc); continue; }
+    const skip = poolIndex.has(acc.tag) ? new Set([poolIndex.get(acc.tag)]) : null;
+    const { scores, order } = scorePool(me.embedding, poolEmb, skip);
+    for (const i of order) {
+      if (acc.candidates.length >= 5) break;
+      const c = pool[i];
+      // In the same game means two people, however alike they play
+      if (getSharedReplayCount(acc.tag, c.battleTag) > 0) continue;
+      const r = rarity(standout(i, scores, poolEmb, skip), reference);
+      const span = spanOf.get(c.battleTag);
+      acc.candidates.push({
+        tag: c.battleTag, race: c.race, replays: c.replayCount,
+        similarity: r3(scores[i]),
+        percentile: cal ? scoreToPercentile(scores[i], cal) : null,
+        rarity: r, verdict: verdictFor(r),
+        firstPlayed: span?.first_date || null, lastPlayed: span?.last_date || null,
+      });
+    }
+    accounts.push(acc);
+  }
+
+  const usual = usualCountries([...new Set(accounts.flatMap(a => [a.tag, ...a.candidates.map(c => c.tag)]))]);
+  const rank = { confident: 2, possible: 1, no_match: 0 };
+  for (const a of accounts) {
+    a.connection = usual.get(a.tag) || null;
+    for (const c of a.candidates) c.connection = usual.get(c.tag) || null;
+    a.best = a.candidates[0] ? Math.max(...a.candidates.map(c => rank[c.verdict] || 0)) : -1;
+  }
+  // Strongest match first; accounts still waiting on replays last
+  accounts.sort((x, y) => (y.best - x.best) || ((x.candidates[0]?.rarity ?? 1) - (y.candidates[0]?.rarity ?? 1)) || ((y.maxMmr || 0) - (x.maxMmr || 0)));
+
+  return { builtAt: now, windowDays: SCREEN_WINDOW_DAYS, chatHours: SCREEN_CHAT_HOURS, accounts, chat };
+}
+
+function loadScreenFromDisk() {
+  try { screenCache = JSON.parse(readFileSync(SCREEN_FILE, 'utf8')); } catch { /* none yet */ }
+}
+
+/** Runs the screen in the worker, saves it, and queues replays for accounts short of them. */
+function runSmurfScreen() {
+  if (screenBuild) return screenBuild;
+  const t0 = Date.now();
+  screenBuild = runInWorker('screen').then(data => {
+    screenCache = data;
+    try { writeFileSync(SCREEN_FILE, JSON.stringify(data)); } catch (err) { console.warn('[Screen] could not save:', err.message); }
+    const short = data.accounts.filter(a => a.replays < MIN_VERDICT_REPLAYS).slice(0, SCREEN_MAX_IMPORTS);
+    for (const a of short) enqueueImport(a.tag);
+    console.log(`[Screen] ${data.accounts.length} accounts, ${data.chat.length} chat threads, ${short.length} queued for replays, in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    return data;
+  }).catch(err => {
+    console.error('[Screen] worker failed:', err.message);
+    return screenCache;
+  }).finally(() => { screenBuild = null; });
+  return screenBuild;
+}
+
+/** Daily at 05:00 UTC, the quietest hour on the ladder. */
+export function startSmurfScreen() {
+  loadScreenFromDisk();
+  let lastRun = screenCache ? dayIso(screenCache.builtAt) : '';
+  // None saved yet: build one once Litestream's post-restart snapshot is done
+  if (!screenCache) setTimeout(runSmurfScreen, 20 * 60 * 1000).unref?.();
+  setInterval(() => {
+    const now = new Date();
+    const today = dayIso(now.getTime());
+    if (now.getUTCHours() === 5 && today !== lastRun) { lastRun = today; runSmurfScreen(); }
+  }, 60 * 1000).unref?.();
+}
+
+// GET /api/fingerprints/screen - Admin: the daily smurf screen, with Chris's
+// labels applied per pair. Admin-only: it names accounts nobody has checked.
+router.get('/screen', requireApiKey, (req, res) => {
+  if (!screenCache) return res.json({ builtAt: null, accounts: [], chat: [] });
+  const labels = getPairLabels();
+  const accounts = screenCache.accounts.map(a => ({
+    ...a,
+    candidates: a.candidates.map(c => ({ ...c, label: labels.get(pairLabelKey(a.tag, c.tag)) || null })),
+  }));
+  res.json({ ...screenCache, accounts, running: !!screenBuild });
+});
+
+// POST /api/fingerprints/screen/run - Admin: build the screen now
+router.post('/screen/run', requireApiKey, (req, res) => {
+  const already = !!screenBuild;
+  runSmurfScreen();
+  res.json({ ok: true, already });
+});
 
 // POST /api/fingerprints/backfill-connection-countries - Record per-game
 // connection countries for indexed accounts that lack a history (admin).

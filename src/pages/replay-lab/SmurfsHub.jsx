@@ -6,12 +6,14 @@ import useAdmin from "../../lib/useAdmin";
 import SmurfsTab from "./SmurfsTab";
 import ValidationTab from "./ValidationTab";
 import WatchlistView from "./WatchlistView";
+import NewAccountsView from "./NewAccountsView";
 
 // Three jobs, one at a time: what we already know, what the scorer suggests,
 // and pairs known from outside the site. Kept in ?view= so a view can be linked.
 const VIEWS = [
   { key: "confirmed", label: "Confirmed", lead: "Accounts known to be the same player. These are the test cases every model is measured on." },
   { key: "watching", label: "Watching", lead: "Pairs you are keeping an eye on. The score is recomputed as replays come in; call each one once it is clear." },
+  { key: "screen", label: "New accounts", lead: "Built daily: accounts that started or came back in the last two weeks, and accounts named in smurf talk in chat, each with its five closest accounts by playstyle. Compare fingerprints opens them side by side; Same player moves a pair to Confirmed (private until you make it public).", admin: true },
   { key: "review", label: "To review", lead: "Pairs the scorer thinks play alike, closest first. Mark each one: Same player moves it to Confirmed, Watch moves it to Watching, Different players and Not sure take it out of the queue." },
   { key: "add", label: "Add a pair", lead: "A pair you know about from outside the site.", admin: true },
 ];
@@ -43,6 +45,7 @@ export default function SmurfsHub() {
       <Lead>{view.lead}</Lead>
       {view.key === "confirmed" && <ValidationTab part="list" />}
       {view.key === "watching" && <WatchlistView />}
+      {view.key === "screen" && <NewAccountsView />}
       {view.key === "review" && <SmurfsTab />}
       {view.key === "add" && <ValidationTab part="add" onAdded={() => go("confirmed")} />}
     </>

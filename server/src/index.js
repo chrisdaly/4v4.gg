@@ -12,7 +12,7 @@ import chatRoutes from './routes/chat.js';
 import adminRoutes from './routes/admin.js';
 import clipRoutes from './routes/clips.js';
 import replayRoutes from './routes/replays.js';
-import fingerprintRoutes, { warmCaches } from './routes/fingerprints.js';
+import fingerprintRoutes, { warmCaches, startSmurfScreen } from './routes/fingerprints.js';
 import blogRoutes from './routes/blog.js';
 import ogRoutes from './routes/og.js';
 import twitchRoutes from './routes/twitch.js';
@@ -88,6 +88,7 @@ startFeedbackScheduler();
 
 // Replay importer - drip-import replays from W3C ladder players
 startReplayImporter();
+startSmurfScreen();
 startGameAnnouncer();
 
 // Token monitor - warn + file GitHub issue before the weekly W3C JWT expires

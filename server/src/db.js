@@ -3107,3 +3107,25 @@ export function featureQuote(id) {
   })();
   return 1;
 }
+
+// ── Smurf screen ─────────────────────────────────────
+
+/**
+ * Every account seen on the ladder since a date, with its latest name and the
+ * first and last day it played in that window. One scan, for the daily smurf
+ * screen (name lookup for chat, and when each candidate stopped playing).
+ */
+export function getPlayerSpans(sinceDate) {
+  return db.prepare(`
+    SELECT battle_tag, MAX(name) AS name, MIN(date) AS first_date, MAX(date) AS last_date
+    FROM daily_player_stats WHERE date >= ? GROUP BY battle_tag
+  `).all(sinceDate);
+}
+
+/** Lobby chat since an ISO time, oldest first, for the daily smurf screen. */
+export function getChatSince(sinceIso) {
+  return db.prepare(`
+    SELECT id, battle_tag, user_name, message, sent_at FROM messages
+    WHERE sent_at >= ? AND deleted = 0 ORDER BY sent_at
+  `).all(sinceIso);
+}
