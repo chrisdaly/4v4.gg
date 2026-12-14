@@ -2523,8 +2523,8 @@ a.pb-country:hover {
 .pss--stack .pss-side { gap: var(--space-2); }
 .pss-quad {
   flex: none;
-  width: 132px;
-  height: 132px;
+  width: 200px;
+  height: 200px;
   overflow: visible;
 }
 .pss-frame { fill: rgba(var(--gold-muted-rgb), 0.04); stroke: var(--panel-border, rgba(255, 255, 255, 0.12)); }
@@ -2547,7 +2547,7 @@ a.pb-country:hover {
 /* Beside the map, heroes and army are icons only */
 .pbd--sheet .pbd-pair-name { display: none; }
 .pbd-strats { display: flex; flex-direction: column; gap: var(--space-3); }
-.pbd-strat { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: start; padding-top: var(--space-3); border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.pbd-strat { display: grid; grid-template-columns: 136px minmax(0, 1fr) auto; gap: var(--space-4); align-items: start; padding-top: var(--space-3); border-top: 1px solid rgba(255, 255, 255, 0.07); }
 .pbd-strat:first-child { padding-top: 0; border-top: 0; }
 .pbd-strat-heroes { display: inline-flex; gap: 3px; }
 .pbd .pbd-strat-heroes img, .pbd .pbd-strat-heroes .pbd-txt { width: 44px; height: 44px; border: 1px solid rgba(var(--gold-muted-rgb), 0.5); }
@@ -2561,17 +2561,17 @@ a.pb-country:hover {
 .pbd-strat-tier { font: var(--text-xxxs) var(--font-mono); padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(var(--gold-muted-rgb), 0.5); color: var(--gold); background: var(--gold-tint); }
 .pbd-strat[data-tier="pocket"] .pbd-strat-tier { color: #f08a6c; border-color: rgba(240, 138, 108, 0.5); background: rgba(240, 138, 108, 0.12); }
 .pbd-strat[data-tier="some"] .pbd-strat-tier { color: var(--grey-light); border-color: var(--grey-dark); background: none; }
-.pbd-strat-of { margin-left: auto; font: var(--text-xxs) var(--font-mono); color: var(--grey-light); }
+.pbd-strat-side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); min-width: 80px; }
+.pbd-strat-of { font: var(--text-sm) var(--font-mono); color: #fff; }
 .pbd-strat-units { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }
 .pbd-strat-unit { display: inline-grid; gap: 3px; width: 28px; }
 .pbd-strat-bar { height: 3px; border-radius: 2px; background: var(--gold); opacity: 0.8; }
 .pbd-strat-unit[data-rare] { opacity: 0.55; }
-.pbd-strat-maps { display: inline-flex; gap: var(--space-2); align-self: flex-start; margin-left: var(--space-2); padding-left: var(--space-3); border-left: 1px solid rgba(255, 255, 255, 0.08); }
+.pbd-strat-maps { display: inline-flex; gap: var(--space-2); }
 .pbd-strat-map { position: relative; display: inline-flex; font: var(--text-xxxs) var(--font-mono); color: var(--grey-light); }
 .pbd .pbd-strat-map img { width: 34px; height: 34px; border-radius: var(--radius-sm); border: 1px solid rgba(255, 255, 255, 0.15); object-fit: cover; }
-.pbd-strat-map-name { align-self: center; }
+.pbd-strat-map-name { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: var(--radius-sm); border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.04); color: var(--grey-light); }
 .pbd-strat-map-n { position: absolute; right: -4px; bottom: -4px; min-width: 15px; padding: 0 3px; border-radius: 8px; background: #0b0f1a; border: 1px solid rgba(255, 255, 255, 0.2); color: #f0ece2; text-align: center; line-height: 14px; }
-.pbd-strat-map:has(.pbd-strat-map-name) .pbd-strat-map-n { position: static; margin-left: 4px; border: 0; background: none; }
 .pbd-section .pbd .pbd-strat-unit { width: 36px; }
 
 /* Player gate: full-bleed splash screens. Searching (plain frame),
@@ -2702,8 +2702,8 @@ a.pb-country:hover {
 /* Strat lines in the Playstyle card: name, tier and games on top, then the
    heroes, army and maps of that strat in one strip */
 .pbd--compact .pbd-strat {
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas: "head head" "heroes units";
+  grid-template-columns: auto minmax(0, 1fr) 96px;
+  grid-template-areas: "head head side" "heroes units side";
   gap: var(--space-3) var(--space-4);
   align-items: end;
   padding-top: var(--space-4);
@@ -2717,6 +2717,8 @@ a.pb-country:hover {
   border-right: 1px solid rgba(255, 255, 255, 0.08);
 }
 .pbd--compact .pbd-strat-units { grid-area: units; }
+/* Share on the name's line, maps on the army's line, always at the right edge */
+.pbd--compact .pbd-strat-side { grid-area: side; align-self: stretch; justify-content: space-between; min-width: 0; }
 .pbd--compact .pbd-strat-name { font-size: var(--text-base); }
 .pbd--compact .pbd-strat-unit { width: 34px; }
 .pbd.pbd--compact .pbd-strat-unit img { width: 34px; height: 34px; }
@@ -2843,10 +2845,15 @@ a.spn-row:hover .spn-name { text-decoration: underline; }
 @media (max-width: 640px) {
   .pbd--compact .pbd-strat {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "head" "heroes" "units";
+    grid-template-areas: "head" "heroes" "units" "side";
   }
   .pbd--compact .pbd-strat-heroes {
     padding-right: 0;
     border-right: 0;
   }
+}
+@media (max-width: 600px) {
+  .pbd-strat { grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); }
+  .pbd-strat-side, .pbd--compact .pbd-strat-side { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; min-width: 0; }
+  .pss-quad { width: 168px; height: 168px; }
 }

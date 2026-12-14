@@ -95,9 +95,9 @@ describe('build tags', () => {
     expect(cast.tags.find((t) => t.key === 'casters')).toMatchObject({ armyShare: 38 });
   });
 
-  it('tags a Shredder habit, and an unpredictable opener spread', () => {
+  it('tags an unpredictable opener spread, and no Shredder habit', () => {
     const shred = buildTags({ units: [...times({ ngir: 1, hfoo: 8 }, 4), ...times({ hfoo: 8 }, 6)] });
-    expect(shred.tags.find((t) => t.key === 'shredder')).toMatchObject({ games: 4, of: 10 });
+    expect(shred.tags.map((t) => t.key)).not.toContain('shredder');
     const ids = ['Hamg', 'Hmkg', 'Hpal', 'Obla', 'Ofar', 'Ekee', 'Edem', 'Udea', 'Ulic', 'Udre'];
     const spread = buildTags({ openers: ids.flatMap((hero) => times({ hero, race: hero[0].toLowerCase() }, 2)) });
     expect(spread.tags.find((t) => t.key === 'unpredictable')).toMatchObject({ distinct: 10, topShare: 10 });

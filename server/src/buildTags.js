@@ -71,7 +71,6 @@ export const RULES = {
   fastAirGames: 0.5, // fast tech becomes "Fast air" when air units are in half the games
   expandBySec: 480,
   fastExpandSeen: 0.6, // or: expands in 60%+ of games with a median hall before 4:00
-  shredderGames: 0.4, // a Goblin Shredder in 40%+ of games (11% of regulars)
   unpredictableOpeners: 10, // 10+ different openers
   unpredictableTopShare: 0.25, // and none in more than a quarter of games
   chimaeraShare: 0.6,
@@ -238,10 +237,6 @@ export function buildTags({ timed = [], units = [], baseline = {}, openers = [],
     const airGames = armies.filter((a) => Object.keys(a.army).some((id) => AIR.has(id) || id === 'otbr')).length;
     if (fastTechTag && airGames / armies.length >= RULES.fastAirGames) {
       Object.assign(fastTechTag, { key: 'fast-air', label: 'Fast air' });
-    }
-    const shredders = units.filter((u) => u?.ngir > 0 && armyOf(u).total > 0).length;
-    if (shredders / armies.length >= RULES.shredderGames) {
-      tags.push({ key: 'shredder', kind: 'strat', label: 'Shredder', unit: 'ngir', games: shredders, of: armies.length });
     }
     const chim = armies.filter((a) => (a.army.echm || 0) / a.total >= RULES.chimaeraShare).length;
     if (chim / armies.length >= RULES.chimaeraGames) {

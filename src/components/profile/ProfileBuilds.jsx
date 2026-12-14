@@ -42,7 +42,6 @@ function tagText(t) {
   if (t.key === "base-raider") return { text: "Base raider", sub: `${t.games} of ${t.of} games`, title: "Raiders a quarter or more of the army" };
   if (t.key === "batmaster") return { text: "Batmaster", sub: `${t.games} of ${t.of} games`, title: "Batriders a quarter or more of the army" };
   if (t.key === "fast-air") return { text: "Fast air", sub: `Tier 2 ${mmss(t.value)}`, title: `Fast tech into flyers: Tier 2 before barracks in ${t.games} of ${t.of} games` };
-  if (t.key === "shredder") return { text: "Shredder", sub: `${t.games} of ${t.of} games`, title: "Goblin Shredder for wood: a macro habit that backs an expansion" };
   if (t.key === "unpredictable") return { text: "Unpredictable", sub: `${t.distinct} openers`, title: `No opener in more than ${t.topShare}% of games` };
   if (t.key === "casters") return { text: "Caster heavy", sub: `${t.armyShare}% of army`, title: "Priests, Sorceresses, Shamans, Druids, Necromancers and the like" };
   if (t.key === "fast-expand") return { text: "Fast expand", sub: mmss(t.value), title: `Expands before 4:00 in ${t.games} of ${t.of} games` };
@@ -139,7 +138,7 @@ function MapThumb({ name, games, of }) {
       {i < MAP_SUFFIXES.length ? (
         <img src={`/maps/${key}${MAP_SUFFIXES[i]}.png`} alt={label} onError={() => setI(i + 1)} />
       ) : (
-        <span className="pbd-strat-map-name">{name}</span>
+        <span className="pbd-strat-map-name">{name.split(" ").map((w) => w[0]).join("").slice(0, 3)}</span>
       )}
       <span className="pbd-strat-map-n">{games}</span>
     </span>
@@ -196,7 +195,6 @@ export function StratLines({ strats }) {
               <span className="pbd-strat-head">
                 <span className="pbd-strat-name">{stratName(st)}</span>
                 {st.tier && <span className="pbd-strat-tier">{TIER[st.tier]}</span>}
-                <span className="pbd-strat-of">{st.games} of {st.of}</span>
               </span>
               <span className="pbd-strat-units">
                 {st.units.map((u) => {
@@ -209,11 +207,13 @@ export function StratLines({ strats }) {
                     </span>
                   );
                 })}
-                {st.maps?.length > 0 && (
-                  <span className="pbd-strat-maps">
-                    {st.maps.map((m) => <MapThumb key={m.name} name={m.name} games={m.games} of={st.games} />)}
-                  </span>
-                )}
+              </span>
+            </span>
+            {/* Share and maps in a fixed column on the right, so every strat lines up */}
+            <span className="pbd-strat-side">
+              <span className="pbd-strat-of" title={`${st.games} of ${st.of} games`}>{pct(st.games, st.of)}</span>
+              <span className="pbd-strat-maps">
+                {(st.maps || []).map((m) => <MapThumb key={m.name} name={m.name} games={m.games} of={st.games} />)}
               </span>
             </span>
           </span>
@@ -243,7 +243,7 @@ export default function ProfileBuilds({ builds, compact = false, sheet = false }
   const units = builds.units.filter((u) => !sheet || !u.id.startsWith("n")).slice(0, compact ? 4 : 6);
   // The ways they play, each with its average army: shown in place of the single unit list
   const strats = builds.strats || [];
-  const tags = (builds.tags || []).filter((t) => !(sheet && SHEET_TAGS.has(t.key)) && !(strats.length > 0 && isArmyTag(t)));
+  const tags = (builds.tags || []).filter((t) => t.key !== "shredder" && !(sheet && SHEET_TAGS.has(t.key)) && !(strats.length > 0 && isArmyTag(t)));
   const timed = builds.timings?.games >= 3;
   // Expansions in the opening, from games with build timings: stored hall counts include late halls and rebuilt mains
   const expandShare = builds.timings?.games >= EXPAND_MIN_GAMES ? builds.timings.expandShare : null;

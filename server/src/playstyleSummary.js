@@ -115,7 +115,14 @@ const ranked = (items, n) => {
   for (const k of items) if (k) c.set(k, (c.get(k) || 0) + 1);
   return [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
 };
-const mapName = (raw) => (raw ? String(raw).replace(/^\d+_w3c_\d+_\d+_/, '').replace(/_.*$/, '').replace(/\.w3[mx]$/, '').replace(/([a-z])([A-Z])/g, '$1 $2') : null);
+// A map from its replay file name, across every format W3C has used:
+// "5024_w3c_260919_1153_EkrezemsMaze_v1.1", "w3c_s13_Sanctuary_LV", "w3c_WinterTownship", "5692_w3c_260915_0738_Xenisma.w3m"
+const mapName = (raw) => {
+  if (!raw) return null;
+  const parts = String(raw).split(/[\\/]/).pop().replace(/\.w3[mx]$/i, '').split('_')
+    .filter((p) => p && !/^\d+$/.test(p) && !/^(w3c|4v4)$/i.test(p) && !/^s\d+(\.\d+)*$/i.test(p) && !/^v\d/i.test(p));
+  return parts.length ? parts.join('').replace(/([a-z])([A-Z])/g, '$1 $2') : null;
+};
 
 /**
  * A player's strats: their games grouped by main unit (the race unit with the
