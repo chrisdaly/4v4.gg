@@ -26,7 +26,7 @@ const sumLv = (hs) => hs.reduce((a, h) => a + h.lv, 0);
 const teamGain = (st, tm) => Object.entries(st.heroes || {})
   .filter(([n]) => [...st.roster.present[tm], ...st.roster.missing.filter((m) => m.team === tm).map((m) => m.name)].includes(n))
   .reduce((a, [, h]) => a + sumLv(h.after) - sumLv(h.before), 0);
-const HOTKEY_ICON = { owyv: "btnwyvernrider", ospm: "btnspiritwalker", hmtt: "btnseigeengine" };
+const HOTKEY_ICON = { owyv: "btnwyvernrider", ospm: "btnspiritwalker", hmtt: "btnseigeengine", hrtt: "btnseigeenginewithmissles", esen: "btnhuntress", nfsh: "btnforesttrollshadowpriest" };
 const unitSrc = (id) => (HOTKEY_ICON[id] ? `/hotkeys/icons/${HOTKEY_ICON[id]}.webp` : `/units/${id}.png`);
 function UnitImg({ id, n, x, y, size = 40 }) {
   return (
@@ -358,9 +358,24 @@ export default function ReplayStory({ data, mapId }) {
             </defs>
             <image href={getMapImageUrl(mapId)} x="0" y="0" width={V} height={V} preserveAspectRatio="none"
               style={{ filter: "grayscale(0.85) brightness(0.42) contrast(1.15)" }} />
-            <rect x="0" y="0" width={V / 2} height={V} fill={TEAM_HEX[1]} fillOpacity="0.1" />
-            <rect x={V / 2} y="0" width={V / 2} height={V} fill={TEAM_HEX[2]} fillOpacity="0.1" />
-            <line x1={V / 2} x2={V / 2} y1="0" y2={V} stroke="#fff" strokeOpacity="0.15" strokeDasharray="6 8" />
+            {(() => {
+              // shade each team's half from where it actually spawned: maps split left/right or top/bottom, either way round
+              const mean = (t, k) => { const s = data.spawns.filter((p) => p.team === t); return s.reduce((a, p) => a + p[k], 0) / (s.length || 1); };
+              const dx = mean(2, "x") - mean(1, "x"), dy = mean(2, "y") - mean(1, "y");
+              const vertical = Math.abs(dx) >= Math.abs(dy);
+              const first = vertical ? (dx >= 0 ? 1 : 2) : (dy >= 0 ? 1 : 2);
+              const half = vertical ? { width: V / 2, height: V } : { width: V, height: V / 2 };
+              const at = vertical ? { x: V / 2, y: 0 } : { x: 0, y: V / 2 };
+              return (
+                <>
+                  <rect x="0" y="0" {...half} fill={TEAM_HEX[first]} fillOpacity="0.1" />
+                  <rect {...at} {...half} fill={TEAM_HEX[3 - first]} fillOpacity="0.1" />
+                  {vertical
+                    ? <line x1={V / 2} x2={V / 2} y1="0" y2={V} stroke="#fff" strokeOpacity="0.15" strokeDasharray="6 8" />
+                    : <line y1={V / 2} y2={V / 2} x1="0" x2={V} stroke="#fff" strokeOpacity="0.15" strokeDasharray="6 8" />}
+                </>
+              );
+            })()}
             {data.spawns.map((p) => {
               const right = p.x > 0.5;
               return (
