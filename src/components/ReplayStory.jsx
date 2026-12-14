@@ -27,6 +27,14 @@ const teamGain = (st, tm) => Object.entries(st.heroes || {})
   .filter(([n]) => [...st.roster.present[tm], ...st.roster.missing.filter((m) => m.team === tm).map((m) => m.name)].includes(n))
   .reduce((a, [, h]) => a + sumLv(h.after) - sumLv(h.before), 0);
 const HOTKEY_ICON = { owyv: "btnwyvernrider", ospm: "btnspiritwalker", hmtt: "btnseigeengine", hrtt: "btnseigeenginewithmissles", esen: "btnhuntress", nfsh: "btnforesttrollshadowpriest" };
+const ITEM_ICON = {
+  plcl: "btnlesserclaritypotion", hslv: "btnhealingsalve", rnec: "btnrodofnecromancy", sreg: "btnscrollofregenerationgreen",
+  shas: "btnscrollofhaste", skul: "btnsacrificialskull", bspd: "btnbootsofspeed", stwp: "btnscrolloftownportal",
+  stel: "btnstaffofteleportation", pman: "btnpotionbluesmall", dust: "btndustofappearance", cnob: "btncirclet",
+  phea: "btnpotiongreensmall", pnvl: "btnlesserinvulneralbility", spre: "btnstaffofpreservation", mcri: "btnmechanicalcritter",
+  shea: "btnscroll", tsct: "btnhumanwatchtower",
+};
+const itemSrc = (id) => (ITEM_ICON[id] ? `/hotkeys/icons/${ITEM_ICON[id]}.webp` : null);
 const unitSrc = (id) => (HOTKEY_ICON[id] ? `/hotkeys/icons/${HOTKEY_ICON[id]}.webp` : `/units/${id}.png`);
 function UnitImg({ id, n, x, y, size = 40 }) {
   return (
@@ -84,27 +92,62 @@ function Fighter({ st, n, team, away }) {
 }
 
 // fast-expansion count: one row per team, a chip per expansion (fast = before 4:00)
+// expansions on one shared clock, so the gap between teams reads at a glance
 function Race({ race }) {
+  const FAST = 240, W = 600, L = 92, R = 16;
+  const lo = Math.floor(Math.min(...race.map((e) => e.t)) / 30) * 30;
+  const hi = Math.max(Math.ceil(Math.max(...race.map((e) => e.t)) / 30) * 30, FAST);
+  const X = (t) => L + (t - lo) / (hi - lo || 1) * (W - L - R);
+  const rows = [1, 2].map((t) => {
+    // stagger labels that would overlap into a second line
+    const lv = [];
+    return race.filter((e) => e.team === t).sort((p, q) => p.t - q.t).map((e) => {
+      const x = X(e.t); let k = 0;
+      while (lv[k] !== undefined && x - lv[k] < 78) k++;
+      lv[k] = x;
+      return { ...e, x, k };
+    });
+  });
+  const depth = rows.map((r) => Math.max(0, ...r.map((e) => e.k)) + 1);
+  const H = (t) => 22 + depth[t - 1] * 18;
+  const top = { 1: 14, 2: 14 + H(1) + 10 };
+  const total = top[2] + H(2) + 22;
+  const ticks = [];
+  for (let t = lo; t <= hi; t += 30) ticks.push(t);
+  const first = [1, 2].map((t) => Math.min(...race.filter((e) => e.team === t).map((e) => e.t)));
   return (
     <RaceBox>
-      {[1, 2].map((t) => {
-        const es = race.filter((e) => e.team === t);
-        const fast = es.filter((e) => e.t < 240).length;
-        return (
-          <div key={t} className="row">
-            <span className="tm" style={{ color: TEAM_HEX[t] }}>{t === 1 ? "Blue" : "Red"}</span>
-            <span className="n" style={{ color: TEAM_HEX[t] }}>{fast}</span>
-            <span className="chips">
-              {es.map((e) => (
-                <span key={e.name} className={e.t < 240 ? "chip" : "chip slow"} style={{ borderColor: TEAM_HEX[t] }}>
-                  <i style={{ borderBottomColor: TEAM_HEX[t] }} />{e.name} <em>{mmss(e.t)}</em>
-                </span>
+      <svg viewBox={`0 0 ${W} ${total}`} width="100%" role="img" aria-label="Expansion timings by team">
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={X(t)} x2={X(t)} y1="0" y2={total - 18} stroke="#fff" strokeOpacity={t === FAST ? 0.45 : 0.1} strokeDasharray={t === FAST ? "4 4" : undefined} />
+            <text x={X(t)} y={total - 4} textAnchor="middle" fill="#aaa" fontSize="13" fontFamily="var(--font-mono)">{mmss(t)}</text>
+          </g>
+        ))}
+        {[1, 2].map((t) => {
+          const y = top[t] + 22 + (depth[t - 1] - 1) * 18;
+          const fast = rows[t - 1].filter((e) => e.t < FAST).length;
+          return (
+            <g key={t}>
+              <text x="0" y={y} fill={TEAM_HEX[t]} fontSize="12" fontFamily="var(--font-mono)" letterSpacing="1.2">{t === 1 ? "BLUE" : "RED"}</text>
+              <text x="46" y={y + 2} fill={TEAM_HEX[t]} fontSize="26" fontWeight="700" fontFamily="var(--font-mono)">{fast}</text>
+              <line x1={L} x2={W - R} y1={y} y2={y} stroke={TEAM_HEX[t]} strokeOpacity="0.35" />
+              {Number.isFinite(first[t - 1]) && Number.isFinite(first[2 - t]) && first[t - 1] > first[2 - t] && (
+                <line x1={X(first[2 - t])} x2={X(first[t - 1])} y1={y} y2={y} stroke={TEAM_HEX[t]} strokeWidth="5" strokeOpacity="0.35" />
+              )}
+              {rows[t - 1].map((e) => (
+                <g key={`${e.name}-${e.t}`} opacity={e.t < FAST ? 1 : 0.5}>
+                  <title>{`${e.name} ${mmss(e.t)}`}</title>
+                  <path d={`M${e.x - 7},${y + 6} L${e.x},${y - 6} L${e.x + 7},${y + 6} Z`} fill={TEAM_HEX[t]} />
+                  <line x1={e.x} x2={e.x} y1={y - 8} y2={y - 14 - e.k * 18} stroke={TEAM_HEX[t]} strokeOpacity="0.5" />
+                  <text x={e.x} y={y - 16 - e.k * 18} textAnchor="middle" fill="#fcdb33" fontSize="16" fontFamily="var(--font-display)">{e.name}</text>
+                </g>
               ))}
-            </span>
-          </div>
-        );
-      })}
-      <span className="foot">fast expansions, before 4:00</span>
+            </g>
+          );
+        })}
+      </svg>
+      <span className="foot">town hall orders on one clock; dashed line = 4:00, fast-expansion cutoff; shaded bar = how far behind the other team&apos;s first expansion</span>
     </RaceBox>
   );
 }
@@ -174,6 +217,16 @@ export default function ReplayStory({ data, mapId }) {
             <line x1={hx} y1={hy} x2={ex} y2={ey} stroke={TEAM_HEX[r.team]} strokeWidth="4" strokeOpacity="0.8"
               strokeDasharray={r.harass ? "12 8" : undefined} markerEnd={`url(#arrow-${r.team})`} />
             {!ghost && r.icon && <HeroImg icon={r.icon} x={cx - 22} y={cy - 22} size={44} stroke={TEAM_HEX[r.team]} />}
+            {!ghost && (r.items || []).filter((it) => itemSrc(it.id)).map((it, k, a) => {
+              // under the hero, or above it when the bottom of the visible map would cut them off
+              const iy = cy + 60 > vy + vh ? cy - 56 : cy + 26;
+              const ix = Math.min(Math.max(cx - a.length * 15, 4), V - a.length * 30 - 4) + k * 30;
+              return (
+                <g key={it.id}><title>{`${r.name} bought ${it.name}`}</title>
+                  <image href={itemSrc(it.id)} x={ix} y={iy} width="28" height="28" />
+                  <rect x={ix} y={iy} width="28" height="28" fill="none" stroke={TEAM_HEX[r.team]} strokeWidth="1.5" /></g>
+              );
+            })}
           </g>
         );
       });
@@ -415,6 +468,20 @@ export default function ReplayStory({ data, mapId }) {
             <StepTime>{st.kind === "openings" ? "0:00 - 7:00" : st.kind === "spawns" ? "0:00" : st.kind === "why" ? `end ${mmss(st.t0)}` : `${mmss(st.t0)} - ${mmss(st.t1)}`}</StepTime>
             <StepTitle>{st.title}</StepTitle>
             <StepText>{st.text}</StepText>
+            {st.kind === "openings" && st.openings?.some((r) => r.items?.length) && (
+              <Bought>
+                {st.openings.filter((r) => r.items?.length).map((r) => (
+                  <div key={r.name} style={{ borderLeftColor: TEAM_HEX[r.team] }}>
+                    <span className="nm">{r.name}</span><span className="lbl">bought before harassing</span>
+                    {r.items.map((it) => (
+                      <span key={it.id} className="it" title={it.name}>
+                        {itemSrc(it.id) && <img src={itemSrc(it.id)} alt="" />}{it.name}{it.n > 1 ? ` x${it.n}` : ""}
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </Bought>
+            )}
             {st.race && <Race race={st.race} />}
             {st.list && (
               <Chips>
@@ -657,6 +724,14 @@ const RaceBox = styled.div`
   .chip i { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 7px solid; }
   .chip em { font: var(--text-xxs) var(--font-mono); font-style: normal; color: #ccc; }
   .foot { font: var(--text-xxs) var(--font-mono); color: var(--grey-light); }
+`;
+const Bought = styled.div`
+  display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-3);
+  > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border-left: 2px solid; padding-left: 8px; }
+  .nm { font-family: var(--font-display); color: var(--gold); }
+  .lbl { font: var(--text-xxs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--grey-light); }
+  .it { display: inline-flex; align-items: center; gap: 6px; font: var(--text-xs) var(--font-body); color: #ddd; }
+  .it img { width: 28px; height: 28px; border: 1px solid #777; border-radius: 2px; }
 `;
 const HeroList = styled.div`
   display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-3);

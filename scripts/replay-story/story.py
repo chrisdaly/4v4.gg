@@ -264,7 +264,9 @@ txt = "Standard openings: everyone creeped their own expansion camp or a green c
 if odd:
     parts = []
     for r in odd:
-        buys = sorted({e['name'] for p in mk['players'] if p['name'] == r['name'] for e in p['events'] if e['k'] == 'item' and e['ms'] / 1000 < r['harass']['first']})
+        bought = [e for p in mk['players'] if p['name'] == r['name'] for e in p['events'] if e['k'] == 'item' and e['ms'] / 1000 < r['harass']['first']]
+        buys = sorted({e['name'] for e in bought})
+        r['items'] = [{'id': i, 'name': n, 'n': sum(1 for e in bought if e['id'] == i)} for i, n in dict.fromkeys((e['id'], e['name']) for e in bought)]
         parts.append(f"{r['name']}, whose {r['hero']} " + (f"bought {join([b.lower() for b in buys])} and " if buys else '') +
                      f"went straight to harass {r['harass']['target']} at {mm(r['harass']['first'])}" + (f" (level 3 only at {mm(r['lv3'])})" if r['lv3'] else ''))
     txt += ", except " + '; '.join(parts)

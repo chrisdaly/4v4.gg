@@ -262,7 +262,8 @@ export default function ReplayInsights({ matchId, mapId }) {
               <PanelTitle>The game on the map</PanelTitle>
               <PanelNote>Scroll to play it</PanelNote>
             </PanelHead>
-            <ReplayStory data={data} mapId={mapId} />
+            {/* ?story=llm previews the LLM-written version when the fixture has one */}
+            <ReplayStory data={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("story") === "llm" && data.storyLlm ? { ...data, story: data.storyLlm } : data} mapId={mapId} />
           </Panel>
         )}
         <TechTimeline data={data} />
