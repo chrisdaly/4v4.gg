@@ -140,63 +140,64 @@ function LameBars({ lame }) {
     </BarsBox>
   );
 }
-// the Key moments chart folded into the story: spend lead per minute, fights shaded, this step's time lit
+// who was ahead, minute by minute, as two small charts on one time axis: strength (hero levels, exact) on top,
+// income (gold + wood spent) below. Blue fills above each zero line, Red below. This step's time is left bright
+// and the rest dimmed; fights are ticks on the axis.
 function LeadStrip({ data, st }) {
-  const W = 600, H = 84, L = 8, R = 8, zero = 42;
-  const hl = data.heroLead || [];
-  const hMax = Math.max(...hl.map(Math.abs), 3);
-  const YH = (v) => zero - (v / hMax) * 34;
-  const hline = hl.length ? `M${hl.map((v, i) => `${(L + (i / (data.durationSec / 60)) * (W - L - R)).toFixed(1)},${YH(v).toFixed(1)}`).join(" L")}` : null;
+  const W = 600, L = 92, R = 44, rowH = 44, gap = 10, axis = 16;
   const dur = data.durationSec / 60;
   const X = (m) => L + (m / dur) * (W - L - R);
-  const maxAbs = Math.max(...data.lead.map(Math.abs), 1000);
-  const Y = (v) => zero - (v / maxAbs) * 34;
-  const pts = data.lead.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`);
-  const line = `M${pts.join(" L")}`;
-  const area = `${line} L${X(data.lead.length - 1).toFixed(1)},${zero} L${L},${zero} Z`;
-  const whole = st.kind === "board" || st.kind === "spawns";
-  const a = whole ? 0 : (st.span ? st.span[0] : st.t0) / 60, b = whole ? dur : Math.max((st.span ? st.span[1] : st.t1) / 60, a + 0.4);
+  const rows = [
+    { key: "h", label: "Strength", sub: "hero levels", vals: data.heroLead || [], fmt: (v) => `${v > 0 ? "+" : ""}${v} lv` },
+    { key: "s", label: "Income", sub: "gold + wood spent", vals: data.lead || [], fmt: (v) => `${v > 0 ? "+" : ""}${(v / 1000).toFixed(1)}k` },
+  ].filter((r) => r.vals.length);
+  const H = rows.length * (rowH + gap) + axis;
+  const whole = ["board", "spawns", "summary"].includes(st.kind);
+  const a = (st.span ? st.span[0] : st.t0) / 60, b = Math.max((st.span ? st.span[1] : st.t1) / 60, a + 0.4);
   return (
     <LeadBox>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Hero level lead and spend lead per minute">
-        <defs>
-          <clipPath id="ls-up"><rect x="0" y="0" width={W} height={zero} /></clipPath>
-          <clipPath id="ls-dn"><rect x="0" y={zero} width={W} height={H} /></clipPath>
-        </defs>
-        {data.fights.map((f) => <rect key={f.min} x={X(f.min - 1)} y="6" width={X(f.min) - X(f.min - 1)} height={H - 12} fill="#fcdb33" fillOpacity="0.07" />)}
-        <path d={area} fill={TEAM_HEX[1]} fillOpacity="0.35" clipPath="url(#ls-up)" />
-        <path d={area} fill={TEAM_HEX[2]} fillOpacity="0.35" clipPath="url(#ls-dn)" />
-        <line x1={L} x2={W - R} y1={zero} y2={zero} stroke="#fff" strokeOpacity="0.2" />
-        <path d={line} fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="1.5" strokeDasharray="4 3" />
-        {hline && <path d={hline} fill="none" stroke="#fcdb33" strokeWidth="2.5" />}
-        <rect x={X(a)} y="2" width={Math.max(3, X(b) - X(a))} height={H - 4} fill="#fcdb33" fillOpacity="0.16" stroke="#fcdb33" strokeOpacity="0.7" />
-        <text x={L + 2} y="13" fill={TEAM_HEX[1]} fontSize="11" fontFamily="var(--font-mono)">BLUE AHEAD</text>
-        <text x={L + 2} y={H - 4} fill={TEAM_HEX[2]} fontSize="11" fontFamily="var(--font-mono)">RED AHEAD</text>
-
+        {rows.map((r, k) => {
+          const top = k * (rowH + gap), zero = top + rowH / 2;
+          const mx = Math.max(...r.vals.map(Math.abs), r.key === "h" ? 3 : 1000);
+          const Y = (v) => zero - (v / mx) * (rowH / 2 - 2);
+          const pts = r.vals.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`);
+          const line = `M${pts.join(" L")}`;
+          const area = `${line} L${X(r.vals.length - 1).toFixed(1)},${zero} L${X(0)},${zero} Z`;
+          const last = r.vals[r.vals.length - 1];
+          return (
+            <g key={r.key}>
+              <clipPath id={`ls-${r.key}-up`}><rect x="0" y={top} width={W} height={rowH / 2} /></clipPath>
+              <clipPath id={`ls-${r.key}-dn`}><rect x="0" y={zero} width={W} height={rowH / 2} /></clipPath>
+              <text x="0" y={top + 16} fill="#eee" fontSize="13" fontFamily="var(--font-display)">{r.label}</text>
+              <text x="0" y={top + 30} fill="#999" fontSize="10" fontFamily="var(--font-mono)">{r.sub}</text>
+              <path d={area} fill={TEAM_HEX[1]} fillOpacity="0.55" clipPath={`url(#ls-${r.key}-up)`} />
+              <path d={area} fill={TEAM_HEX[2]} fillOpacity="0.55" clipPath={`url(#ls-${r.key}-dn)`} />
+              <line x1={L} x2={W - R} y1={zero} y2={zero} stroke="#fff" strokeOpacity="0.25" />
+              <path d={line} fill="none" stroke="#fff" strokeOpacity="0.85" strokeWidth="1.2" />
+              <text x={W - R + 4} y={zero + 4} fill={last >= 0 ? TEAM_HEX[1] : TEAM_HEX[2]} fontSize="11" fontWeight="700" fontFamily="var(--font-mono)">{r.fmt(last)}</text>
+            </g>
+          );
+        })}
+        {!whole && (
+          <>
+            <rect x={L} y="0" width={Math.max(0, X(a) - L)} height={H - axis} fill="#0b0a08" fillOpacity="0.6" />
+            <rect x={X(b)} y="0" width={Math.max(0, W - R - X(b))} height={H - axis} fill="#0b0a08" fillOpacity="0.6" />
+            <rect x={X(a)} y="0" width={Math.max(3, X(b) - X(a))} height={H - axis} fill="none" stroke="#fff" strokeOpacity="0.7" />
+          </>
+        )}
+        {data.fights.map((f) => <rect key={f.min} x={X(f.min - 1)} y={H - axis} width={Math.max(2, X(f.min) - X(f.min - 1))} height="4" fill="#fcdb33" />)}
         {Array.from({ length: Math.floor(dur / 5) + 1 }, (_, i) => i * 5).map((m) => (
-          <g key={m}>
-            <line x1={X(m)} x2={X(m)} y1={H - 14} y2={H - 10} stroke="#888" />
-            <text x={X(m)} y={H} textAnchor="middle" fill="#888" fontSize="10" fontFamily="var(--font-mono)">{m}:00</text>
-          </g>
+          <text key={m} x={X(m)} y={H - 1} textAnchor="middle" fill="#888" fontSize="10" fontFamily="var(--font-mono)">{m}:00</text>
         ))}
       </svg>
-      <span className="lg">
-        <i className="h" /> strength: hero levels <i className="s" /> income: gold + wood spent (shaded) <i className="f" /> fights <i className="n" /> this step
-      </span>
-      <span className="lg note">No army line: replays record orders, not deaths, so the army alive at any minute is unknown.</span>
+      <span className="lg">Blue above each line, Red below. Outlined = this step. Gold ticks = fights. No army chart: replays record orders, not deaths, so the army alive at any minute is unknown.</span>
     </LeadBox>
   );
 }
 const LeadBox = styled.div`
   margin-top: var(--space-2);
-  .lg { display: flex; gap: 6px; align-items: center; font: var(--text-xxxs) var(--font-mono); color: var(--grey-light); }
-  .lg i { display: inline-block; width: 12px; height: 10px; margin-left: 6px; }
-  .lg { flex-wrap: wrap; }
-  .lg .h { height: 3px; background: #fcdb33; }
-  .lg .s { height: 0; border-top: 2px dashed #fff; opacity: 0.6; }
-  .lg.note { margin-top: 2px; opacity: 0.8; }
-  .lg .f { background: rgba(252, 219, 51, 0.15); }
-  .lg .n { border: 1px solid #fcdb33; background: rgba(252, 219, 51, 0.25); }
+  .lg { display: block; font: var(--text-xxxs) var(--font-mono); color: var(--grey-light); margin-top: 2px; }
 `;
 const data_won = (board, t) => board.some((p) => p.team === t && p.won);
 // the page's own scoreboard, shrunk to fit the pinned column; rows the step isn't about are dimmed
