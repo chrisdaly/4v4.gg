@@ -34,7 +34,7 @@ def pos(n, i):
     return q or [sp[n]['x'], sp[n]['y']]
 
 # lanes: pair each team's spawns into the two closest pairs, then match each ally pair to the nearest enemy pair.
-# The lane is named by where its line sits: top/bottom when the teams face west-east, west/east when they face north-south.
+# The lane is named by where its line sits: top/bottom when the teams face left-right, left/right when they face top-bottom.
 from itertools import combinations
 def pairs(t):
     ps = [s for s in sp.values() if s['team'] == t]
@@ -51,10 +51,10 @@ if len(P1) == 2 and len(P2) == 2:
 LANE_PAIRS = list(zip(P1, P2))
 cm = [((mid(a)[0] + mid(b)[0]) / 2, (mid(a)[1] + mid(b)[1]) / 2) for a, b in LANE_PAIRS]
 if len(cm) == 2 and abs(cm[0][1] - cm[1][1]) >= abs(cm[0][0] - cm[1][0]): LN = ['top', 'bottom'] if cm[0][1] < cm[1][1] else ['bottom', 'top']
-elif len(cm) == 2: LN = ['west', 'east'] if cm[0][0] < cm[1][0] else ['east', 'west']
+elif len(cm) == 2: LN = ['left', 'right'] if cm[0][0] < cm[1][0] else ['right', 'left']
 else: LN = ['main'] * len(cm)
 LANES = {}
-for ln, (a, b) in sorted(zip(LN, LANE_PAIRS), key=lambda z: ['top', 'west', 'bottom', 'east', 'main'].index(z[0])):
+for ln, (a, b) in sorted(zip(LN, LANE_PAIRS), key=lambda z: ['top', 'left', 'bottom', 'right', 'main'].index(z[0])):
     LANES[ln] = [p['name'] for p in a] + [p['name'] for p in b]
 lane = {n: ln for ln, ns in LANES.items() for n in ns}
 LANE_TXT = ' '.join(f"{ln.capitalize()} lane: {join(ns[:len(ns) // 2])} against {join(ns[len(ns) // 2:])}." for ln, ns in LANES.items())
@@ -117,7 +117,7 @@ def place(q, n=None, t=0):
     if e and e['t'] > t + 15: return f"the mine {e['name']} took at {mm(e['t'])}"
     if e: return f"{e['name']}'s {ordinal(e)}"
     v = 'top' if q[1] < 0.36 else 'bottom' if q[1] > 0.64 else ''
-    h = 'west' if q[0] < 0.36 else 'east' if q[0] > 0.64 else 'middle'
+    h = 'left' if q[0] < 0.36 else 'right' if q[0] > 0.64 else 'middle'  # left/right and top/bottom as on the minimap
     return 'the centre' if not v and h == 'middle' else f"{v} {h}".strip()
 
 # fights, grouped, with rosters
@@ -862,12 +862,13 @@ if hst:
                 if held: bits.append(f"while {rn} lamed, lane partner {mate} held the lane alone and " + join(held))
         rows_t = [r for r in hst['heroRows'] if r['team'] == t and r['army']]
         main_u = Counter(u['id'] for r in rows_t for u in r['army'][:2])
-        shared = [i for i, c in main_u.items() if c >= 2]
+        BASIC = {'hfoo', 'hrif', 'ogru', 'ohun', 'otbk', 'ugho', 'ucry', 'earc', 'esen', 'edry'}
+        shared = [i for i, c in main_u.items() if c >= 2 and i not in BASIC]
         for i in shared:
             who_ = [r['name'] for r in rows_t if any(u['id'] == i for u in r['army'][:2])]
             un = next(u['unit'] for r in rows_t for u in r['army'] if u['id'] == i)
             bits.append(f"{join(who_)} {every(len(who_))} built {plural(2, un)}, so their armies overlapped")
-        if not shared and len(rows_t) >= 3: bits.append("no two players built the same main unit")
+        if not shared and len(rows_t) >= 3: bits.append("no two players doubled up on the same specialist unit")
         # same hero twice on one side: auras don't stack and the two compete for the same items and role
         hc = Counter(h['hero'] for r in hst['heroRows'] if r['team'] == t for h in r['heroes'][:1])
         for h_, c in hc.items():

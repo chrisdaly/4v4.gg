@@ -43,7 +43,7 @@ const ULT_ICON = {
   AOvd: "btnbigbadvoodoospell", AUan: "btnanimatedead", AUdd: "btndeathanddecay", AUin: "btninfernal", AUls: "btnlocustswarm",
   AEme: "btnmetamorphosis", AEtq: "btntranquility", AEsf: "btnstarfall", ANdo: "btndoom",
 };
-const itemSrc = (id) => (ITEM_ICON[id] ? `/hotkeys/icons/${ITEM_ICON[id]}.webp` : null);
+const itemSrc = (id) => (ITEM_ICON[id] ? `/hotkeys/icons/${ITEM_ICON[id]}.jpg` : null);
 // a sold item: its icon, reddened and crossed out
 function SoldIcon({ id, t }) {
   return (
@@ -170,7 +170,7 @@ function LeadStrip({ data, st }) {
             <g key={r.key}>
               <clipPath id={`ls-${r.key}-up`}><rect x="0" y={top} width={W} height={rowH / 2} /></clipPath>
               <clipPath id={`ls-${r.key}-dn`}><rect x="0" y={zero} width={W} height={rowH / 2} /></clipPath>
-              <image href={`/hotkeys/icons/${r.icon}.webp`} x="0" y={top + 6} width="28" height="28" />
+              <image href={`/hotkeys/icons/${r.icon}.jpg`} x="0" y={top + 6} width="28" height="28" />
               <text x="34" y={top + 18} fill="#eee" fontSize="13" fontFamily="var(--font-display)">{r.label}</text>
               <text x="34" y={top + 31} fill="#999" fontSize="10" fontFamily="var(--font-mono)">{r.sub}</text>
               <path d={area} fill={TEAM_HEX[1]} fillOpacity="0.55" clipPath={`url(#ls-${r.key}-up)`} />
@@ -308,7 +308,7 @@ function ItemIcon({ it }) {
     </span>
   );
 }
-const unitSrc = (id) => (HOTKEY_ICON[id] ? `/hotkeys/icons/${HOTKEY_ICON[id]}.webp` : `/units/${id}.png`);
+const unitSrc = (id) => (HOTKEY_ICON[id] ? `/hotkeys/icons/${HOTKEY_ICON[id]}.jpg` : `/units/${id}.png`);
 function UnitImg({ id, n, x, y, size = 40 }) {
   return (
     <g>
@@ -384,7 +384,8 @@ function Race({ race, cut = 240 }) {
   const depth = rows.map((r) => Math.max(0, ...r.map((e) => e.k)) + 1);
   const LH = race.some((e) => e.tag) ? 32 : 18;
   const H = (t) => 22 + depth[t - 1] * LH;
-  const top = { 1: 14, 2: 14 + H(1) + 10 };
+  const pad = race.some((e) => e.tag) ? 28 : 14; // tagged labels stand taller: room so the top row isn't clipped
+  const top = { 1: pad, 2: pad + H(1) + 10 };
   const total = top[2] + H(2) + 22;
   const ticks = [];
   for (let t = lo; t <= hi; t += step) ticks.push(t);
@@ -994,7 +995,7 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
                 <GroupHead>Ultimates</GroupHead>
                 {st.ults.map((u) => (
                   <span key={`${u.name}-${u.code}-${u.t}`} style={{ borderLeftColor: TEAM_HEX[u.team] }}>
-                    <img src={`/hotkeys/icons/${ULT_ICON[u.code]}.webp`} alt="" />
+                    <img src={`/hotkeys/icons/${ULT_ICON[u.code]}.jpg`} alt="" />
                     <b>{u.name}</b> {u.ult} <em>{mmss(u.t)}</em>
                   </span>
                 ))}
