@@ -1,6 +1,6 @@
 // Rewrite one game's story with an LLM, from facts the rule pipeline already computed.
 // The code does all the counting; the model only chooses emphasis and wording.
-//   ANTHROPIC_API_KEY=... node llm_story.mjs <matchId> [model]
+//   ANTHROPIC_API_KEY=... node llm_story.mjs <matchId> [model]   (DRY=1 to print the prompt only)
 // Writes data.storyLlm into the fixture; the page shows it with ?story=llm.
 import { readFileSync, writeFileSync } from 'fs';
 import { createRequire } from 'module';
@@ -34,9 +34,23 @@ const facts = {
   openings: step('openings').map((s) => s.text),
   expansions: ins.expos.map((e) => ({ player: e.name, team: TN[e.team], at: mm(e.t), ordered: e.times.length })),
   expansionSteps: step('expos').map((s) => `${s.title}: ${s.text}`),
-  laming: step('raids').map((s) => `${s.title}: ${s.text}`),
+  // later bases: where each sat (an ally's natural is safe, the open is exposed) and Tiny Great Halls
+  laterBases: step('expos', /Third|Late/).flatMap((s) => (s.list || []).map((c) => ({ player: c.name, team: TN[c.team], at: mm(c.t), base: c.label, site: c.site, risk: c.risk }))),
+  openingPurchases: step('openings').flatMap((s) => s.openings.map((r) => ({
+    player: r.name, fastShopAt: r.shop != null ? mm(r.shop) : undefined,
+    bought: (r.items || []).map((it) => it.name), sold: (r.sold || []).map((x) => `${x.what === 'Town Portal' ? 'free Town Portal' : 'an item'} at ${mm(x.t)}`),
+  }))),
+  laming: step('raids').map((s) => ({
+    text: `${s.title}: ${s.text}`, effects: s.signs,
+    kit: (s.gear || []).map((it) => `${it.name} at ${mm(it.t)}`),
+    sold: (s.sales || []).map((x) => `${x.what === 'Town Portal' ? 'free Town Portal' : 'an item'} at the ${x.shop}, ${mm(x.t)}`),
+  })),
   fights: ins.fights.map((f) => ({ minute: f.min, place: f.place, size: f.size })),
-  fightSteps: step('fight').map((s) => `${s.title}: ${s.text}`),
+  // each fight: who came, who joined late, who was elsewhere; turning point = biggest swing in hero levels and spending
+  fightSteps: step('fight').map((s) => ({
+    title: s.title, lineup: s.text, note: s.note || undefined, turningPoint: !!s.decisive || undefined,
+    ultimates: (s.ults || []).map((u) => `${u.name} ${u.ult} ${mm(u.t)}`),
+  })),
   redCamps: step('reds').map((s) => s.text),
   heroesAndArmies: step('heroes').map((s) => s.text),
   towers: step('towers').map((s) => s.text),
@@ -45,10 +59,11 @@ const facts = {
 
 const SECTIONS = [
   ['spawns', 'Spawns and matchups: who faces whom in each lane, MMR gaps, arranged teams'],
-  ['openings', 'Openings: notable hero openings and early harass'],
-  ['expansions', 'Expansion counts: who expanded, how fast, and who went for a 3rd base'],
-  ['laming', 'Laming (raiding enemy bases): who did it, and did it achieve anything? Say plainly if it did little'],
-  ['skirmishes', 'Skirmishes before the final fight'],
+  ['openings', 'Openings: notable hero openings, fast shops, TPs sold, early harass'],
+  ['expansions', 'Expansion counts: who expanded, how fast, and the gap between the teams'],
+  ['thirds', '3rd bases: who took one, when, and whether it was safe (on an ally\'s natural) or out in the open; Tiny Great Halls'],
+  ['laming', 'Laming (raiding enemy bases): who did it, the items bought for it, and did it achieve anything? Say plainly if it did little'],
+  ['skirmishes', 'Fights before the final one; name the turning point and who was missing from it and why'],
   ['lostBases', 'Bases lost or taken over by the enemy, if any'],
   ['finalFight', 'Where the final battle happened and who was missing from it'],
   ['why', 'Why the winner won: creeping and hero levels, economy, unit composition, or something else. Pick the one or two that the numbers support'],
@@ -70,6 +85,7 @@ ${SECTIONS.map(([k, d]) => `- ${k}: ${d}`).join('\n')}
 
 Return only JSON: {"sections":[{"key":"...","title":"short title, max 6 words","text":"..."}]}`;
 
+if (process.env.DRY) { console.log(user); process.exit(0); } // DRY=1 prints the prompt without calling the API
 const client = new Anthropic();
 const res = await client.messages.create({ model: MODEL, max_tokens: 16000, system, messages: [{ role: 'user', content: user }] });
 if (res.stop_reason === 'refusal') { console.error('refused'); process.exit(1); }
@@ -79,8 +95,8 @@ const out = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
 // reuse the rule story's map scene for each section, so the page still draws something fitting
 const pick = (kind, re) => step(kind, re)[0];
 const scene = {
-  spawns: pick('spawns'), openings: pick('openings'), expansions: pick('expos'), laming: pick('raids'),
-  skirmishes: step('fight').find((s) => !/^Final|^Meanwhile/.test(s.title)), lostBases: pick('expos', /Late|Third/),
+  spawns: pick('spawns'), openings: pick('openings'), expansions: pick('expos'), thirds: pick('expos', /Third/), laming: pick('raids'),
+  skirmishes: step('fight').find((s) => s.decisive && !s.sub) || step('fight').find((s) => !/^Final|^Meanwhile/.test(s.title)), lostBases: pick('expos', /Late|Third/),
   finalFight: pick('fight', /^Final/), why: pick('why'), leaders: pick('why'),
 };
 ins.storyLlm = out.sections.filter((s) => s.text && scene[s.key]).map((s) => ({ ...scene[s.key], title: s.title, text: s.text, llm: true }));
