@@ -143,6 +143,10 @@ function LameBars({ lame }) {
 // the Key moments chart folded into the story: spend lead per minute, fights shaded, this step's time lit
 function LeadStrip({ data, st }) {
   const W = 600, H = 84, L = 8, R = 8, zero = 42;
+  const hl = data.heroLead || [];
+  const hMax = Math.max(...hl.map(Math.abs), 3);
+  const YH = (v) => zero - (v / hMax) * 34;
+  const hline = hl.length ? `M${hl.map((v, i) => `${(L + (i / (data.durationSec / 60)) * (W - L - R)).toFixed(1)},${YH(v).toFixed(1)}`).join(" L")}` : null;
   const dur = data.durationSec / 60;
   const X = (m) => L + (m / dur) * (W - L - R);
   const maxAbs = Math.max(...data.lead.map(Math.abs), 1000);
@@ -154,7 +158,7 @@ function LeadStrip({ data, st }) {
   const a = whole ? 0 : (st.span ? st.span[0] : st.t0) / 60, b = whole ? dur : Math.max((st.span ? st.span[1] : st.t1) / 60, a + 0.4);
   return (
     <LeadBox>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Spend lead per minute">
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Hero level lead and spend lead per minute">
         <defs>
           <clipPath id="ls-up"><rect x="0" y="0" width={W} height={zero} /></clipPath>
           <clipPath id="ls-dn"><rect x="0" y={zero} width={W} height={H} /></clipPath>
@@ -163,11 +167,12 @@ function LeadStrip({ data, st }) {
         <path d={area} fill={TEAM_HEX[1]} fillOpacity="0.35" clipPath="url(#ls-up)" />
         <path d={area} fill={TEAM_HEX[2]} fillOpacity="0.35" clipPath="url(#ls-dn)" />
         <line x1={L} x2={W - R} y1={zero} y2={zero} stroke="#fff" strokeOpacity="0.2" />
-        <path d={line} fill="none" stroke="#fff" strokeOpacity="0.8" strokeWidth="1.5" />
+        <path d={line} fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="1.5" strokeDasharray="4 3" />
+        {hline && <path d={hline} fill="none" stroke="#fcdb33" strokeWidth="2.5" />}
         <rect x={X(a)} y="2" width={Math.max(3, X(b) - X(a))} height={H - 4} fill="#fcdb33" fillOpacity="0.16" stroke="#fcdb33" strokeOpacity="0.7" />
         <text x={L + 2} y="13" fill={TEAM_HEX[1]} fontSize="11" fontFamily="var(--font-mono)">BLUE AHEAD</text>
         <text x={L + 2} y={H - 4} fill={TEAM_HEX[2]} fontSize="11" fontFamily="var(--font-mono)">RED AHEAD</text>
-        <text x={W - R} y="13" textAnchor="end" fill="#999" fontSize="11" fontFamily="var(--font-mono)">who had spent more gold + wood, per minute</text>
+
         {Array.from({ length: Math.floor(dur / 5) + 1 }, (_, i) => i * 5).map((m) => (
           <g key={m}>
             <line x1={X(m)} x2={X(m)} y1={H - 14} y2={H - 10} stroke="#888" />
@@ -175,7 +180,10 @@ function LeadStrip({ data, st }) {
           </g>
         ))}
       </svg>
-      <span className="lg"><i className="f" /> fights <i className="n" /> this step</span>
+      <span className="lg">
+        <i className="h" /> strength: hero levels <i className="s" /> income: gold + wood spent (shaded) <i className="f" /> fights <i className="n" /> this step
+      </span>
+      <span className="lg note">No army line: replays record orders, not deaths, so the army alive at any minute is unknown.</span>
     </LeadBox>
   );
 }
@@ -183,6 +191,10 @@ const LeadBox = styled.div`
   margin-top: var(--space-2);
   .lg { display: flex; gap: 6px; align-items: center; font: var(--text-xxxs) var(--font-mono); color: var(--grey-light); }
   .lg i { display: inline-block; width: 12px; height: 10px; margin-left: 6px; }
+  .lg { flex-wrap: wrap; }
+  .lg .h { height: 3px; background: #fcdb33; }
+  .lg .s { height: 0; border-top: 2px dashed #fff; opacity: 0.6; }
+  .lg.note { margin-top: 2px; opacity: 0.8; }
   .lg .f { background: rgba(252, 219, 51, 0.15); }
   .lg .n { border: 1px solid #fcdb33; background: rgba(252, 219, 51, 0.25); }
 `;
