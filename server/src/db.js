@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { ftsMatch, negativeMatch } from './chatQuery.js';
 import { mkdirSync, existsSync, unlinkSync } from 'fs';
 import { execSync } from 'child_process';
 import { dirname } from 'path';
@@ -86,6 +87,8 @@ export function initDb() {
       deleted     INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS idx_messages_sent_at ON messages(sent_at DESC);
+    -- search windows and their newest-first order run on received_at
+    CREATE INDEX IF NOT EXISTS idx_messages_received_at ON messages(received_at);
 
     CREATE TABLE IF NOT EXISTS settings (
       key   TEXT PRIMARY KEY,
@@ -642,8 +645,107 @@ export function initDb() {
     WHERE status IN ('pending', 'running')
   `).run();
 
+  setupMessageSearch();
+
   return db;
 }
+
+/* ── Full-text message search (FTS5) ──────────────────────
+   messages_fts holds its own copy of each message's text keyed by msg_id
+   (not by rowid: the messages table has a TEXT primary key, and its rowids
+   are not stable across a VACUUM). Deleted lines stay in the index and are
+   dropped by the join on messages.deleted.
+
+   New lines arrive through the insert trigger. Lines from before the index
+   existed are copied in by startFtsBackfill() in small batches, so the
+   relay keeps serving while it runs; until it finishes, search uses LIKE
+   (see buildMessageFilter). Progress lives in settings, so a restart resumes
+   it rather than starting over. */
+
+const FTS_BACKFILL_KEY = 'fts_backfill';
+const FTS_BATCH = 5000;
+let ftsReady = false;
+
+function setupMessageSearch() {
+  db.exec(`
+    CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
+      message, msg_id UNINDEXED,
+      tokenize = 'unicode61 remove_diacritics 2'
+    );
+  `);
+  // The trigger and the backfill's upper bound are set together: every
+  // line at or below `until` predates the trigger, every line above it has
+  // gone through it.
+  db.transaction(() => {
+    const hasTrigger = db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'messages_fts_ai'`).get();
+    if (hasTrigger) return;
+    db.exec(`
+      CREATE TRIGGER messages_fts_ai AFTER INSERT ON messages BEGIN
+        INSERT INTO messages_fts (message, msg_id) VALUES (new.message, new.id);
+      END;
+    `);
+    const until = db.prepare('SELECT COALESCE(MAX(rowid), 0) AS m FROM messages').get().m;
+    db.prepare(`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+      .run(FTS_BACKFILL_KEY, JSON.stringify({ done: 0, until }));
+  })();
+  const state = readFtsState();
+  ftsReady = !state || state.done >= state.until;
+}
+
+function readFtsState() {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(FTS_BACKFILL_KEY);
+  try { return row ? JSON.parse(row.value) : null; } catch { return null; }
+}
+
+/** True once every message is in the full-text index */
+export function isFtsReady() {
+  return ftsReady;
+}
+
+/**
+ * Copy pre-index lines into messages_fts, FTS_BATCH at a time, yielding
+ * between batches. Safe to call on every start; returns at once when done.
+ */
+export function startFtsBackfill({ pauseMs = 50, onDone } = {}) {
+  const insert = db.prepare(`
+    INSERT INTO messages_fts (message, msg_id)
+    SELECT message, id FROM messages WHERE rowid > ? AND rowid <= ? ORDER BY rowid LIMIT ?
+  `);
+  const lastRowid = db.prepare(`
+    SELECT MAX(rowid) AS m FROM (SELECT rowid FROM messages WHERE rowid > ? AND rowid <= ? ORDER BY rowid LIMIT ?)
+  `);
+  const save = db.prepare(`UPDATE settings SET value = ? WHERE key = ?`);
+  const step = db.transaction((state) => {
+    const next = lastRowid.get(state.done, state.until, FTS_BATCH).m;
+    if (next == null) return { ...state, done: state.until };
+    insert.run(state.done, state.until, FTS_BATCH);
+    const after = { ...state, done: next };
+    save.run(JSON.stringify(after), FTS_BACKFILL_KEY);
+    return after;
+  });
+  const started = Date.now();
+  const tick = () => {
+    let state = readFtsState();
+    if (!state || state.done >= state.until) {
+      if (!ftsReady) console.log(`[FTS] Backfill complete in ${Math.round((Date.now() - started) / 1000)}s`);
+      ftsReady = true;
+      onDone?.();
+      return;
+    }
+    try {
+      state = step(state);
+      if (state.done >= state.until) save.run(JSON.stringify(state), FTS_BACKFILL_KEY);
+    } catch (err) {
+      console.error('[FTS] Backfill batch failed, retrying in 60s:', err.message);
+      setTimeout(tick, 60_000);
+      return;
+    }
+    setTimeout(tick, pauseMs);
+  };
+  if (!ftsReady) console.log('[FTS] Backfilling the message search index');
+  tick();
+}
+
 
 // ── WAL checkpoint ──────────────────────────────────
 
@@ -1789,9 +1891,49 @@ const SEARCH_COLUMNS = 'id, user_name, clan_tag, message, sent_at, battle_tag, r
  *   sinceHours   lookback from now
  *   after/before received_at bounds (sqlite "YYYY-MM-DD HH:MM:SS", exclusive)
  */
-function buildMessageFilter({ q = null, fields = 'all', player = null, playerMatch = 'contains', sinceHours = null, before = null, after = null } = {}) {
+// `terms` (from chatQuery.parseChatQuery) search through the FTS index once
+// it is complete, and fall back to LIKE (substring, phrases verbatim) while
+// the backfill runs. `nameTerm`: one plain word that may also be an author's
+// name prefix (the single search field's "kodo" finds kodo's lines too).
+function buildMessageFilter({ q = null, fields = 'all', player = null, playerMatch = 'contains', sinceHours = null, before = null, after = null, terms = null, nameTerm = null } = {}) {
   const clauses = ['deleted = 0'];
   const params = [];
+  if (terms?.length) {
+    const pos = terms.filter((t) => !t.neg);
+    const neg = terms.filter((t) => t.neg);
+    const parts = [];
+    const partParams = [];
+    if (ftsReady) {
+      const match = ftsMatch(terms);
+      const negOnly = negativeMatch(terms);
+      if (match) {
+        parts.push('id IN (SELECT msg_id FROM messages_fts WHERE messages_fts MATCH ?)');
+        partParams.push(match);
+      } else if (negOnly) {
+        parts.push('id NOT IN (SELECT msg_id FROM messages_fts WHERE messages_fts MATCH ?)');
+        partParams.push(negOnly);
+      }
+    } else {
+      for (const t of pos) {
+        parts.push('message LIKE ?');
+        partParams.push(`%${t.text}%`);
+      }
+      for (const t of neg) {
+        parts.push('message NOT LIKE ?');
+        partParams.push(`%${t.text}%`);
+      }
+    }
+    if (parts.length) {
+      const textClause = parts.join(' AND ');
+      if (nameTerm && pos.length === 1 && !neg.length) {
+        clauses.push(`((${textClause}) OR user_name LIKE ? OR battle_tag LIKE ?)`);
+        params.push(...partParams, `${nameTerm}%`, `${nameTerm}%`);
+      } else {
+        clauses.push(`(${textClause})`);
+        params.push(...partParams);
+      }
+    }
+  }
   if (q) {
     const like = `%${q}%`;
     if (fields === 'message') {

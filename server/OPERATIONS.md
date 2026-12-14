@@ -94,6 +94,14 @@ Alerts go out through `src/alerts.js` on every configured channel:
 
 Prove the channels work rather than assuming: `curl -X POST https://4v4gg-chat-relay.fly.dev/api/admin/alert-test -H "X-API-Key: $ADMIN_API_KEY"` sends a test alert and returns `sent` / `not_configured` / `failed` per channel.
 
+## Chat search index (FTS5)
+
+`/api/chat/search` runs on `messages_fts`, an FTS5 table holding a copy of each message's text keyed by `msg_id` (syntax: `src/chatQuery.js`). New lines reach it through the `messages_fts_ai` insert trigger. On the first start with this code the relay creates the table, the trigger and an index on `messages(received_at)`, then copies the existing archive in 5,000-row batches (`startFtsBackfill`, about 8 s of work for 600k messages, yielding between batches). Progress is in `settings.fts_backfill` (`{done, until}` rowids), so a restart resumes it. Until it finishes, search falls back to `LIKE` (substring) and logs `[FTS] Backfill complete` when done. The index adds tens of MB, not GB.
+
+To rebuild from scratch: `DROP TABLE messages_fts; DROP TRIGGER messages_fts_ai; DELETE FROM settings WHERE key = 'fts_backfill';` and restart. Search keeps working through `LIKE` while it refills.
+
+Public search is limited to the last 24h; wider windows need the admin key (403 otherwise).
+
 ## Replay imports
 
 Playstyle and smurf detection run on replays downloaded from W3C. The code is `src/replayImporter.js`.

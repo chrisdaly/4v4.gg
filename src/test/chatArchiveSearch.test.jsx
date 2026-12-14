@@ -198,6 +198,23 @@ describe('chat archive search', () => {
     expect(done.disabled).toBe(true);
   });
 
+  it('shows what the relay could not read in the query', async () => {
+    global.fetch.mockImplementationOnce(async (url) => {
+      fetchCalls.push(String(url));
+      return { ok: false, status: 400, json: async () => ({ error: 'search for a word or from:someone, not only -exclusions' }) };
+    });
+    renderSearch({ query: '-noob' });
+    expect(await screen.findByText(/not only -exclusions/)).toBeTruthy();
+  });
+
+  it('marks the terms the relay parsed, not the raw query', async () => {
+    relayPayload = { ...relayPayload, terms: ['wp'] };
+    renderSearch({ query: 'wp from:Moon' });
+    await screen.findByText(/2 lines/);
+    expect([...document.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['wp']);
+    expect(document.querySelector('[data-search-hint]')).toHaveTextContent('from:name');
+  });
+
   it('says so when the window holds nothing', async () => {
     relayPayload = { results: [], total: 0 };
     renderSearch({ query: 'nothinghere' });

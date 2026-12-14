@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import compression from 'compression';
 import config from './config.js';
-import { initDb, deleteOldEvents } from './db.js';
+import { initDb, deleteOldEvents, startFtsBackfill } from './db.js';
 import { startHeartbeat } from './sse.js';
 import { startSignalR } from './signalr.js';
 import { initBot } from './bot.js';
@@ -61,6 +61,8 @@ app.get('/api/health', (_req, res) => {
 
 initDb();
 console.log(`[DB] Initialized at ${config.DB_PATH}`);
+// After listen-critical setup: batches yield, so the relay serves meanwhile
+setTimeout(() => startFtsBackfill(), 5_000);
 
 if (!config.ADMIN_API_KEY) {
   console.warn('[SECURITY] ADMIN_API_KEY is empty - admin endpoints will reject all requests.');
