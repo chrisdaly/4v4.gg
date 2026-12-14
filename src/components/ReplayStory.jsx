@@ -133,20 +133,24 @@ export default function ReplayStory({ data, mapId }) {
   // ghost = an earlier step, drawn faintly under the current one
   const scene = (s, ghost = false) => {
     if (s.kind === "spawns") {
+      // each lane: midpoint of the two allies, joined to the midpoint of the enemy pair they face
       const mid = (ns) => {
-        const ps = ns.map((n) => data.spawns.find((p) => p.name === n));
-        return [(ps[0].x + ps[1].x) / 2 * V, (ps[0].y + ps[1].y) / 2 * V];
+        const ps = ns.map((n) => data.spawns.find((p) => p.name === n)).filter(Boolean);
+        return [ps.reduce((t, p) => t + p.x, 0) / ps.length * V, ps.reduce((t, p) => t + p.y, 0) / ps.length * V];
       };
-      return ["top", "bottom"].map((ln) => {
-        const [ax, ay] = mid(s.lanes[ln].slice(0, 2)), [bx, by] = mid(s.lanes[ln].slice(2));
-        const my = (ay + by) / 2;
+      return Object.entries(s.lanes).map(([ln, ns]) => {
+        const h = ns.length / 2;
+        const [ax, ay] = mid(ns.slice(0, h)), [bx, by] = mid(ns.slice(h));
+        const mx = (ax + bx) / 2, my = (ay + by) / 2;
         return (
           <g key={ln}>
-            <line x1={ax + 40} y1={ay} x2={bx - 40} y2={by} stroke="#fcdb33" strokeOpacity="0.6" strokeWidth="3" strokeDasharray="10 10" />
-            <text x={V / 2} y={my - 14} textAnchor="middle" fill="#fcdb33" fontSize="30" fontFamily="var(--font-display)"
-              stroke="#0b0a08" strokeWidth="7" paintOrder="stroke">{ln === "top" ? "Top lane" : "Bottom lane"}</text>
-            {s.laneMmr && (
-              <text x={V / 2} y={my + 26} textAnchor="middle" fontSize="28" fontFamily="var(--font-mono)" stroke="#0b0a08" strokeWidth="7" paintOrder="stroke">
+            <line x1={ax} y1={ay} x2={bx} y2={by} stroke="#fcdb33" strokeOpacity="0.6" strokeWidth="3" strokeDasharray="10 10" />
+            <circle cx={ax} cy={ay} r="6" fill={TEAM_HEX[1]} />
+            <circle cx={bx} cy={by} r="6" fill={TEAM_HEX[2]} />
+            <text x={mx} y={my - 14} textAnchor="middle" fill="#fcdb33" fontSize="30" fontFamily="var(--font-display)"
+              stroke="#0b0a08" strokeWidth="7" paintOrder="stroke">{ln[0].toUpperCase() + ln.slice(1)} lane</text>
+            {s.laneMmr?.[ln] && (
+              <text x={mx} y={my + 26} textAnchor="middle" fontSize="28" fontFamily="var(--font-mono)" stroke="#0b0a08" strokeWidth="7" paintOrder="stroke">
                 <tspan fill={TEAM_HEX[1]}>{s.laneMmr[ln].blue}</tspan><tspan fill="#fff"> v </tspan><tspan fill={TEAM_HEX[2]}>{s.laneMmr[ln].red}</tspan>
               </text>
             )}
@@ -461,8 +465,7 @@ export default function ReplayStory({ data, mapId }) {
             )}
             {st.races && st.lanes && (
               <Lanes>
-                {["top", "bottom"].map((ln) => {
-                  const ps = st.lanes[ln];
+                {Object.entries(st.lanes).map(([ln, ps]) => {
                   const at = (n) => st.ats?.find((a) => a.names.includes(n));
                   const P = (n, t) => (
                     <span key={n} className="pl" style={{ borderLeftColor: TEAM_HEX[t] }}>
@@ -475,8 +478,8 @@ export default function ReplayStory({ data, mapId }) {
                     <div key={ln} className="lane">
                       <span className="hd">{ln} lane{l && <> · <b style={{ color: TEAM_HEX[1] }}>{l.blue}</b> v <b style={{ color: TEAM_HEX[2] }}>{l.red}</b></>}</span>
                       <div className="vs">
-                        <div>{ps.slice(0, 2).map((n) => P(n, 1))}</div>
-                        <div>{ps.slice(2).map((n) => P(n, 2))}</div>
+                        <div>{ps.slice(0, ps.length / 2).map((n) => P(n, 1))}</div>
+                        <div>{ps.slice(ps.length / 2).map((n) => P(n, 2))}</div>
                       </div>
                     </div>
                   );

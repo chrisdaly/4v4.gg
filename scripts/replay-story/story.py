@@ -32,11 +32,31 @@ def pos(n, i):
     q = track[n][i] if i < len(track[n]) else None
     return q or [sp[n]['x'], sp[n]['y']]
 
-# lanes
-lane = {}
-for t in (1, 2):
-    ps = sorted([s for s in sp.values() if s['team'] == t], key=lambda s: s['y'])
-    for i, s in enumerate(ps): lane[s['name']] = 'top' if i < 2 else 'bottom'
+# lanes: pair each team's spawns into the two closest pairs, then match each ally pair to the nearest enemy pair.
+# The lane is named by where its line sits: top/bottom when the teams face west-east, west/east when they face north-south.
+from itertools import combinations
+def pairs(t):
+    ps = [s for s in sp.values() if s['team'] == t]
+    a = ps[0]; best = None
+    for b in ps[1:]:
+        rest = [p for p in ps if p is not a and p is not b]
+        d = dist((a['x'], a['y']), (b['x'], b['y'])) + (dist((rest[0]['x'], rest[0]['y']), (rest[1]['x'], rest[1]['y'])) if len(rest) == 2 else 0)
+        if best is None or d < best[0]: best = (d, [[a, b], rest])
+    return best[1] if best else [ps]
+mid = lambda pr: (sum(p['x'] for p in pr) / len(pr), sum(p['y'] for p in pr) / len(pr))
+P1, P2 = pairs(1), pairs(2)
+if len(P1) == 2 and len(P2) == 2:
+    if dist(mid(P1[0]), mid(P2[0])) + dist(mid(P1[1]), mid(P2[1])) > dist(mid(P1[0]), mid(P2[1])) + dist(mid(P1[1]), mid(P2[0])): P2 = P2[::-1]
+LANE_PAIRS = list(zip(P1, P2))
+cm = [((mid(a)[0] + mid(b)[0]) / 2, (mid(a)[1] + mid(b)[1]) / 2) for a, b in LANE_PAIRS]
+if len(cm) == 2 and abs(cm[0][1] - cm[1][1]) >= abs(cm[0][0] - cm[1][0]): LN = ['top', 'bottom'] if cm[0][1] < cm[1][1] else ['bottom', 'top']
+elif len(cm) == 2: LN = ['west', 'east'] if cm[0][0] < cm[1][0] else ['east', 'west']
+else: LN = ['main'] * len(cm)
+LANES = {}
+for ln, (a, b) in sorted(zip(LN, LANE_PAIRS), key=lambda z: ['top', 'west', 'bottom', 'east', 'main'].index(z[0])):
+    LANES[ln] = [p['name'] for p in a] + [p['name'] for p in b]
+lane = {n: ln for ln, ns in LANES.items() for n in ns}
+LANE_TXT = ' '.join(f"{ln.capitalize()} lane: {join(ns[:len(ns) // 2])} against {join(ns[len(ns) // 2:])}." for ln, ns in LANES.items())
 
 # expansions from hall build orders, snapped to mines
 MINES = [(0.809,0.134),(0.214,0.137),(0.476,0.143),(0.035,0.164),(0.976,0.169),(0.638,0.219),(0.328,0.233),(0.046,0.338),(0.64,0.347),(0.735,0.349),(0.375,0.354),(0.965,0.358),(0.266,0.379),(0.067,0.471),(0.498,0.487),(0.93,0.499),(0.281,0.504),(0.629,0.62),(0.035,0.619),(0.266,0.625),(0.358,0.62),(0.727,0.646),(0.966,0.668),(0.672,0.766),(0.971,0.829),(0.036,0.842),(0.218,0.865),(0.781,0.864),(0.532,0.866)]
@@ -149,8 +169,7 @@ for r in sorted(runs, key=lambda r: r['t0']):
 steps = []
 L = {t: sorted([s for s in sp.values() if s['team'] == t], key=lambda s: s['y']) for t in (1, 2)}
 steps.append({'t0': 0, 't1': 60, 'kind': 'spawns', 'title': 'Spawns',
-              'text': f"Team 1 west, Team 2 east. Top lane: {L[1][0]['name']} and {L[1][1]['name']} against {L[2][0]['name']} and {L[2][1]['name']}. "
-                      f"Bottom lane: {L[1][2]['name']} and {L[1][3]['name']} against {L[2][2]['name']} and {L[2][3]['name']}."})
+              'text': LANE_TXT})
 first = sorted([e for e in expos if e['t'] < 420], key=lambda e: e['t'])
 if first:
     fed = {k['text'].split(' expanded')[0]: k['text'].split('. ', 1)[1] for k in ins['keyMoments'] if k['kind'] == 'expo' and '. ' in k['text']}
@@ -257,11 +276,9 @@ for a, b in duo:
 txt += f". {join([r['name'] for r in early])} hit level 3 first ({', '.join(mm(r['lv3']) for r in early)}); " + (f"Team {3 - lead_t}'s first was {mm(first3[3 - lead_t])}." if first3[3 - lead_t] < INF else f"Team {3 - lead_t} never got a hero to level 3.")
 arc.append({'kind': 'spawns', 'title': 'Spawns', 't0': 0, 't1': 0,
             'text': ' '.join(f"Team {t}: " + ', '.join(f"{k} {RN[r]}" for r, k in Counter(RACE[n] for n in names if team[n] == t).most_common()) + '.' for t in (1, 2))
-                    + f" Top lane: {L[1][0]['name']} and {L[1][1]['name']} against {L[2][0]['name']} and {L[2][1]['name']}."
-                    + f" Bottom lane: {L[1][2]['name']} and {L[1][3]['name']} against {L[2][2]['name']} and {L[2][3]['name']}.",
+                    + ' ' + LANE_TXT,
             'races': {n: RACE[n] for n in names}, 'mmr': {p['name']: p['mmr'] for p in mk['players']},
-            'lanes': {'top': [L[1][0]['name'], L[1][1]['name'], L[2][0]['name'], L[2][1]['name']],
-                      'bottom': [L[1][2]['name'], L[1][3]['name'], L[2][2]['name'], L[2][3]['name']]}})
+            'lanes': LANES})
 arc.append({'kind': 'openings', 'title': 'Openings', 't0': 120, 't1': 360, 'text': txt, 'openings': rows})
 ex = next(s for s in steps if s['title'] == 'Expansions')
 arc.append({**ex, 'kind': 'expos'})
@@ -669,10 +686,9 @@ for st in arc:
             if k >= 2: ats.append({'team': t, 'names': [n for n in names if team[n] == t and MMR[n] == v], 'mmr': v})
     st['ats'] = ats
     lanes = []
-    for ln in ('top', 'bottom'):
-        ps = st['lanes'][ln]
+    for ln, ps in st['lanes'].items():
         avg = lambda xs: round(sum(v for v in xs if v) / max(1, sum(1 for v in xs if v)))
-        b, r = avg([MMR[n] for n in ps[:2]]), avg([MMR[n] for n in ps[2:]])
+        b, r = avg([MMR[n] for n in ps[:len(ps) // 2]]), avg([MMR[n] for n in ps[len(ps) // 2:]])
         lanes.append({'lane': ln, 'blue': b, 'red': r})
     st['laneMmr'] = {l['lane']: l for l in lanes}
     big = max(lanes, key=lambda l: abs(l['blue'] - l['red']))
@@ -681,7 +697,7 @@ for st in arc:
         txt += f"The {big['lane']} lane was the mismatch: Blue {big['blue']} v Red {big['red']} average MMR."
     for a in ats:
         txt += f" {join(a['names'])} queued together as an arranged team."
-    st['text'] = st['text'].split(' Top lane:')[0] + ' ' + txt
+    st['text'] = st['text'].split(' ' + LANE_TXT)[0] + ' ' + txt
 ins['story'] = arc
 json.dump(ins, open(F, 'w'), ensure_ascii=False, separators=(',', ':'))
 print('\nARC')
