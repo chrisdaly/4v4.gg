@@ -25,7 +25,7 @@ function posAt(data, name, t) {
 
 const sumLv = (hs) => hs.reduce((a, h) => a + h.lv, 0);
 const teamGain = (st, tm) => Object.entries(st.heroes || {})
-  .filter(([n]) => [...st.roster.present[tm], ...st.roster.missing.filter((m) => m.team === tm).map((m) => m.name)].includes(n))
+  .filter(([n]) => st.roster.present[tm].includes(n))
   .reduce((a, [, h]) => a + sumLv(h.after) - sumLv(h.before), 0);
 const HOTKEY_ICON = { owyv: "btnwyvernrider", ospm: "btnspiritwalker", hmtt: "btnseigeengine", hrtt: "btnseigeenginewithmissles", esen: "btnhuntress", nfsh: "btnforesttrollshadowpriest" };
 const ITEM_ICON = {
@@ -100,6 +100,9 @@ const BarsBox = styled.div`
   .split { display: flex; height: 30px; border-radius: 2px; overflow: hidden; margin-bottom: 8px; }
   .split span { display: flex; align-items: center; padding: 0 6px; font: 700 var(--text-xxs) var(--font-mono); color: #0b0a08; white-space: nowrap; overflow: hidden; }
   .split span:last-child { justify-content: flex-end; }
+  .pair { display: grid; grid-template-columns: 44px 1fr 52px; align-items: center; gap: 8px; height: 20px; }
+  .pair .tm { font: 700 var(--text-xxs) var(--font-mono); text-transform: uppercase; }
+  .pair .bar { height: 12px; }
   .row { display: grid; grid-template-columns: 110px 1fr 52px; align-items: center; gap: 8px; height: 18px; }
   .nm { font: var(--text-xs) var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bar { height: 8px; background: rgba(255, 255, 255, 0.06); border-radius: 1px; }
@@ -120,14 +123,17 @@ function LameBars({ lame }) {
     <BarsBox>
       {rows.map(([k, label, fmt]) => {
         const [a, b] = lame[k];
-        const share = a / ((a + b) || 1);
+        const mx = Math.max(a, b, 1);
         return (
           <div key={k} className="blk">
-            <div className="hd">{label}{["chase", "workers", "rebuilt"].includes(k) ? " (against each team)" : ""}</div>
-            <div className="split">
-              {a > 0 && <span style={{ width: `${share * 100}%`, background: TEAM_HEX[1], minWidth: 34 }}>{fmt(a)}</span>}
-              {b > 0 && <span style={{ width: `${(1 - share) * 100}%`, background: TEAM_HEX[2], minWidth: 34 }}>{fmt(b)}</span>}
-            </div>
+            <div className="hd">{label}{["chase", "workers", "rebuilt"].includes(k) ? " (suffered by each team)" : ""}</div>
+            {[a, b].map((v, i) => (
+              <div key={i} className="pair">
+                <span className="tm" style={{ color: TEAM_HEX[i + 1] }}>{i === 0 ? "Blue" : "Red"}</span>
+                <span className="bar"><i style={{ width: `${(v / mx) * 100}%`, background: TEAM_HEX[i + 1] }} /></span>
+                <span className="v">{fmt(v)}</span>
+              </div>
+            ))}
           </div>
         );
       })}
@@ -161,13 +167,24 @@ function LeadStrip({ data, st }) {
         <rect x={X(a)} y="2" width={Math.max(3, X(b) - X(a))} height={H - 4} fill="#fcdb33" fillOpacity="0.16" stroke="#fcdb33" strokeOpacity="0.7" />
         <text x={L + 2} y="13" fill={TEAM_HEX[1]} fontSize="11" fontFamily="var(--font-mono)">BLUE AHEAD</text>
         <text x={L + 2} y={H - 4} fill={TEAM_HEX[2]} fontSize="11" fontFamily="var(--font-mono)">RED AHEAD</text>
-        <text x={W - R} y="13" textAnchor="end" fill="#999" fontSize="11" fontFamily="var(--font-mono)">gold + wood spent lead, per minute</text>
+        <text x={W - R} y="13" textAnchor="end" fill="#999" fontSize="11" fontFamily="var(--font-mono)">who had spent more gold + wood, per minute</text>
+        {Array.from({ length: Math.floor(dur / 5) + 1 }, (_, i) => i * 5).map((m) => (
+          <g key={m}>
+            <line x1={X(m)} x2={X(m)} y1={H - 14} y2={H - 10} stroke="#888" />
+            <text x={X(m)} y={H} textAnchor="middle" fill="#888" fontSize="10" fontFamily="var(--font-mono)">{m}:00</text>
+          </g>
+        ))}
       </svg>
+      <span className="lg"><i className="f" /> fights <i className="n" /> this step</span>
     </LeadBox>
   );
 }
 const LeadBox = styled.div`
   margin-top: var(--space-2);
+  .lg { display: flex; gap: 6px; align-items: center; font: var(--text-xxxs) var(--font-mono); color: var(--grey-light); }
+  .lg i { display: inline-block; width: 12px; height: 10px; margin-left: 6px; }
+  .lg .f { background: rgba(252, 219, 51, 0.15); }
+  .lg .n { border: 1px solid #fcdb33; background: rgba(252, 219, 51, 0.25); }
 `;
 const data_won = (board, t) => board.some((p) => p.team === t && p.won);
 // the page's own scoreboard, shrunk to fit the pinned column; rows the step isn't about are dimmed
@@ -769,7 +786,7 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
       <Steps>
         {steps.map((st, i) => (
           <Step key={i} data-i={i} ref={(el) => { refs.current[i] = el; }} $on={i === active} $kind={st.kind}>
-            <StepTime>{st.kind === "board" ? "" : st.span ? `${mmss(st.span[0])} - ${mmss(st.span[1])}` : st.kind === "openings" ? "0:00 - 7:00" : st.kind === "shopping" ? "whole game" : st.kind === "spawns" ? "0:00" : st.kind === "why" ? `end ${mmss(st.t0)}` : `${mmss(st.t0)} - ${mmss(st.t1)}`}</StepTime>
+            <StepTime>{st.kind === "board" || st.kind === "summary" ? "" : st.span ? `${mmss(st.span[0])} - ${mmss(st.span[1])}` : st.kind === "openings" ? "0:00 - 7:00" : st.kind === "shopping" ? "whole game" : st.kind === "spawns" ? "0:00" : st.kind === "why" ? `end ${mmss(st.t0)}` : `${mmss(st.t0)} - ${mmss(st.t1)}`}</StepTime>
             <StepTitle>{st.title}</StepTitle>
             <StepText>{st.text}</StepText>
             {st.kind === "board" && data.board && <BoardBars board={data.board} rows={st.rows || []} />}
@@ -863,7 +880,7 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
                       </span>
                     ))}
                     <span className="army" title="Main units ordered in the first 15 minutes, by gold and wood spent">
-                      {(r.army || []).map((u) => <span key={u.id}><img src={unitSrc(u.id)} alt={u.unit} title={u.unit} /><b>{u.n}</b></span>)}
+                      {(r.army || []).map((u) => <span key={u.id} className={r.overlap?.includes(u.id) ? "ov" : ""} title={r.overlap?.includes(u.id) ? `${u.unit}: a teammate built these too` : u.unit}><img src={unitSrc(u.id)} alt={u.unit} /><b>{u.n}</b></span>)}
                     </span>
                   </div>
                 ))}
@@ -964,7 +981,7 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
             )}
             {st.army && !st.sub && (
               <Stats>
-                <span>Hero levels gained</span>
+                <span>Hero levels gained (heroes there at the start)</span>
                 {[1, 2].map((tm) => <b key={tm} style={{ color: TEAM_HEX[tm] }}>+{teamGain(st, tm)}</b>)}
                 <span>Spent on units, 3 min before</span>
                 {[1, 2].map((tm) => <b key={tm} style={{ color: TEAM_HEX[tm] }}>{st.army[tm].before.toLocaleString("en-US")}</b>)}
@@ -1085,7 +1102,7 @@ const Badge = styled.span`
   i { position: absolute; left: 32px; bottom: -1px; font: 11px var(--font-mono); font-style: normal; color: var(--green); }
 `;
 const UnitRow = styled.span`
-  display: inline-flex; gap: 6px; margin-left: auto;
+  display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto;
   span { position: relative; display: inline-block; }
   img { width: 24px; height: 24px; border: 1px solid #555; border-radius: 2px; display: block; }
   b { position: absolute; right: 1px; bottom: -2px; font: 700 11px var(--font-mono); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
@@ -1093,7 +1110,7 @@ const UnitRow = styled.span`
 const FighterRow = styled.div`
   display: flex; flex-direction: column; gap: 4px; padding: 4px 0; opacity: ${(p) => (p.$away ? 0.75 : 1)};
   .nm { font-family: var(--font-display); color: var(--gold); font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .kit { display: flex; align-items: center; gap: 10px; }
+  .kit { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 `;
 const Groups = styled.div`
   display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-2);
@@ -1131,7 +1148,7 @@ const Ults = styled.div`
 `;
 const RouteList = styled.ol`
   list-style: none; margin: var(--space-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px;
-  li { display: grid; grid-template-columns: 26px 48px 1fr; align-items: baseline; gap: 8px; font-size: var(--text-xs); color: #ddd; }
+  li { display: grid; grid-template-columns: 26px 48px 1fr; align-items: baseline; gap: 8px; font-size: var(--text-sm); font-family: var(--font-body); color: #ddd; }
   b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #0b0a08; font: 700 12px var(--font-mono); }
   .t { font-family: var(--font-mono); color: var(--grey-light); }
   em { font-style: normal; color: var(--grey-light); }
@@ -1190,6 +1207,7 @@ const HeroList = styled.div`
   .army span { position: relative; }
   .army img { width: 26px; height: 26px; border: 1px solid #777; border-radius: 2px; display: block; }
   .army b { position: absolute; right: 1px; bottom: -1px; font: 700 11px var(--font-mono); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  .army .ov img { outline: 2px solid var(--gold); outline-offset: 1px; }
 `;
 const Note = styled.p`
   font: var(--text-xs) var(--font-mono);

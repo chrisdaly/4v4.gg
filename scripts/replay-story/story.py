@@ -312,6 +312,9 @@ arc.append({'kind': 'openings', 'title': 'Openings', 't0': 120, 't1': 360, 'text
 ex = next(s for s in steps if s['title'] == 'Expansions')
 arc.append({**ex, 'kind': 'expos'})
 # red camps (they drop the good items): who creeped each first, and which ones both teams went for
+def at_enemy(n, t):  # hero sample at t sits inside an enemy base
+    q = track[n][int(t // 30)] if int(t // 30) < len(track[n]) else None
+    return bool(q) and any(dist(q, (s_['x'], s_['y'])) < 0.2 for s_ in sp.values() if s_['team'] != team[n])
 CAMPS = json.load(open(f'out/camps-{M}.json' if os.path.exists(f'out/camps-{M}.json') else 'camps.json'))
 P = {p['name'].split('#')[0]: [(t / 1000, C['kx'] * x + C['bx'], C['ky'] * y + C['by']) for t, x, y in dump['pts'][str(p['id'])]] for p in dump['players']}
 reds = []
@@ -322,7 +325,7 @@ for cx, cy in CAMPS['red']:
     for n, pts in P.items():
         near = [t for t, x, y in pts if dist((x, y), (cx, cy)) < 0.035 and dist((x, y), (sp[n]['x'], sp[n]['y'])) > 0.08]
         for i in range(len(near)):
-            if len([u for u in near if near[i] <= u < near[i] + 30]) >= 6: v.append((near[i], n)); break
+            if len([u for u in near if near[i] <= u < near[i] + 30]) >= 6 and not at_enemy(n, near[i]): v.append((near[i], n)); break
     v.sort()
     if not v or v[0][0] > 600: continue  # creeping is an early-game story; later visits are armies passing through
     first_t, first_n = v[0]
@@ -340,7 +343,7 @@ for cx, cy in CAMPS['red']:
     for n, pts in P.items():
         near = [t for t, x, y in pts if dist((x, y), (cx, cy)) < 0.035 and dist((x, y), (sp[n]['x'], sp[n]['y'])) > 0.08]
         for i in range(len(near)):
-            if len([u for u in near if near[i] <= u < near[i] + 30]) >= 6: v.append((near[i], n)); break
+            if len([u for u in near if near[i] <= u < near[i] + 30]) >= 6 and not at_enemy(n, near[i]): v.append((near[i], n)); break
     v.sort()
     other_reds.append({'x': cx, 'y': cy, 't': round(v[0][0]) if v else None, 'name': v[0][1] if v else None, 'team': team[v[0][1]] if v else None})
 took = {t: [r for r in reds if r['team'] == t and not r['contested']] for t in (1, 2)}
@@ -397,7 +400,7 @@ for lo, title in ((0, 'Third bases'), (1, 'Later bases')):
     for n, t in ti: per.setdefault(n, []).append(f"Tiny Great Hall {mm(t)}")
     cnt = {tt: sum(1 for e in es if e['team'] == tt) + sum(1 for n, _ in ti if team[n] == tt) for tt in (1, 2)}
     lead_t = 1 if cnt[1] > cnt[2] else 2 if cnt[2] > cnt[1] else 0
-    head = (f"Team {lead_t} took more: {nn(max(cnt.values()), 'new base')} to {min(cnt.values())}" if lead_t else f"Both teams added {cnt[1]}") + (f", all on {tiers.pop()}." if len(tiers) == 1 else ".")
+    head = (f"Team {lead_t} took more: {nn(max(cnt.values()), 'new base')} to {min(cnt.values())}" if lead_t else f"Both teams added {cnt[1]}") + (f", all after Tier 3." if len(tiers) == 1 and tiers.pop() == 'T3' else ".")
     ice = [e for e in es if e.get('contestedBy')]
     for e in ice: head += f" {e['name']}'s {ordinal(e).replace(' base', '')} was later taken over by {e['contestedBy']}."
     chips = [{'name': e['name'], 'team': e['team'], 't': e['t'], 'label': ordinal(e).replace(' base', ''), 'tag': 'middle' if spot(e) == 'in the middle' else spot(e).replace('pocket, own edge', 'pocket').replace("Team 1's side", "Blue's side").replace("Team 2's side", "Red's side")} for e in es]
@@ -467,6 +470,9 @@ elif key is not None:
     key['decisive'] = True
 last = fs[-1]; end = next(s for s in steps if s['kind'] == 'end')
 if last is turn: arc[:] = [a for a in arc if a.get('t0') != turn['t0'] or a.get('kind') != 'fight']
+import re as _re
+_w3c = json.load(open(f'out/match-{M}.json'))['match'].get('durationInSeconds')
+if _w3c: end['text'] = _re.sub(r'won at \d+:\d+', f"won at {mm(_w3c)}", end['text'])
 arc.append({**last, 'title': (f"Final fight: Team {attacker(last)} pushes into {last['title'].replace('Fight at ', '')}" if attacker(last) else f"Final fight: {last['title'].replace('Fight at ', 'in ')}"), 'note': end['text']})
 HN = {'Ucrl': 'Crypt Lord', 'Udea': 'Death Knight', 'Ulic': 'Lich', 'Udre': 'Dreadlord', 'Nplh': 'Pit Lord', 'Hamg': 'Archmage', 'Hmkg': 'Mountain King', 'Hpal': 'Paladin', 'Hblm': 'Blood Mage', 'Obla': 'Blademaster', 'Oshd': 'Shadow Hunter', 'Otch': 'Tauren Chieftain', 'Ofar': 'Far Seer', 'Ekee': 'Keeper of the Grove', 'Edem': 'Demon Hunter', 'Emoo': 'Priestess of the Moon', 'Ewar': 'Warden', 'Nbrn': 'Dark Ranger', 'Npbm': 'Pandaren Brewmaster', 'Nbst': 'Beastmaster', 'Ntin': 'Tinker', 'Nalc': 'Goblin Alchemist', 'Nfir': 'Firelord', 'Nngs': 'Naga Sea Witch'}
 def hero_levels(n, t):
@@ -741,7 +747,7 @@ for r in [r for r in rows if r['name'] in lead_raider.values()]:
     stops.sort()
     # camping: enemy heroes pulled into the raider's path, and what it did to their creeping
     held = Counter(o for r_ in route for o in r_['met'] for _ in range((r_['t1'] - r_['t']) // 30))
-    cost['chase'] = sum(1 for r_ in route if r_['met']); cost['stops'] = len(route)
+    cost['chase'] = sum(1 for r_ in route if r_.get('show') and r_['met']); cost['stops'] = sum(1 for r_ in route if r_.get('show'))
     if held:
         o, k = held.most_common(1)[0]
         signs.insert(0, f"{join([f'{x} ({mm(c * 30)})' for x, c in held.most_common()])} spent time chasing {n} instead of creeping")
@@ -812,10 +818,41 @@ if und:
     ze = [o for o in z if o['where'] == 'expo']
     up = sorted(round(e['ms'] / 1000) for p in mk['players'] if p['name'] in und for e in p['events'] if e['id'] in ('uzg1', 'uzg2'))
     if zigs and up and zigs.count('expo') > len(zigs) / 2:
-        tx.append(f"Most of the Undeads' later ziggurats went to their expansions ({zigs.count('expo')} of {len(zigs)}), with the first towers at {mm(up[0])}: normal cover for a fast expansion, not a main under siege.")
+        tx.append(f"The Undeads built most of their later Ziggurats (farms that can be upgraded to towers) at their expansions ({zigs.count('expo')} of {len(zigs)}), with the first tower upgrade at {mm(up[0])}: normal cover for a fast expansion, not a main under siege.")
 for n in names:
     ex_t = [o for o in towers if o['name'] == n and o['where'] == 'expo' and not o['zig']]
     if len(ex_t) >= 8: tx.append(f"{n} put {len(ex_t)} towers at expansions.")
+# teamwork: who creeped together, who held while a lane partner lamed, whose armies overlapped, who fed whom
+hst = next((a for a in arc if a['kind'] == 'heroes'), None)
+if hst:
+    tw_lines = []
+    for t in (1, 2):
+        bits = []
+        for a, b in [(a, b) for a, b in duo if a['team'] == t]:
+            bits.append(f"{a['name']} and {b['name']} creeped together early")
+        rn = lead_raider.get(t)
+        if rn:
+            mate = next((m for m in LANES.get(lane.get(rn), []) if m != rn and team[m] == team[rn]), None)
+            if mate:
+                ex2 = [e for e in expos if e['name'] == mate]
+                tw_ = [o for o in towers if o['name'] == mate and o['where'] == 'main' and not o['zig'] and o['t'] < 480]
+                held = ([f"expanded at {mm(ex2[0]['t'])}"] if ex2 else []) + ([f"took a 3rd at {mm(ex2[1]['t'])}"] if len(ex2) > 1 and ex2[1]['t'] < 720 else []) \
+                    + ([f"towered their main ({len(tw_)} towers)"] if len(tw_) >= 3 else [])
+                if held: bits.append(f"while {rn} lamed, lane partner {mate} held the lane alone and " + join(held))
+        rows_t = [r for r in hst['heroRows'] if r['team'] == t and r['army']]
+        main_u = Counter(u['id'] for r in rows_t for u in r['army'][:2])
+        shared = [i for i, c in main_u.items() if c >= 2]
+        for i in shared:
+            who_ = [r['name'] for r in rows_t if any(u['id'] == i for u in r['army'][:2])]
+            un = next(u['unit'] for r in rows_t for u in r['army'] if u['id'] == i)
+            bits.append(f"{join(who_)} all built {plural(2, un)}, so their armies overlapped")
+        if not shared and len(rows_t) >= 3: bits.append("no two players built the same main unit")
+        sent = sum(tr['gold'] + tr['lumber'] for p_ in dump['players'] if team.get(p_['name'].split('#')[0]) == t for tr in p_['transfers'])
+        if sent >= 500: bits.append(f"they sent each other {sent / 1000:.1f}k gold and wood")
+        if bits: tw_lines.append(f"{TN[t]}: " + '; '.join(bits) + '.')
+        for r in rows_t: r['overlap'] = [i for i in shared if any(u['id'] == i for u in r['army'])]
+    if tw_lines:
+        arc.append({'kind': 'team', 'title': 'Teamwork', 't0': hst['t0'] + 2, 't1': hst['t1'], 'text': ' '.join(tw_lines), 'heroRows': hst['heroRows']})
 if towers:
     if tx: arc.append({'kind': 'towers', 'title': 'Towers', 't0': min(o['t'] for o in towers if o['t'] > 120), 't1': 720, 'text': ' '.join(tx), 'towers': [o for o in towers if o['t'] <= 720]})
 arc.sort(key=lambda st: st['t0'])
@@ -867,7 +904,7 @@ for st in arc:
                     aa = [(f, u) for f in foes for u in st['army_mix'].get(f, []) if u['id'] in AA and u['n'] >= 5]
                     if aa:
                         f, u = max(aa, key=lambda x: x[1]['n'])
-                        ret += f". The fight had {f}'s {u['n']} {plural(u['n'], u['unit'])}, which shoot down air"
+                        ret += f". {plural(2, m[0]['unit'])} are air, and the fight had {f}'s {u['n']} {plural(u['n'], u['unit'])}, which counter air: a likely reason to stay away"
                 parts.append(f"{n}" + (f" ({m[0]['n']} {plural(m[0]['n'], m[0]['unit'])})" if m else '') + (f" {where}" if where else '') + ret + '.')
             casts = [u for p_ in dump['players'] if p_['name'].split('#')[0] in ppl for ms, c in p_.get('ults', []) if st['t0'] - 20 <= ms / 1000 <= st['t1'] + 60
                      for u in [{'name': p_['name'].split('#')[0], 'team': team[p_['name'].split('#')[0]], 'code': c, 'ult': ULT_NAME.get(c, c), 't': round(ms / 1000)}]]
@@ -891,13 +928,13 @@ def fight_text(st):
         if gone: out += '; ' + join([f"{m['name']} was {m['where'] if m['where'].startswith(('raiding', 'at ', 'in ')) else 'at ' + m['where']}" for m in gone]) + ' and never came'
         return out
     n1, n2 = len(pres.get(1, pres.get('1', []))), len(pres.get(2, pres.get('2', [])))
-    there = set(pres.get(1, []) + pres.get(2, []) + [m['name'] for m in miss if m.get('back')])
+    there = set(pres.get(1, []) + pres.get(2, []))
     lvsum = lambda hs: sum(h['lv'] for h in hs)
     gain = {t_: sum(lvsum(st['heroes'][x]['after']) - lvsum(st['heroes'][x]['before']) for x in there if team[x] == t_) for t_ in (1, 2)}
     sp_ = {t_: st['army'][t_]['after'] for t_ in (1, 2)}
     reb = [e for e in expos for t in e['times'][1:] if st['t0'] <= t <= st['t1'] + 180 and dist((e['x'], e['y']), (st['fx'], st['fy'])) < 0.3]
-    res = f" Result: heroes there gained {TN[1]} {gain[1]} levels, {TN[2]} {gain[2]}"
-    if max(sp_.values()) >= 1000 and st['t1'] + 120 <= ins['durationSec'] and max(sp_.values()) > 1.2 * max(1, min(sp_.values())): res += f"; {TN[1 if sp_[1] > sp_[2] else 2]} spent more on units in the next 2 minutes ({max(sp_.values()):,} to {min(sp_.values()):,})"
+    res = f" Result: heroes there at the start gained {TN[1]} {gain[1]} levels, {TN[2]} {gain[2]}"
+    pass  # spending after a fight reads as both 'stronger' and 'rebuilding losses'; left out
     if reb: res += '; ' + join([f"{e['name']} had to rebuild their {ordinal(e)}" for e in reb])
     res += '.'
     if n1 + n2 == len(names): return f"Everyone was there: {n1}v{n2}." + res
@@ -1019,7 +1056,7 @@ if raid_cost:
     rep_n = {t: sum(len(p_.get('repairs', [])) for p_ in dump['players'] if team.get(p_['name'].split('#')[0]) == t) for t in (1, 2)}
     if tpg[1] + tpg[2]:
         hiP = 1 if tpg[1] > tpg[2] else 2
-        parts.append(f"Town Portals: {TN[1]} {k_(tpg[1])} ({tpg[1] // 350}), {TN[2]} {k_(tpg[2])} ({tpg[2] // 350})" + (f", {TN[hiP]} paying {k_(tpg[hiP] - tpg[3 - hiP])} more to get home." if abs(tpg[1] - tpg[2]) >= 1000 else '.'))
+        parts.append(f"Town Portals: {TN[1]} {k_(tpg[1])} ({tpg[1] // 350}), {TN[2]} {k_(tpg[2])} ({tpg[2] // 350})" + (f", {k_(tpg[hiP] - tpg[3 - hiP])} more gold on TPs for {TN[hiP]}." if abs(tpg[1] - tpg[2]) >= 1000 else '.'))
     if rep_n[1] + rep_n[2]:
         und_t = [TN[t] for t in (1, 2) if sum(1 for n in names if team[n] == t and RACE[n] == 'undead') >= 2]
         parts.append(f"Repair orders: {TN[1]} {rep_n[1]}, {TN[2]} {rep_n[2]}" + (f" (Undead can't repair, so {join(und_t)} had little to give)." if und_t else '.'))
@@ -1072,6 +1109,20 @@ for st in arc:
     for a in ats:
         txt += f" {join(a['names'])} queued together as an arranged team."
     st['text'] = st['text'].split(' ' + LANE_TXT)[0] + ' ' + txt
+edges = {b['title']: b.get('edge', 0) for b in B}
+why_s = []
+if edges.get('Heroes') == W: why_s.append(f"{wn} killed {hk[W]} heroes to {hk[Lz]}")
+if edges.get('Economy') == W: why_s.append(f"had {k_(net[W] - net[Lz])} more gold after upkeep")
+if edges.get('Laming') == W and lead_raider.get(W): why_s.append(f"{lead_raider[W]}'s laming kept {TN[Lz]} busy")
+arm_s = {0: 'while the armies traded about evenly', Lz: f"even though {TN[Lz]} killed more units", W: "and won the army trades too"}[edges.get('Armies', 0)]
+if edges.get('Armies') == W and not why_s: why_s.append(f"{wn} won the army trades ({uk[W]} units killed to {uk[Lz]})"); arm_s = ''
+against = ([f"{TN[Lz]} killing more heroes"] if edges.get('Heroes') == Lz else []) + ([f"{TN[Lz]} having more gold after upkeep"] if edges.get('Economy') == Lz else [])
+short = f"In short: {wn} won. " + ((join(why_s) + (f", {arm_s}" if arm_s else '') + '.') if why_s else
+                                    (f"{wn} won despite {join(against)}." if against else "No single stat on the board explains it."))
+if against and why_s: short += f" That was despite {join(against)}." 
+if allmiss and edges.get('The final fight') == W: short += f" {join(allmiss)} {verb(allmiss)} missing from the final fight, so it was {len(lastf['roster']['present'][W])}v{len(lastf['roster']['present'][Lz])}."
+if decided_note and since >= 5: short += f" {wn} led on spending every minute from {since}:00 on."
+arc.insert(0, {'kind': 'summary', 'title': 'In short', 't0': 0, 't1': ins['durationSec'], 'text': short.replace('In short: ', '')})
 ins['story'] = arc
 json.dump(ins, open(F, 'w'), ensure_ascii=False, separators=(',', ':'))
 print('\nARC')
