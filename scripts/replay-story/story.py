@@ -251,6 +251,16 @@ for n in names:
     o = op[n]; fc = first_camp(n)
     har = o['harass'] if o['harass'] and (not fc or o['harass']['first'] < fc['t']) else None
     rows.append({'name': n, 'team': team[n], 'hero': HN0.get(o['hero'], o['hero']), 'heroT': o['heroT'], 'lv3': o['lv3'], 'first': fc, 'harass': har})
+def bought(n, a, b):
+    es = [e for p in mk['players'] if p['name'] == n for e in p['events'] if e['k'] == 'item' and a <= e['ms'] / 1000 < b]
+    seen = {}
+    for e in es: seen.setdefault(e['id'], {'id': e['id'], 'name': e['name'], 'n': 0, 't': round(e['ms'] / 1000)})['n'] += 1
+    return list(seen.values())
+for r in rows:
+    cut = r['harass']['first'] if r['harass'] else r['first']['t'] if r['first'] else 300
+    r['items'] = bought(r['name'], 0, cut)
+    shop = next((e['ms'] / 1000 for p in mk['players'] if p['name'] == r['name'] for e in p['events'] if e['k'] == 'building' and e['id'] == 'utom'), None)
+    if shop is not None and shop < 240: r['shop'] = round(shop)
 arc = []
 lv = {t: sorted([r for r in rows if r['team'] == t and r['lv3']], key=lambda r: r['lv3']) for t in (1, 2)}
 INF = 10 ** 9
@@ -264,9 +274,7 @@ txt = "Standard openings: everyone creeped their own expansion camp or a green c
 if odd:
     parts = []
     for r in odd:
-        bought = [e for p in mk['players'] if p['name'] == r['name'] for e in p['events'] if e['k'] == 'item' and e['ms'] / 1000 < r['harass']['first']]
-        buys = sorted({e['name'] for e in bought})
-        r['items'] = [{'id': i, 'name': n, 'n': sum(1 for e in bought if e['id'] == i)} for i, n in dict.fromkeys((e['id'], e['name']) for e in bought)]
+        buys = sorted({it['name'] for it in r['items']})
         parts.append(f"{r['name']}, whose {r['hero']} " + (f"bought {join([b.lower() for b in buys])} and " if buys else '') +
                      f"went straight to harass {r['harass']['target']} at {mm(r['harass']['first'])}" + (f" (level 3 only at {mm(r['lv3'])})" if r['lv3'] else ''))
     txt += ", except " + '; '.join(parts)
@@ -393,8 +401,27 @@ again = [f for f in fs[1:] if f['title'] == turn['title']]
 if again: note += f" Team {att} attacked the same base again at {join([mm(f['t0']) for f in again])}."
 place_t = turn['title'].replace('Fight at ', '')
 arc.append({**turn, 'title': f"Team {att} attacks {place_t}" if att else f"First big fight: {place_t}", 'note': note.strip()})
-mid = next((f for f in fs if f is not fs[0] and f['title'] != fs[0]['title'] and f is not fs[-1] and 'base' in f['title']), None)
-if mid: arc.append({**mid, 'title': mid['title'].replace('Fight at ', 'Fight over '), 'note': None})
+# the turning point: the fight with the biggest swing, not just the first or the last one.
+# swing = hero levels one team gained over the other during the fight and the 90s after (hero kills feed XP),
+# plus how far the spend lead moved from the minute before to two minutes after.
+def team_lv(t_, at):
+    return sum(sum(1 for o in h['order'] if o.get('type') == 'ability' and o['time'] / 1000 <= at)
+               for p in dump['players'] if team.get(p['name'].split('#')[0]) == t_ for h in p['heroes'])
+def swing(f):
+    a, b = f['t0'], f['t1'] + 90
+    g = {t_: team_lv(t_, b) - team_lv(t_, a) for t_ in (1, 2)}
+    L = ins['lead']; li = lambda t: L[max(0, min(len(L) - 1, int(t // 60)))]
+    dl = li(b + 60) - li(a - 60)
+    return abs(g[1] - g[2]) + abs(dl) / 1500, g, dl
+for f in fs: f['swing'] = round(swing(f)[0], 2)
+key = max(fs, key=lambda f: f['swing']) if fs else None
+if key is not None and key is not fs[0] and key is not fs[-1]:
+    _, g, dl = swing(key)
+    up = 1 if g[1] - g[2] + dl / 1500 > 0 else 2
+    arc.append({**key, 'title': 'Turning point: ' + key['title'].replace('Fight at ', 'fight at '), 'decisive': True,
+                'note': f"The biggest swing of the game: Team {up} gained {nn(g[up], 'hero level')} to {g[3 - up]} here" + (f", and the spend lead moved {abs(round(dl / 100) * 100):,} their way over the next two minutes." if abs(dl) >= 500 and (dl > 0) == (up == 1) else '.')})
+elif key is not None:
+    key['decisive'] = True
 last = fs[-1]; end = next(s for s in steps if s['kind'] == 'end')
 if last is turn: arc[:] = [a for a in arc if a.get('t0') != turn['t0'] or a.get('kind') != 'fight']
 arc.append({**last, 'title': (f"Final fight: Team {attacker(last)} pushes into {last['title'].replace('Fight at ', '')}" if attacker(last) else f"Final fight: {last['title'].replace('Fight at ', 'in ')}"), 'note': end['text']})
@@ -413,6 +440,12 @@ for st in arc:
     a, b = st['t0'], st['t1']
     st['heroes'] = {n: {'before': hero_levels(n, a), 'after': hero_levels(n, b)} for n in names}
     st['army'] = {t: {'before': unit_spend(t, a - 180, a), 'after': unit_spend(t, b, b + 120)} for t in (1, 2)}
+    # hero ultimates cast from 20s before the fight to a minute after it
+    ULT_NAME = {'AHmt': 'Mass Teleport', 'AHav': 'Avatar', 'AHre': 'Resurrection', 'AHpx': 'Phoenix', 'AOww': 'Bladestorm', 'AOeq': 'Earthquake',
+                'AOvd': 'Big Bad Voodoo', 'AUan': 'Animate Dead', 'AUdd': 'Death and Decay', 'AUin': 'Inferno', 'AUls': 'Locust Swarm',
+                'AEme': 'Metamorphosis', 'AEtq': 'Tranquility', 'AEsf': 'Starfall', 'ANdo': 'Doom'}
+    st['ults'] = sorted([{'name': p['name'].split('#')[0], 'team': team[p['name'].split('#')[0]], 'code': c, 'ult': ULT_NAME[c], 't': round(ms / 1000)}
+                         for p in dump['players'] for ms, c in p.get('ults', []) if a - 20 <= ms / 1000 <= b + 60 and c in ULT_NAME], key=lambda u: u['t']) if not st['title'].startswith('Meanwhile') else []
 ICON = {'Ucrl': 'cryptlord', 'Udea': 'deathknight', 'Ulic': 'lich', 'Udre': 'dreadlord', 'Nplh': 'pitlord', 'Hamg': 'archmage', 'Hmkg': 'mountainking',
         'Hpal': 'paladin', 'Hblm': 'bloodmage', 'Obla': 'blademaster', 'Oshd': 'shadowhunter', 'Otch': 'taurenchieftain', 'Ofar': 'farseer',
         'Ekee': 'keeperofthegrove', 'Edem': 'demonhunter', 'Emoo': 'priestessofthemoon', 'Ewar': 'warden', 'Nbrn': 'bansheeranger', 'Npbm': 'pandarenbrewmaster',
@@ -492,6 +525,27 @@ if later_h:
                 plays.append(f"{tn}'s {k} {RACEPL.get(RN[rc], RN[rc] + 's')} played {k} different games: {'; '.join(desc)}.")
     txt = ' '.join(plays) + (f" {join(t3)} went to three heroes" if t3 else '') + (f"; {join(one)} stayed on one." if one else '.')
     arc.append({'kind': 'heroes', 'title': 'Heroes and armies', 't0': first2[1]['t'], 't1': max(h['t'] for _, h in later_h), 'text': txt, 'heroRows': hrows})
+# shopping: everything each player bought, with the purchases that say something about the game called out
+END = ins['durationSec']
+shop_rows = []
+for n in names:
+    its = sorted(bought(n, 0, END + 1), key=lambda it: (-it['n'], it['t']))
+    if its: shop_rows.append({'name': n, 'team': team[n], 'items': its, 'total': sum(it['n'] for it in its)})
+def total(i, ns=names): return sum(it['n'] for r in shop_rows if r['name'] in ns for it in r['items'] if it['id'] == i)
+def who(i): return [(r['name'], next(it for it in r['items'] if it['id'] == i)) for r in shop_rows if any(it['id'] == i for it in r['items'])]
+sx = []
+tp = {t_: total('stwp', [n for n in names if team[n] == t_]) for t_ in (1, 2)}
+if tp[1] + tp[2]: sx.append(f"Town Portals: Blue {tp[1]}, Red {tp[2]}.")
+if who('dust'): sx.append(f"Dust of Appearance: {join([f'{n} ({it["n"]}, first {mm(it["t"])})' for n, it in who('dust')])}.")
+if who('skul'): sx.append(f"Sacrificial Skulls (blight to build on, usually for an expansion): {join([f'{n} {it["n"]}' for n, it in who('skul')])}.")
+if who('tret'): sx.append(f"Tome of Retraining: {join([n for n, _ in who('tret')])}.")
+fast_shop = sorted([(r['shop'], r['name']) for r in rows if r.get('shop') is not None])
+if fast_shop: sx.append(f"Fast shop (Tomb of Relics before 4:00): {join([f'{n} {mm(t)}' for t, n in fast_shop])}.")
+big = max(shop_rows, key=lambda r: r['total'], default=None)
+if big: sx.append(f"{big['name']} bought the most: {big['total']} items.")
+if shop_rows:
+    h0 = next((a['t0'] for a in arc if a['kind'] == 'heroes'), 600)
+    arc.append({'kind': 'shopping', 'title': 'Shopping', 't0': h0 + 1, 't1': END, 'text': ' '.join(sx), 'shopRows': shop_rows})
 # harass impact: what the raids plausibly cost (replays have no damage, so only side effects)
 WK = {'uaco', 'hpea', 'opeo', 'ewsp'}
 for r in [r for r in rows if r['harass']]:

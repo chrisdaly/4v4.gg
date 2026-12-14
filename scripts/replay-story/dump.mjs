@@ -9,11 +9,21 @@ const out = process.argv[3];
 const parser = new W3GReplay();
 let elapsed = 0;
 const pts = {}; // playerId -> [[ms,x,y]]
+// hero ultimates by spell order id (order ids are 0x0D00xxxx numbers, not ability codes)
+const ULT = { 852093: 'AHmt', 852086: 'AHav', 852094: 'AHre', 852489: 'AHpx', 852128: 'AOww', 852121: 'AOeq', 852503: 'AOvd',
+  852217: 'AUan', 852221: 'AUdd', 852232: 'AUin', 852556: 'AUls', 852180: 'AEme', 852184: 'AEtq', 852183: 'AEsf', 852583: 'ANdo' };
+const ults = {}; // playerId -> [[ms, abilityCode]]
 parser.on('gamedatablock', (block) => {
   if (block.id !== 0x1f && block.id !== 0x1e) return;
   elapsed += block.timeIncrement;
   for (const cmd of block.commandBlocks || []) {
     for (const a of cmd.actions || []) {
+      if (a.id >= 0x10 && a.id <= 0x14 && Array.isArray(a.orderId) && a.orderId[2] === 0x0d && a.orderId[3] === 0) {
+        const code = ULT[a.orderId[0] + a.orderId[1] * 256 + 0x0d0000];
+        const last = (ults[cmd.playerId] || []).at(-1);
+        // one cast is often several orders (re-clicks); count a new cast only after 10s
+        if (code && !(last && last[1] === code && elapsed - last[0] < 10000)) (ults[cmd.playerId] ||= []).push([elapsed, code]);
+      }
       const t = a.target || a.targetB;
       if (t && Number.isFinite(t[0]) && Math.abs(t[0]) < 20000 && Math.abs(t[1]) < 20000 && !(t[0] === -1 && t[1] === -1)) {
         (pts[cmd.playerId] ||= []).push([elapsed, Math.round(t[0]), Math.round(t[1])]);
@@ -32,6 +42,7 @@ const res = {
     unitsSummary: p.units.summary,
     transfers: p.resourceTransfers,
     pointsCount: (pts[p.id] || []).length,
+    ults: ults[p.id] || [],
   })),
   chat: r.chat,
   leave: r.leaveEvents?.length,

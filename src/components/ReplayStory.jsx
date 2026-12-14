@@ -32,9 +32,26 @@ const ITEM_ICON = {
   shas: "btnscrollofhaste", skul: "btnsacrificialskull", bspd: "btnbootsofspeed", stwp: "btnscrolloftownportal",
   stel: "btnstaffofteleportation", pman: "btnpotionbluesmall", dust: "btndustofappearance", cnob: "btncirclet",
   phea: "btnpotiongreensmall", pnvl: "btnlesserinvulneralbility", spre: "btnstaffofpreservation", mcri: "btnmechanicalcritter",
-  shea: "btnscroll", tsct: "btnhumanwatchtower",
+  shea: "btnscroll", tsct: "btnhumanwatchtower", ssan: "btnstaffofsanctuary", oli2: "btnorboflightning", oslo: "btnorbofslowness",
+  ocor: "btnorbofcorruption", oven: "btnorbofvenom", tret: "btntomeofretraining", pams: "btnsnazzypotion", moon: "btnmoonstone",
+  wneg: "btnwandofneutralization", pinv: "btnlesserinvisibility", ckng: "btnhelmutpurple", rst1: "btngauntletsofogrepower",
+  prvt: "btnperiapt", tgrh: "btngreathall", spro: "btnscrollofprotection",
+};
+const ULT_ICON = {
+  AHmt: "btnmassteleport", AHav: "btnavatar", AHre: "btnresurrection", AHpx: "btnmarkoffire", AOww: "btnwhirlwind", AOeq: "btnearthquake",
+  AOvd: "btnbigbadvoodoospell", AUan: "btnanimatedead", AUdd: "btndeathanddecay", AUin: "btninfernal", AUls: "btnlocustswarm",
+  AEme: "btnmetamorphosis", AEtq: "btntranquility", AEsf: "btnstarfall", ANdo: "btndoom",
 };
 const itemSrc = (id) => (ITEM_ICON[id] ? `/hotkeys/icons/${ITEM_ICON[id]}.webp` : null);
+function ItemIcon({ it }) {
+  const src = itemSrc(it.id);
+  return (
+    <span className="it" title={`${it.name}${it.n > 1 ? ` x${it.n}` : ""}`}>
+      {src ? <img src={src} alt={it.name} /> : <span className="txt">{it.name}</span>}
+      {it.n > 1 && <b>{it.n}</b>}
+    </span>
+  );
+}
 const unitSrc = (id) => (HOTKEY_ICON[id] ? `/hotkeys/icons/${HOTKEY_ICON[id]}.webp` : `/units/${id}.png`);
 function UnitImg({ id, n, x, y, size = 40 }) {
   return (
@@ -219,12 +236,36 @@ export default function ReplayStory({ data, mapId }) {
             {!ghost && r.icon && <HeroImg icon={r.icon} x={cx - 22} y={cy - 22} size={44} stroke={TEAM_HEX[r.team]} />}
             {!ghost && (r.items || []).filter((it) => itemSrc(it.id)).map((it, k, a) => {
               // under the hero, or above it when the bottom of the visible map would cut them off
-              const iy = cy + 60 > vy + vh ? cy - 56 : cy + 26;
-              const ix = Math.min(Math.max(cx - a.length * 15, 4), V - a.length * 30 - 4) + k * 30;
+              const sz = r.harass ? 28 : 20, gap = sz + 2;
+              const iy = cy + 30 + sz > vy + vh ? cy - 28 - sz : cy + 26;
+              const ix = Math.min(Math.max(cx - a.length * gap / 2, 4), V - a.length * gap - 4) + k * gap;
               return (
                 <g key={it.id}><title>{`${r.name} bought ${it.name}`}</title>
-                  <image href={itemSrc(it.id)} x={ix} y={iy} width="28" height="28" />
-                  <rect x={ix} y={iy} width="28" height="28" fill="none" stroke={TEAM_HEX[r.team]} strokeWidth="1.5" /></g>
+                  <image href={itemSrc(it.id)} x={ix} y={iy} width={sz} height={sz} />
+                  <rect x={ix} y={iy} width={sz} height={sz} fill="none" stroke={TEAM_HEX[r.team]} strokeWidth="1.5" /></g>
+              );
+            })}
+          </g>
+        );
+      });
+    }
+    if (s.kind === "shopping") {
+      return s.shopRows.map((r) => {
+        const home = data.spawns.find((p) => p.name === r.name);
+        if (!home) return null;
+        const right = home.x > 0.5;
+        const y = home.y * V + (home.y < 0.2 ? 52 : home.y < 0.5 ? -34 : -4);
+        const its = r.items.filter((it) => itemSrc(it.id)).slice(0, 5);
+        return (
+          <g key={r.name}>
+            {its.map((it, k) => {
+              const x = home.x * V + (right ? -1 : 1) * (26 + k * 34) - (right ? 30 : 0);
+              return (
+                <g key={it.id}><title>{`${r.name}: ${it.name} x${it.n}`}</title>
+                  <image href={itemSrc(it.id)} x={x} y={y} width="30" height="30" />
+                  <rect x={x} y={y} width="30" height="30" fill="none" stroke={TEAM_HEX[r.team]} strokeWidth="1.5" />
+                  {it.n > 1 && <text x={x + 28} y={y + 28} textAnchor="end" fill="#fff" fontSize="13" fontWeight="700" fontFamily="var(--font-mono)" stroke="#000" strokeWidth="3" paintOrder="stroke">{it.n}</text>}
+                </g>
               );
             })}
           </g>
@@ -452,7 +493,7 @@ export default function ReplayStory({ data, mapId }) {
           </svg>
         </MapFrame>
         <Legend>
-          <Clock>{s.kind === "openings" ? "0:00 - 7:00" : s.kind === "spawns" ? "0:00" : s.kind === "why" ? `end ${mmss(s.t0)}` : s.kind === "fight" ? mmss(s.t0) : `${mmss(s.t0)} - ${mmss(s.t1)}`}</Clock>
+          <Clock>{s.kind === "openings" ? "0:00 - 7:00" : s.kind === "shopping" ? "whole game" : s.kind === "spawns" ? "0:00" : s.kind === "why" ? `end ${mmss(s.t0)}` : s.kind === "fight" ? mmss(s.t0) : `${mmss(s.t0)} - ${mmss(s.t1)}`}</Clock>
           <span><Square /> base</span>
           {s.kind === "openings" && <span><Ring /> first creep camp (dashed line = went to harass a base)</span>}
           {s.kind === "expos" && <span><Hall /> expansion (town hall order)</span>}
@@ -465,19 +506,27 @@ export default function ReplayStory({ data, mapId }) {
       <Steps>
         {steps.map((st, i) => (
           <Step key={i} data-i={i} ref={(el) => { refs.current[i] = el; }} $on={i === active} $kind={st.kind}>
-            <StepTime>{st.kind === "openings" ? "0:00 - 7:00" : st.kind === "spawns" ? "0:00" : st.kind === "why" ? `end ${mmss(st.t0)}` : `${mmss(st.t0)} - ${mmss(st.t1)}`}</StepTime>
+            <StepTime>{st.kind === "openings" ? "0:00 - 7:00" : st.kind === "shopping" ? "whole game" : st.kind === "spawns" ? "0:00" : st.kind === "why" ? `end ${mmss(st.t0)}` : `${mmss(st.t0)} - ${mmss(st.t1)}`}</StepTime>
             <StepTitle>{st.title}</StepTitle>
             <StepText>{st.text}</StepText>
-            {st.kind === "openings" && st.openings?.some((r) => r.items?.length) && (
+            {st.kind === "openings" && st.openings?.some((r) => r.items?.length || r.shop) && (
               <Bought>
-                {st.openings.filter((r) => r.items?.length).map((r) => (
+                <GroupHead>Bought before the first creep or harass</GroupHead>
+                {st.openings.filter((r) => r.items?.length || r.shop).map((r) => (
                   <div key={r.name} style={{ borderLeftColor: TEAM_HEX[r.team] }}>
-                    <span className="nm">{r.name}</span><span className="lbl">bought before harassing</span>
-                    {r.items.map((it) => (
-                      <span key={it.id} className="it" title={it.name}>
-                        {itemSrc(it.id) && <img src={itemSrc(it.id)} alt="" />}{it.name}{it.n > 1 ? ` x${it.n}` : ""}
-                      </span>
-                    ))}
+                    <span className="nm">{r.name}</span>
+                    {r.shop !== undefined && <span className="lbl">shop {mmss(r.shop)}</span>}
+                    {r.items.map((it) => <ItemIcon key={it.id} it={it} />)}
+                  </div>
+                ))}
+              </Bought>
+            )}
+            {st.kind === "shopping" && (
+              <Bought>
+                {st.shopRows.map((r) => (
+                  <div key={r.name} style={{ borderLeftColor: TEAM_HEX[r.team] }}>
+                    <span className="nm">{r.name}</span><span className="lbl">{r.total}</span>
+                    {r.items.map((it) => <ItemIcon key={it.id} it={it} />)}
                   </div>
                 ))}
               </Bought>
@@ -565,6 +614,17 @@ export default function ReplayStory({ data, mapId }) {
                   </Group>
                 ))}
               </Groups>
+            )}
+            {st.ults?.length > 0 && (
+              <Ults>
+                <GroupHead>Ultimates</GroupHead>
+                {st.ults.map((u) => (
+                  <span key={`${u.name}-${u.code}-${u.t}`} style={{ borderLeftColor: TEAM_HEX[u.team] }}>
+                    <img src={`/hotkeys/icons/${ULT_ICON[u.code]}.webp`} alt="" />
+                    <b>{u.name}</b> {u.ult} <em>{mmss(u.t)}</em>
+                  </span>
+                ))}
+              </Ults>
             )}
             {st.army && !st.sub && (
               <Stats>
@@ -725,13 +785,24 @@ const RaceBox = styled.div`
   .chip em { font: var(--text-xxs) var(--font-mono); font-style: normal; color: #ccc; }
   .foot { font: var(--text-xxs) var(--font-mono); color: var(--grey-light); }
 `;
+const Ults = styled.div`
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: var(--space-3);
+  > span:first-child { width: 100%; }
+  > span { display: inline-flex; align-items: center; gap: 6px; border-left: 2px solid; padding-left: 6px; font: var(--text-xs) var(--font-body); color: #ddd; }
+  img { width: 30px; height: 30px; border: 1px solid var(--gold); border-radius: 2px; }
+  b { font-family: var(--font-display); color: var(--gold); font-weight: normal; }
+  em { font: var(--text-xxs) var(--font-mono); font-style: normal; color: #aaa; }
+`;
 const Bought = styled.div`
   display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-3);
-  > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border-left: 2px solid; padding-left: 8px; }
-  .nm { font-family: var(--font-display); color: var(--gold); }
+  > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; border-left: 2px solid; padding-left: 8px; }
+  .nm { font-family: var(--font-display); color: var(--gold); margin-right: 4px; }
   .lbl { font: var(--text-xxs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--grey-light); }
-  .it { display: inline-flex; align-items: center; gap: 6px; font: var(--text-xs) var(--font-body); color: #ddd; }
-  .it img { width: 28px; height: 28px; border: 1px solid #777; border-radius: 2px; }
+  .nm { min-width: 96px; }
+  .it { position: relative; display: inline-flex; }
+  .it img { width: 28px; height: 28px; border: 1px solid #777; border-radius: 2px; display: block; }
+  .it .txt { font: var(--text-xxs) var(--font-mono); color: #ccc; border: 1px solid #555; border-radius: 2px; padding: 4px 6px; }
+  .it b { position: absolute; right: 1px; bottom: -1px; font: 700 11px var(--font-mono); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 `;
 const HeroList = styled.div`
   display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-3);
