@@ -770,6 +770,9 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
                 </>
               );
             })()}
+            {(data.mines || []).map(([mx, my]) => (
+              <circle key={`mine-${mx}-${my}`} cx={mx * V} cy={my * V} r="9" fill="#fcdb33" fillOpacity="0.18" stroke="#fcdb33" strokeOpacity="0.55" strokeWidth="2" />
+            ))}
             {data.spawns.map((p) => {
               const right = p.x > 0.5;
               return (

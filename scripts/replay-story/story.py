@@ -1167,6 +1167,8 @@ if against and why_s: short += f" That was despite {join(against)}."
 if allmiss and edges.get('The final fight') == W: short += f" {join(allmiss)} {verb(allmiss)} missing from the final fight, so it was {len(lastf['roster']['present'][W])}v{len(lastf['roster']['present'][Lz])}."
 if decided_note and since >= 5: short += f" {wn} led on spending every minute from {since}:00 on."
 arc.insert(0, {'kind': 'summary', 'title': 'In short', 't0': 0, 't1': ins['durationSec'], 'text': short.replace('In short: ', '')})
+# gold mines from the map file: some minimap images are bare terrain, so the page draws them
+ins['mines'] = [[round(x, 3), round(y, 3)] for x, y in MINES]
 # strength we can measure exactly: team hero levels (sum of every hero's level), Blue minus Red, per minute
 ins['heroLead'] = [team_lv(1, m * 60) - team_lv(2, m * 60) for m in range(len(ins['lead']))]
 ins['story'] = arc
