@@ -157,10 +157,8 @@ const DailyView = ({ dayParam }) => {
 
   return (
     <div className="news-daily-content">
-      {/* Back + day tabs */}
+      {/* Day tabs */}
       <PageNav
-        backTo="/news"
-        backLabel="News"
         tabs={allDigests.slice(0, 7).map((d, i) => ({
           key: String(i),
           label: formatDigestLabel(d.date),

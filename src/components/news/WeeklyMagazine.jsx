@@ -2807,11 +2807,9 @@ const WeeklyMagazine = ({ weekParam, isAdmin = false, apiKey = "" }) => {
 
   return (
     <div className={`mg-page ${ed.isEditorial ? "mg-page--editorial" : ""}`}>
-      {/* Back + week tabs - hidden during splash, sticky after scroll */}
+      {/* Week tabs - hidden during splash, sticky after scroll */}
       <div className={`mg-page-nav-wrap${navVisible ? " mg-nav--visible" : ""}`}>
         <PageNav
-          backTo="/news"
-          backLabel="News"
           tabs={weeklyDigests.slice(0, 5).map((w, i) => ({
             key: String(i),
             label: formatWeekRange(w.week_start, w.week_end),

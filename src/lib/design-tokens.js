@@ -356,7 +356,7 @@ export const components = [
   { name: 'Select', description: 'Dropdown with custom arrow' },
   { name: 'Input', description: 'Text input; $fullWidth, $error' },
   { name: 'PlayerSearch', description: 'Player search field; onClear, $fullWidth, $width, $focusWidth' },
-  { name: 'PageNav', description: 'Back link + sibling tabs' },
+  { name: 'PageNav', description: 'Sibling tabs (no back link)' },
   { name: 'PageHero', description: 'Page eyebrow + title + lead' },
   { name: 'ConfirmModal', description: 'window.confirm replacement; danger/gold/success' },
   { name: 'Skeleton', description: 'Loading placeholders: Skeleton, SkeletonCircle' },

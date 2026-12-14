@@ -102,8 +102,6 @@ function ReplayLabInner() {
     <PageLayout bare>
       <Inner>
         <PageNav
-          backTo="/"
-          backLabel="Home"
           tabs={TABS}
           activeTab={activeTab}
           onTab={switchTab}

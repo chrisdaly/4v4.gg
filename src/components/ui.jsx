@@ -5,7 +5,6 @@
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import styled from "styled-components";
-import { Link } from "react-router-dom";
 import { PageLayout, PageHero } from "./PageLayout";
 import { raceMapping, raceIcons } from "../lib/constants";
 
@@ -726,32 +725,6 @@ const PageNavWrap = styled.nav`
   }
 `;
 
-const BackLink = styled(Link)`
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  text-decoration: none;
-  color: var(--gold);
-  flex-shrink: 0;
-
-  &:hover .pn-arrow { transform: translateX(-3px); }
-  &:hover .pn-label { color: var(--white); }
-`;
-
-const BackArrow = styled.span.attrs({ className: "pn-arrow" })`
-  font-size: var(--text-sm);
-  line-height: 1;
-  transition: transform var(--transition), color var(--transition);
-`;
-
-const BackLabel = styled.span.attrs({ className: "pn-label" })`
-  font-family: var(--font-mono);
-  font-size: var(--text-xxs);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  transition: color var(--transition);
-`;
-
 const Tabs = styled.div`
   display: flex;
   gap: var(--space-1);
@@ -784,21 +757,17 @@ const Tab = styled.button`
 `;
 
 /**
- * PageNav - Combined back-link + sub-tabs navigation.
+ * PageNav - a page's sibling tabs (days, weeks, tools). No back link: the
+ * navbar and the browser's back button already do that job.
  *
- * @param {string}   backTo    - Route path for the back link
- * @param {string}   backLabel - Label shown next to the arrow (e.g. "News")
- * @param {Array}    tabs      - Array of { key, label } for sub-tabs (optional)
+ * @param {Array}    tabs      - Array of { key, label }; renders nothing without them
  * @param {string}   activeTab - Key of the currently active tab
  * @param {Function} onTab     - Called with tab key when a tab is clicked
  */
-export const PageNav = ({ backTo, backLabel, tabs, activeTab, onTab }) => (
-  <PageNavWrap className="reveal" style={{ "--delay": "0.03s" }}>
-    <BackLink to={backTo}>
-      <BackArrow>&#8592;</BackArrow>
-      <BackLabel>{backLabel}</BackLabel>
-    </BackLink>
-    {tabs && tabs.length > 0 && (
+export const PageNav = ({ tabs, activeTab, onTab }) => {
+  if (!tabs || tabs.length === 0) return null;
+  return (
+    <PageNavWrap className="reveal" style={{ "--delay": "0.03s" }}>
       <Tabs>
         {tabs.map(t => (
           <Tab key={t.key} $active={t.key === activeTab} onClick={() => onTab?.(t.key)}>
@@ -806,9 +775,9 @@ export const PageNav = ({ backTo, backLabel, tabs, activeTab, onTab }) => (
           </Tab>
         ))}
       </Tabs>
-    )}
-  </PageNavWrap>
-);
+    </PageNavWrap>
+  );
+};
 
 /** Confirm modal - drop-in replacement for window.confirm() */
 export const ConfirmModal = ({
