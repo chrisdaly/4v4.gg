@@ -358,8 +358,9 @@ for r in reds:
 never = [r for r in other_reds if not r['name'] and not r.get('beside')]
 late = [r for r in other_reds if r['name']]
 beside = [r for r in other_reds if r.get('beside')]
+late_s = ', '.join(r['name'] + ' ' + mm(r['t']) for r in sorted(late, key=lambda r: r['t']))
 txt = (f"The map has {len(CAMPS['red'])} red camps, the hardest creeps with the best item drops: {len(reds)} creeped before 10:00"
-       + (f", {len(late)} later ({', '.join(f'{r['name']} {mm(r['t'])}' for r in sorted(late, key=lambda r: r['t']))})" if late else '')
+       + (f", {len(late)} later ({late_s})" if late else '')
        + (f", {len(never)} never" if never else '')
        + (f", and {len(beside)} beside a base, where creeping and defending look the same" if beside else '') + ". "
        + txt.replace('These hard camps drop the best items. ', ''))
@@ -600,8 +601,8 @@ def who(i): return [(r['name'], next(it for it in r['items'] if it['id'] == i)) 
 sx = []
 tp = {t_: total('stwp', [n for n in names if team[n] == t_]) for t_ in (1, 2)}
 if tp[1] + tp[2]: sx.append(f"Town Portals: Blue {tp[1]}, Red {tp[2]}.")
-if who('dust'): sx.append(f"Dust of Appearance: {join([f'{n} ({it["n"]}, first {mm(it["t"])})' for n, it in who('dust')])}.")
-if who('skul'): sx.append(f"Sacrificial Skulls (blight to build on, usually for an expansion): {join([f'{n} {it["n"]}' for n, it in who('skul')])}.")
+if who('dust'): sx.append("Dust of Appearance: " + join([n + " (" + str(it['n']) + ", first " + mm(it['t']) + ")" for n, it in who('dust')]) + ".")
+if who('skul'): sx.append("Sacrificial Skulls (blight to build on, usually for an expansion): " + join([n + " " + str(it['n']) for n, it in who('skul')]) + ".")
 if who('tret'): sx.append(f"Tome of Retraining: {join([n for n, _ in who('tret')])}.")
 fast_shop = sorted([(r['shop'], r['name']) for r in rows if r.get('shop') is not None])
 if fast_shop: sx.append(f"Fast shop (Tomb of Relics before 4:00): {join([f'{n} {mm(t)}' for t, n in fast_shop])}.")
