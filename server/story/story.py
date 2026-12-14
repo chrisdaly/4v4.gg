@@ -516,6 +516,17 @@ from collections import Counter
 def army_mix(n, t):  # unit types ordered in the 8 minutes before t (orders, not survivors)
     p = next(p for p in mk['players'] if p['name'] == n)
     c = Counter((e['id'], e['name'].split('/')[0]) for e in p['events'] if e['k'] == 'unit' and t - 480 <= e['ms'] / 1000 < t and e['id'][0].islower() and e['name'] not in WORKER)
+    # Obsidian Statues morph into Destroyers (order 852531). The replay doesn't say how many statues each order
+    # took, so count one per order, capped by the statues built so far: a floor, not an exact number.
+    dp = next((q for q in dump['players'] if q['name'].split('#')[0] == n), {})
+    mo = sum(1 for ms in dp.get('morphs', []) if ms / 1000 < t)
+    built = sum(1 for e in p['events'] if e['id'] == 'uobs' and e['ms'] / 1000 < t)
+    d = min(mo, built)
+    if d:
+        k_ = ('uobs', 'Obsidian Statue')
+        c[k_] = max(0, c.get(k_, 0) - d)
+        if not c[k_]: del c[k_]
+        c[('ubsp', 'Destroyer')] = d
     return [{'id': i, 'unit': u, 'n': k} for (i, u), k in c.most_common(3)]
 first_hero = {}
 for p in dump['players']:
