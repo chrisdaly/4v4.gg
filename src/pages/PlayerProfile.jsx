@@ -30,6 +30,7 @@ import ProfileBanner from "../components/profile/ProfileBanner";
 import ProfileStrip from "../components/profile/ProfileStrip";
 import ProfileTabs from "../components/profile/ProfileTabs";
 import ProfilePreviews from "../components/profile/ProfilePreviews";
+import PlaystyleSheet, { SHEET_MIN_GAMES } from "../components/profile/PlaystyleSheet";
 import ProfileBuilds, { BuildOrder } from "../components/profile/ProfileBuilds";
 import ScoutTab from "./replay-lab/ScoutTab";
 import PlayerCompare from "../components/PlayerCompare";
@@ -41,6 +42,7 @@ const PROFILE_TABS = [
   { key: "matches", label: "Matches" },
   { key: "stats", label: "Stats" },
   { key: "playstyle", label: "Playstyle" },
+  { key: "mechanics", label: "Mechanics" },
   { key: "activity", label: "Activity" },
 ];
 
@@ -157,7 +159,7 @@ const PlayerProfile = () => {
   const [activeTab, setActiveTabState] = useState(() => {
     const params = new URLSearchParams(rrLocation.search);
     const tab = params.get('tab');
-    return ['matches', 'stats', 'playstyle', 'activity'].includes(tab) ? tab : 'matches';
+    return PROFILE_TABS.some((t) => t.key === tab) ? tab : 'matches';
   });
 
   // Update URL via React Router so other components (ScoutTab) see the change
@@ -167,6 +169,13 @@ const PlayerProfile = () => {
     if (tab === 'matches') p.delete('tab');
     else p.set('tab', tab);
     rrHistory.replace({ search: p.toString() ? `?${p}` : '' });
+  };
+  // A preview card opens its tab and brings it into view: the tab content sits below the fold
+  const openTab = (tab) => {
+    setActiveTab(tab);
+    requestAnimationFrame(() => {
+      document.querySelector('[aria-label="Profile sections"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   };
   // The Stats tab's compare panel: the other player lives in ?vs= so a
   // comparison can be linked
@@ -1197,7 +1206,7 @@ const PlayerProfile = () => {
           seasonGames={seasonGames}
           currentSeason={currentSeason}
           lastGameAt={lastSeenMatch?.endTime || null}
-          onOpen={setActiveTab}
+          onOpen={openTab}
         />
         <ProfileTabs tabs={PROFILE_TABS} activeTab={activeTab} onTab={setActiveTab} />
 
@@ -1636,6 +1645,15 @@ const PlayerProfile = () => {
       {/* Playstyle Tab Content */}
       {activeTab === 'playstyle' && (
         <div className="playstyle-tab-content reveal" style={{ "--delay": "0.1s" }}>
+          {playstyle?.summary?.sheet?.games >= SHEET_MIN_GAMES && (
+            <section className="activity-section pbd-section">
+              <div className="section-header">
+                <h2 className="section-title">Path and stance</h2>
+                <span className="section-hint">first eight minutes of their last {playstyle.summary.sheet.games} games</span>
+              </div>
+              <PlaystyleSheet sheet={playstyle.summary.sheet} />
+            </section>
+          )}
           {playstyle?.summary?.builds && (
             <section className="activity-section pbd-section">
               <div className="section-header">
@@ -1658,6 +1676,12 @@ const PlayerProfile = () => {
               <BuildOrder lastBuild={playstyle.summary.builds.lastBuild} />
             </section>
           )}
+        </div>
+      )}
+
+      {/* Mechanics Tab Content: control groups, speed and habits from their replays */}
+      {activeTab === 'mechanics' && (
+        <div className="playstyle-tab-content reveal" style={{ "--delay": "0.1s" }}>
           <ScoutTab initialPlayer={battleTag} embedded />
         </div>
       )}

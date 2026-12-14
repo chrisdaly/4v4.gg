@@ -348,7 +348,7 @@ const SUPPORT_IDS = new Set([
 
 const VIOLET = "#a78bfa";
 
-function inferRole(units) {
+export function inferRole(units) {
   if (!units || units.length === 0) return { label: "Units", color: "var(--gold)" };
   const totalCount = units.reduce((s, u) => s + u.count, 0);
   if (totalCount === 0) return { label: "Units", color: "var(--gold)" };

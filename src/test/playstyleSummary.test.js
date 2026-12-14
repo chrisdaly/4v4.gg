@@ -50,19 +50,75 @@ describe('builds', () => {
 
   it('counts hero pairs in pick order, units per game without workers, and expansions', () => {
     const rows = [
-      row([hero('Ulic', 400000), hero('Udea', 170000)], { uaco: 14, ugho: 7, ucry: 8 }, { unpl: 1, unp1: 1 }),
+      row([hero('Ulic', 400000), hero('Udea', 170000), hero('Udre', 700000)], { uaco: 14, ugho: 7, ucry: 8 }, { unpl: 1, unp1: 1 }),
       row([hero('Udea', 160000), hero('Ulic', 380000)], { uaco: 12, ugho: 9, ufro: 2 }, { unp1: 1 }),
       row([hero('Ekee', 150000), hero('Emoo', 300000)], { ewsp: 5, ehip: 6 }, { etol: 1 }),
     ];
     const b = buildsOf(rows);
     expect(b.of).toBe(3);
-    expect(b.heroPairs[0]).toEqual({ ids: ['Udea', 'Ulic'], games: 2 });
-    expect(b.units[0]).toEqual({ id: 'ugho', games: 2 });
+    expect(b.heroPairs[0]).toEqual({ ids: ['Udea', 'Ulic'], games: 2, third: { id: 'Udre', games: 1 } });
+    expect(b.heroPairs[1].third).toBeNull();
+    expect(b.units[0]).toMatchObject({ id: 'ugho', games: 2 });
     expect(b.units.map((u) => u.id)).not.toContain('uaco');
     expect(b.expands).toBe(2);
   });
 
+  it('ranks units by share of the army, not by games with any', () => {
+    // MOCKBA: one Archer every game, then mass Dryads and Chimaeras
+    const rows = [row([], { earc: 1, edry: 12, echm: 4 }, {}), row([], { earc: 1, edry: 10 }, {})];
+    const b = buildsOf(rows);
+    expect(b.units.map((u) => u.id)).toEqual(['edry', 'echm', 'earc']);
+    expect(b.units[2]).toEqual({ id: 'earc', games: 2, share: 2 / 28 });
+  });
+
   it('is null with no summaries', () => {
     expect(buildsOf([{ heroes: '[]', units_summary: null, buildings_summary: null }])).toBeNull();
+  });
+});
+
+describe('strats', () => {
+  it('splits games by main unit, with the usual count when made', async () => {
+    const { stratsOf } = await import('../../server/src/playstyleSummary.js');
+    const chims = { earc: 1, echm: 10, ewsp: 20 };
+    const archers = { earc: 20, edot: 2 };
+    const hunts = { esen: 20 };
+    const rows = [chims, chims, { earc: 1, echm: 9 }, archers, archers, archers, hunts, hunts, hunts, { earc: 2 }];
+    const s = stratsOf(rows);
+    expect(s.map((x) => [x.main, x.games])).toEqual([['echm', 3], ['earc', 3], ['esen', 3]]);
+    expect(s[0].of).toBe(9); // the 2-Archer game had no army yet
+    expect(s[0].units[0]).toEqual({ id: 'echm', usual: 10, games: 3 });
+  });
+
+  it('carries each strat\'s heroes and maps, and marks a rush from a defensive player as a pocket strat', async () => {
+    const { stratsOf } = await import('../../server/src/playstyleSummary.js');
+    const turtle = (map) => ({ units: { echm: 10, earc: 8 }, heroes: ['Ekee'], stance: 'defensive', map });
+    const rush = (heroes) => ({ units: { esen: 14 }, heroes, stance: 'aggressive', map: '12_w3c_260919_1153_MurgulOasis' });
+    const rows = [...Array(14).fill(0).map((_, i) => turtle(i % 2 ? 'Arathor' : 'Lilious')), rush(['Emoo']), rush(['Emoo', 'Ekee']), rush(['Ekee'])];
+    const [main, pocket] = stratsOf(rows);
+    expect(main).toMatchObject({ main: 'echm', tier: 'go', stance: 'defensive', heroes: [{ ids: ['Ekee'], games: 14 }] });
+    expect(pocket).toMatchObject({ main: 'esen', tier: 'pocket', stance: 'aggressive', games: 3 });
+    expect(pocket.maps).toEqual([{ name: 'Murgul Oasis', games: 3 }]);
+    expect(pocket.heroes.map((h) => h.ids)).toContainEqual(['Emoo']);
+  });
+
+  it('keeps a defensive variant of a neutral player as a minor strat, not a pocket one', async () => {
+    const { stratsOf } = await import('../../server/src/playstyleSummary.js');
+    const usual = { units: { hfoo: 12, hpea: 5 }, stance: 'neutral' };
+    const turtle = { units: { hrif: 12 }, stance: 'defensive' };
+    const s = stratsOf([...Array(16).fill(usual), turtle, turtle, turtle]);
+    expect(s.find((x) => x.main === 'hrif').tier).toBe('some');
+  });
+
+  it('names the third hero a pair takes', async () => {
+    const { stratsOf } = await import('../../server/src/playstyleSummary.js');
+    const g = (heroes) => ({ units: { orai: 12 }, heroes });
+    const [st] = stratsOf([g(['Obla', 'Oshd', 'Otch']), g(['Obla', 'Oshd', 'Otch']), g(['Obla', 'Oshd'])]);
+    expect(st.heroes[0]).toEqual({ ids: ['Obla', 'Oshd'], games: 3, third: { id: 'Otch', games: 2 } });
+  });
+
+  it('leaves out one-offs', async () => {
+    const { stratsOf } = await import('../../server/src/playstyleSummary.js');
+    const rows = [...Array(9).fill({ echm: 10 }), { esen: 20 }, { esen: 20 }];
+    expect(stratsOf(rows).map((x) => x.main)).toEqual(['echm']);
   });
 });
