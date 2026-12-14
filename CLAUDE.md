@@ -43,6 +43,8 @@ The relay server source is in `server/`. Token is injected via `POST /api/admin/
 
 **CORS:** the relay only allows `https://4v4.gg`, `localhost:3000` and `localhost:3001`. A dev server or preview on any other port gets no data back.
 
+**Deploying the relay:** do not run `fly deploy` from a session. Merge to main; the Deploy relay GitHub Action ships `server/` daily at 12:00 UTC when it changed (or on a manual run). `server/deploy.sh` refuses anything that is not `origin/main`. Details in `server/OPERATIONS.md`, Deploying.
+
 **Operations:** see `server/OPERATIONS.md` for the production runbook - backups (Litestream), DB corruption recovery, disk management, token refresh, and the June 2026 data-loss incident. Key rules: never scale the relay above 1 machine (volume split-brain), and the server intentionally exits rather than auto-repairing a corrupt DB.
 
 ## Architecture

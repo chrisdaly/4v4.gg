@@ -56,7 +56,8 @@ app.use('/og', ogRoutes);
 app.get('/api/health', (_req, res) => {
   let token = {};
   try { token = getTokenHealth(); } catch { /* keep health fast and infallible */ }
-  res.json({ status: 'ok', uptime: process.uptime(), ...token, ...getDiskHealth() });
+  // commit: the git SHA deploy.sh shipped, so anyone can see what is live
+  res.json({ status: 'ok', commit: process.env.GIT_SHA || null, uptime: process.uptime(), ...token, ...getDiskHealth() });
 });
 
 initDb();
