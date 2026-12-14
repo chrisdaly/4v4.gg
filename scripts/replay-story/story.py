@@ -85,7 +85,7 @@ for pid, ms, hid, x, y in halls:
         continue
     if same and same['name'] != n and team[same['name']] != team[n]:
         same['contestedBy'] = n
-    expos.append({'name': n, 'team': team[n], 't': t, 'times': [t], 'id': hid, 'mine': mine, 'raw': (nx, ny), 'x': round(nx, 3), 'y': round(ny, 3)})
+    expos.append({'name': n, 'team': team[n], 't': t, 'times': [t], 'id': hid, 'tiny': hid == 'tiny', 'mine': mine, 'raw': (nx, ny), 'x': round(nx, 3), 'y': round(ny, 3)})
 def crept(e):
     pid = next(p['id'] for p in dump['players'] if p['name'].split('#')[0] == e['name'])
     c = 0
@@ -251,6 +251,15 @@ for n in names:
     o = op[n]; fc = first_camp(n)
     har = o['harass'] if o['harass'] and (not fc or o['harass']['first'] < fc['t']) else None
     rows.append({'name': n, 'team': team[n], 'hero': HN0.get(o['hero'], o['hero']), 'heroT': o['heroT'], 'lv3': o['lv3'], 'first': fc, 'harass': har})
+SHOPN = {'utom': 'Tomb of Relics', 'ovln': 'Voodoo Lounge', 'hvlt': 'Arcane Vault', 'eden': 'Ancient of Wonders', 'ngme': 'Goblin Merchant', 'nmrk': 'Marketplace'}
+def sold(n, a, b):
+    p = next(p for p in dump['players'] if p['name'].split('#')[0] == n)
+    out = []
+    for i, (ms, shop) in enumerate(p.get('sells', [])):
+        t = round(ms / 1000)
+        if a <= t < b:  # the first sale in the first 3 minutes is the hero's free Town Portal: nothing else is in the bag yet
+            out.append({'t': t, 'shop': SHOPN.get(shop, shop), 'what': 'Town Portal' if i == 0 and t < 180 else 'item'})
+    return out
 def bought(n, a, b):
     es = [e for p in mk['players'] if p['name'] == n for e in p['events'] if e['k'] == 'item' and a <= e['ms'] / 1000 < b]
     seen = {}
@@ -259,6 +268,7 @@ def bought(n, a, b):
 for r in rows:
     cut = r['harass']['first'] if r['harass'] else r['first']['t'] if r['first'] else 300
     r['items'] = bought(r['name'], 0, cut)
+    r['sold'] = sold(r['name'], 0, cut + 30)
     shop = next((e['ms'] / 1000 for p in mk['players'] if p['name'] == r['name'] for e in p['events'] if e['k'] == 'building' and e['id'] == 'utom'), None)
     if shop is not None and shop < 240: r['shop'] = round(shop)
 arc = []
@@ -339,7 +349,7 @@ for r in other_reds:
     if r.get('beside'): txt += f" One sits beside {r['beside']}'s base, where the replay can't tell creeping from defending."
 
 if late: txt += ' Later: ' + ', '.join(f"{r['name']} {mm(r['t'])}" for r in sorted(late, key=lambda r: r['t'])) + '.'
-tiny = [(p['name'], round(e['ms'] / 1000)) for p in mk['players'] for e in p['events'] if e['name'] == 'Tiny Great Hall']
+tiny = []  # Tiny Great Halls come through halls.mjs as placed expansions
 PL = {p['name']: p for p in ins['players']}
 def tier(n, t):
     p = PL[n]; return 'T3' if p['t3'] and t >= p['t3'] else 'T2' if p['t2'] and t >= p['t2'] else 'T1'
@@ -349,10 +359,19 @@ def spot(e):
     if edge: return 'pocket, own edge'
     if not own and abs(e['x'] - 0.5) > 0.08: return "on Team " + str(3 - e['team']) + "'s side"
     return 'in the middle' if abs(e['x'] - 0.5) < 0.15 else 'own side'
+def gap(d): return f"{d}s" if d < 60 else f"{round(d / 60)} min"
+def site(e):
+    # where a later base sits: behind an ally (their natural, so the enemy has to go through that ally first) or out in the open
+    o = min(sp.values(), key=lambda q: dist((e['x'], e['y']), (q['x'], q['y'])))
+    d = dist((e['x'], e['y']), (o['x'], o['y']))
+    if o['team'] == e['team'] and o['name'] != e['name'] and d < 0.22: return f"on {o['name']}'s natural", 'safe'
+    if o['team'] != e['team'] and d < 0.3: return f"near {o['name']}'s base", 'exposed'
+    if o['name'] == e['name'] and d < 0.22: return 'beside own base', 'safe'
+    return ('in the middle' if abs(e['x'] - 0.5) < 0.12 else 'out on the edge' if min(e['x'], 1 - e['x']) < 0.2 else 'in the open'), 'exposed'
 arc_later = []
 firsts = {}
 for e in sorted(expos, key=lambda e: e['t']): firsts.setdefault(e['name'], e)
-rest = [e for e in expos if firsts[e['name']] is not e]
+rest = [e for e in expos if firsts[e['name']] is not e or e['t'] >= 420]  # late 2nd bases (often a Tiny Great Hall) belong here too
 for lo, hi, title in ((0, 900, 'Third bases'), (900, 99999, 'Late bases')):
     es = [e for e in rest if lo <= e['t'] < hi]
     ti = [(n, t) for n, t in tiny if lo <= t < hi]
@@ -373,16 +392,30 @@ for lo, hi, title in ((0, 900, 'Third bases'), (900, 99999, 'Late bases')):
     for e in ice: head += f" {e['name']}'s {ordinal(e).replace(' base', '')} was later taken over by {e['contestedBy']}."
     chips = [{'name': e['name'], 'team': e['team'], 't': e['t'], 'label': ordinal(e).replace(' base', ''), 'tag': 'middle' if spot(e) == 'in the middle' else spot(e).replace('pocket, own edge', 'pocket').replace("Team 1's side", "Blue's side").replace("Team 2's side", "Red's side")} for e in es]
     chips += [{'name': n, 'team': team[n], 't': t, 'label': 'Tiny Hall', 'tag': ''} for n, t in ti]
+    for c in chips:
+        e = next(e for e in es if e['name'] == c['name'] and e['t'] == c['t'])
+        c['site'], c['risk'] = site(e)
+        if e.get('tiny'): c['label'] = 'Tiny Great Hall'
+    race3 = [{'name': c['name'], 'team': c['team'], 't': c['t'], 'tag': ('tiny, ' if 'Tiny' in c['label'] else '') + c['site'].replace("'s natural", "'s nat").replace('on ', '')} for c in chips]
     body = ''
     t0 = min([e['t'] for e in es] + [t for _, t in ti]); t1 = max([e['t'] for e in es] + [t for _, t in ti])
     if lo == 0:
+        firstb = {t: min((c for c in chips if c['team'] == t), key=lambda c: c['t'], default=None) for t in (1, 2)}
+        live = [c for c in firstb.values() if c]
+        if live:
+            a = min(live, key=lambda c: c['t']); b = firstb[3 - a['team']]
+            head = (f"{a['name']} took the game's first {a['label']} base at {mm(a['t'])}" + (' with a Tiny Great Hall' if 'Tiny' in a['label'] else '') + f", {a['site']}"
+                    + (": behind an ally, so safer than a base out in the open." if 'natural' in a['site'] else '.')
+                    + (f" {TN[b['team']]}'s first new base came {gap(b['t'] - a['t'])} later ({b['name']}'s {b['label']} at {mm(b['t'])}, {b['site']})." if b else f" {TN[3 - a['team']]} took none before 15:00."))
+            tinies = [c for c in chips if 'Tiny' in c['label'] and c is not a]
+            for c in tinies: head += f" {c['name']} placed a Tiny Great Hall {c['site']} at {mm(c['t'])}."
         for t in (1, 2):
             none = [n for n in names if team[n] == t and not any(e['name'] == n for e in expos)]
             fast3 = [e for e in es if e['team'] == t and ordinal(e).startswith('3rd')]
-            if none and fast3:
+            if False and none and fast3:
                 tg = [n for n in none if any(x == n for x, _ in ti)]
                 head += f" {fast3[0]['name']} took a 3rd at {mm(fast3[0]['t'])} while {join(none)} never expanded" + (f" ({join(tg)} only dropped a Tiny Great Hall)" if tg else '') + '.'
-    arc_later.append({'kind': 'expos', 'title': title, 't0': t0, 't1': t1, 'from': t0, 'text': head, 'list': sorted(chips, key=lambda c: c['t'])})
+    arc_later.append({'kind': 'expos', 'title': title, 't0': t0, 't1': t1, 'from': t0, 'text': head, 'list': sorted(chips, key=lambda c: c['t']), 'race': race3, 'raceCut': None})
 if reds: arc.append({'kind': 'reds', 'title': 'Red camps', 't0': reds[0]['t'], 't1': reds[-1]['t'], 'text': txt, 'reds': reds, 'otherReds': other_reds})
 fs = [s for s in steps if s['kind'] == 'fight']
 def lead_after(t):
@@ -543,7 +576,7 @@ fast_shop = sorted([(r['shop'], r['name']) for r in rows if r.get('shop') is not
 if fast_shop: sx.append(f"Fast shop (Tomb of Relics before 4:00): {join([f'{n} {mm(t)}' for t, n in fast_shop])}.")
 big = max(shop_rows, key=lambda r: r['total'], default=None)
 if big: sx.append(f"{big['name']} bought the most: {big['total']} items.")
-if shop_rows:
+if False and shop_rows:
     h0 = next((a['t0'] for a in arc if a['kind'] == 'heroes'), 600)
     arc.append({'kind': 'shopping', 'title': 'Shopping', 't0': h0 + 1, 't1': END, 'text': ' '.join(sx), 'shopRows': shop_rows})
 # harass impact: what the raids plausibly cost (replays have no damage, so only side effects)
@@ -585,13 +618,35 @@ for r in [r for r in rows if r['harass']]:
     order = []
     for _, v in visits:
         if not order or order[-1] != v: order.append(v)
-    txt = f"{n} kept moving between bases: {' → '.join(order)}, from {mm(visits[0][0])} to {mm(visits[-1][0])}."
+    txt = f"{n} spent the early game raiding instead of creeping: {' → '.join(order)}, from {mm(visits[0][0])} to {mm(visits[-1][0])}."
     if mix: txt += f" By 12:00 they had ordered {mix[0]['n']} {plural(mix[0]['n'], mix[0]['unit'])}."
     vr = {RACE[v] for v in victims}
     if len(vr) == 1 and len(victims) > 1:
         txt += f" Every target was {'an' if RN[vr.pop()][0] in 'AEIOU' else 'a'} {RN[RACE[victims[0]]]} player."
-    txt += f" Signs it cost {TN[3 - team[n]]}:" if signs else ''
-    arc.append({'kind': 'raids', 'title': f"{n}'s raids", 't0': visits[0][0] + 1, 't1': visits[-1][0], 'text': txt,
+    # the kit: gear bought for the raids (consumables are routine), and what they sold to pay for it
+    CONSUM = {'plcl', 'hslv', 'phea', 'pman', 'stwp', 'shea', 'pnvl', 'skul', 'dust', 'sreg', 'rnec', 'tret', 'spro', 'mcri', 'pinv', 'rej1', 'rej2', 'oli2', 'sneg', 'tgrh'}
+    gear = [it for it in bought(n, 0, visits[-1][0] + 60) if it['id'] not in CONSUM]
+    sales = sold(n, 0, visits[-1][0] + 60)
+    if gear: txt += f" Kit: {join([f'{it['name']} ({mm(it['t'])})' for it in gear])}."
+    if sales:
+        tp = [x for x in sales if x['what'] == 'Town Portal']
+        rest_s = [x for x in sales if x['what'] != 'Town Portal']
+        bits = ([f"the free Town Portal at {mm(tp[0]['t'])}"] if tp else []) + ([f"{nn(len(rest_s), 'item')} at the {join(sorted({x['shop'] for x in rest_s}))}"] if rest_s else [])
+        txt += f" Sold {join(bits)} for gold."
+    # expansions hit: a hall ordered again soon after means it died; no new order means it stood
+    for e in [e for e in expos if e['name'] in victims and not e.get('tiny')]:
+        hits = [t for t, x, y in P[n] if e['t'] - 10 <= t <= visits[-1][0] + 60 and dist((x, y), (e['x'], e['y'])) < 0.045]
+        if len(hits) < 5: continue
+        win = [[hits[0], hits[0]]]
+        for t in hits[1:]:
+            if t - win[-1][1] > 60: win.append([t, t])
+            else: win[-1][1] = t
+        h0, h1 = round(win[0][0]), round(win[0][1])
+        again = [t for t in e['times'][1:] if h0 <= t <= h1 + 180]
+        if again: signs.append(f"{e['name']} had to re-order their {ordinal(e)} at {mm(again[0])} after {n} hit it ({mm(h0)}-{mm(h1)})")
+        else: signs.append(f"{n} hit {e['name']}'s {ordinal(e)} at {mm(h0)}-{mm(h1)}" + (f" and {len(win) - 1} more time{'s' if len(win) > 2 else ''}" if len(win) > 1 else '') + (", while it was still going up" if h0 < e['t'] + 90 else '') + ", but it was never re-ordered, so it most likely stood")
+    txt += f" What it did to {TN[3 - team[n]]}:" if signs else f" No sign it cost {TN[3 - team[n]]} anything: no expansion had to be rebuilt."
+    arc.append({'kind': 'raids', 'gear': gear, 'sales': sales, 'title': f"{n}'s raids", 't0': visits[0][0] + 1, 't1': visits[-1][0], 'text': txt,
                 'signs': signs, 'raider': n, 'visits': [{'t': t, 'target': v} for t, v in visits], 'icon': r['icon'], 'unit': mix[0] if mix else None})
 # towers: where and when. Towers at an expansion are normal; towers in the main early mean the main felt unsafe.
 TW = json.load(open(f'out/towers-{M}.json'))
@@ -615,7 +670,11 @@ for n in names:
     early = [o for o in towers if o['name'] == n and o['where'] == 'main' and o['t'] < 480 and not o['zig']]
     if len(early) >= 3:
         who = sorted({r for o in early for r in raided(n, o['t'])})
-        tx.append(f"{n} put {len(early)} towers in their main at {mm(early[0]['t'])}-{mm(early[-1]['t'])}" + (f", while {join(who)} was there." if who else ", with no enemy near it at the time."))
+        mate = next((m for m in LANES.get(lane.get(n), []) if m != n and team[m] == team[n]), None)
+        away = mate and any(r['name'] == mate and r['t0'] <= early[-1]['t'] and r['t1'] >= early[0]['t'] - 60 for r in runs)
+        why_t = (f", while {join(who)} was there." if who else
+                 f": their lane partner {mate} was away raiding, so {n} held the lane alone." if away else ", before any attack came.")
+        tx.append(f"{n} put {len(early)} towers in their main at {mm(early[0]['t'])}-{mm(early[-1]['t'])}" + why_t)
 und = [n for n in names if RACE[n] == 'undead']
 if und:
     z = [o for o in towers if o['zig'] and o['name'] in und]
@@ -674,6 +733,30 @@ for st in arc:
                 parts.append(f"{n}" + (f" ({m[0]['n']} {plural(m[0]['n'], m[0]['unit'])})" if m else '') + (f" {where}" if where else '') + ret + '.')
             subs.append({**st, 'title': f"Meanwhile at {g['place']}", 'text': ' '.join(parts), 'focusGroup': gi, 'sub': True, 'note': None})
 arc = subs
+# fight text: who came, who held, who turned up late, and who was elsewhere
+def fight_text(st):
+    pres, miss = st['roster']['present'], st['roster']['missing']
+    owner = next((n for n in names if f"{n}'s base" in st['title']), None)
+    att = 3 - team[owner] if owner else None
+    def side(t, verb_):
+        ps = pres[t] if isinstance(pres, dict) and t in pres else pres.get(str(t), [])
+        k = sum(1 for n in names if team[n] == t)
+        who_ = f"all {k}" if len(ps) == k else join(ps) if ps else 'nobody'
+        late = [m for m in miss if m['team'] == t and m.get('back')]
+        gone = [m for m in miss if m['team'] == t and not m.get('back')]
+        out = f"{TN[t]} {verb_} with {who_}" if verb_ else f"{join(ps)} defended"
+        byt = {}
+        for m in late: byt.setdefault(m['back'], []).append(m['name'])
+        if late: out += '; ' + '; '.join(f"{join(v)} joined at {k}" for k, v in byt.items())
+        if gone: out += '; ' + join([f"{m['name']} was {m['where'] if m['where'].startswith(('raiding', 'at ', 'in ')) else 'at ' + m['where']}" for m in gone]) + ' and never came'
+        return out
+    n1, n2 = len(pres.get(1, pres.get('1', []))), len(pres.get(2, pres.get('2', [])))
+    if n1 + n2 == len(names): return f"Everyone was there: {n1}v{n2}."
+    if att:
+        return f"{n1}v{n2} at the start. " + side(att, 'came') + '. ' + side(3 - att, '') + '.'
+    return f"{n1}v{n2} at the start. " + side(1, 'fought') + '. ' + side(2, 'fought') + '.'
+for st in arc:
+    if st['kind'] == 'fight' and not st.get('sub'): st['text'] = fight_text(st)
 for st in arc:
     for k in ('title', 'text', 'note'):
         if st.get(k): st[k] = st[k].replace('Team 1', 'Blue').replace('Team 2', 'Red')

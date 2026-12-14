@@ -13,11 +13,16 @@ const pts = {}; // playerId -> [[ms,x,y]]
 const ULT = { 852093: 'AHmt', 852086: 'AHav', 852094: 'AHre', 852489: 'AHpx', 852128: 'AOww', 852121: 'AOeq', 852503: 'AOvd',
   852217: 'AUan', 852221: 'AUdd', 852232: 'AUin', 852556: 'AUls', 852180: 'AEme', 852184: 'AEtq', 852183: 'AEsf', 852583: 'ANdo' };
 const ults = {}; // playerId -> [[ms, abilityCode]]
+// selling: an item given (0x13) to a shop. 0x19 (subgroup select) names each selected object's type, which is how shops are recognised.
+const otype = {}; const gives = [];
+const SHOP = new Set(['utom', 'ovln', 'hvlt', 'eden', 'ngme', 'nmrk', 'ntav']);
 parser.on('gamedatablock', (block) => {
   if (block.id !== 0x1f && block.id !== 0x1e) return;
   elapsed += block.timeIncrement;
   for (const cmd of block.commandBlocks || []) {
     for (const a of cmd.actions || []) {
+      if (a.id === 0x19) otype[String(a.object)] = String.fromCharCode(...a.itemId).split('').reverse().join('');
+      if (a.id === 0x13 && a.unit) gives.push([cmd.playerId, elapsed, String(a.unit), String(a.item)]);
       if (a.id >= 0x10 && a.id <= 0x14 && Array.isArray(a.orderId) && a.orderId[2] === 0x0d && a.orderId[3] === 0) {
         const code = ULT[a.orderId[0] + a.orderId[1] * 256 + 0x0d0000];
         const last = (ults[cmd.playerId] || []).at(-1);
@@ -32,6 +37,8 @@ parser.on('gamedatablock', (block) => {
   }
 });
 const r = await parser.parse(readFileSync(file));
+const sells = {}; // playerId -> [[ms, shopType]]
+for (const [pid, ms, u] of gives) if (SHOP.has(otype[u])) (sells[pid] ||= []).push([ms, otype[u]]);
 const res = {
   map: r.map?.file, duration: r.duration, winningTeamId: r.winningTeamId, version: r.version,
   players: r.players.map(p => ({
@@ -43,6 +50,7 @@ const res = {
     transfers: p.resourceTransfers,
     pointsCount: (pts[p.id] || []).length,
     ults: ults[p.id] || [],
+    sells: sells[p.id] || [],
   })),
   chat: r.chat,
   leave: r.leaveEvents?.length,

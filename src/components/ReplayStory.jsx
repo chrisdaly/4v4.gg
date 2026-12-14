@@ -110,27 +110,30 @@ function Fighter({ st, n, team, away }) {
 
 // fast-expansion count: one row per team, a chip per expansion (fast = before 4:00)
 // expansions on one shared clock, so the gap between teams reads at a glance
-function Race({ race }) {
-  const FAST = 240, W = 600, L = 92, R = 16;
+function Race({ race, cut = 240 }) {
+  const FAST = cut ?? -1, W = 600, L = 92, R = race.some((e) => e.tag) ? 56 : 16;
   const lo = Math.floor(Math.min(...race.map((e) => e.t)) / 30) * 30;
   const hi = Math.max(Math.ceil(Math.max(...race.map((e) => e.t)) / 30) * 30, FAST);
+  const step = hi - lo > 600 ? 120 : hi - lo > 300 ? 60 : 30;
+  const wide = (e) => Math.max(78, 9 * Math.max(e.name.length, (e.tag || "").length * 0.8));
   const X = (t) => L + (t - lo) / (hi - lo || 1) * (W - L - R);
   const rows = [1, 2].map((t) => {
     // stagger labels that would overlap into a second line
     const lv = [];
     return race.filter((e) => e.team === t).sort((p, q) => p.t - q.t).map((e) => {
       const x = X(e.t); let k = 0;
-      while (lv[k] !== undefined && x - lv[k] < 78) k++;
+      while (lv[k] !== undefined && x - lv[k] < wide(e)) k++;
       lv[k] = x;
       return { ...e, x, k };
     });
   });
   const depth = rows.map((r) => Math.max(0, ...r.map((e) => e.k)) + 1);
-  const H = (t) => 22 + depth[t - 1] * 18;
+  const LH = race.some((e) => e.tag) ? 32 : 18;
+  const H = (t) => 22 + depth[t - 1] * LH;
   const top = { 1: 14, 2: 14 + H(1) + 10 };
   const total = top[2] + H(2) + 22;
   const ticks = [];
-  for (let t = lo; t <= hi; t += 30) ticks.push(t);
+  for (let t = lo; t <= hi; t += step) ticks.push(t);
   const first = [1, 2].map((t) => Math.min(...race.filter((e) => e.team === t).map((e) => e.t)));
   return (
     <RaceBox>
@@ -142,8 +145,8 @@ function Race({ race }) {
           </g>
         ))}
         {[1, 2].map((t) => {
-          const y = top[t] + 22 + (depth[t - 1] - 1) * 18;
-          const fast = rows[t - 1].filter((e) => e.t < FAST).length;
+          const y = top[t] + 22 + (depth[t - 1] - 1) * LH;
+          const fast = cut == null ? rows[t - 1].length : rows[t - 1].filter((e) => e.t < FAST).length;
           return (
             <g key={t}>
               <text x="0" y={y} fill={TEAM_HEX[t]} fontSize="12" fontFamily="var(--font-mono)" letterSpacing="1.2">{t === 1 ? "BLUE" : "RED"}</text>
@@ -153,18 +156,19 @@ function Race({ race }) {
                 <line x1={X(first[2 - t])} x2={X(first[t - 1])} y1={y} y2={y} stroke={TEAM_HEX[t]} strokeWidth="5" strokeOpacity="0.35" />
               )}
               {rows[t - 1].map((e) => (
-                <g key={`${e.name}-${e.t}`} opacity={e.t < FAST ? 1 : 0.5}>
+                <g key={`${e.name}-${e.t}`} opacity={cut == null || e.t < FAST ? 1 : 0.5}>
                   <title>{`${e.name} ${mmss(e.t)}`}</title>
                   <path d={`M${e.x - 7},${y + 6} L${e.x},${y - 6} L${e.x + 7},${y + 6} Z`} fill={TEAM_HEX[t]} />
-                  <line x1={e.x} x2={e.x} y1={y - 8} y2={y - 14 - e.k * 18} stroke={TEAM_HEX[t]} strokeOpacity="0.5" />
-                  <text x={e.x} y={y - 16 - e.k * 18} textAnchor="middle" fill="#fcdb33" fontSize="16" fontFamily="var(--font-display)">{e.name}</text>
+                  <line x1={e.x} x2={e.x} y1={y - 8} y2={y - 14 - e.k * LH} stroke={TEAM_HEX[t]} strokeOpacity="0.5" />
+                  <text x={e.x} y={y - 16 - e.k * LH - (e.tag ? 13 : 0)} textAnchor="middle" fill="#fcdb33" fontSize="16" fontFamily="var(--font-display)">{e.name}</text>
+                  {e.tag && <text x={e.x} y={y - 16 - e.k * LH} textAnchor="middle" fill="#bbb" fontSize="11" fontFamily="var(--font-mono)">{e.tag}</text>}
                 </g>
               ))}
             </g>
           );
         })}
       </svg>
-      <span className="foot">town hall orders on one clock; dashed line = 4:00, fast-expansion cutoff; shaded bar = how far behind the other team&apos;s first expansion</span>
+      <span className="foot">{cut == null ? "new bases on one clock; nat = an ally's natural, behind the team's bases; shaded bar = how far behind the other team's first" : "town hall orders on one clock; dashed line = 4:00, fast-expansion cutoff; shaded bar = how far behind the other team's first expansion"}</span>
     </RaceBox>
   );
 }
@@ -309,6 +313,9 @@ export default function ReplayStory({ data, mapId }) {
           })}
           {!ghost && s.icon && <HeroImg icon={s.icon} x={hx + 20} y={hy - 60} size={44} stroke={TEAM_HEX[home.team]} />}
           {!ghost && s.unit && <UnitImg id={s.unit.id} n={s.unit.n} x={hx + 70} y={hy - 60} />}
+          {!ghost && (s.gear || []).filter((it) => itemSrc(it.id)).map((it, k) => (
+            <image key={it.id} href={itemSrc(it.id)} x={hx + 20 + k * 48} y={hy + 8} width="44" height="44" />
+          ))}
         </>
       );
     }
@@ -512,11 +519,14 @@ export default function ReplayStory({ data, mapId }) {
             {st.kind === "openings" && st.openings?.some((r) => r.items?.length || r.shop) && (
               <Bought>
                 <GroupHead>Bought before the first creep or harass</GroupHead>
-                {st.openings.filter((r) => r.items?.length || r.shop).map((r) => (
+                {st.openings.filter((r) => r.items?.length || r.shop || r.sold?.length).map((r) => (
                   <div key={r.name} style={{ borderLeftColor: TEAM_HEX[r.team] }}>
                     <span className="nm">{r.name}</span>
-                    {r.shop !== undefined && <span className="lbl">shop {mmss(r.shop)}</span>}
-                    {r.items.map((it) => <ItemIcon key={it.id} it={it} />)}
+                    <span className="lbl">{r.shop !== undefined ? `shop ${mmss(r.shop)}` : ""}</span>
+                    <span className="its">
+                      {r.items.map((it) => <ItemIcon key={it.id} it={it} />)}
+                      {(r.sold || []).map((x) => <span key={x.t} className="sold">sold {x.what === "Town Portal" ? "TP" : "item"} {mmss(x.t)}</span>)}
+                    </span>
                   </div>
                 ))}
               </Bought>
@@ -531,8 +541,25 @@ export default function ReplayStory({ data, mapId }) {
                 ))}
               </Bought>
             )}
-            {st.race && <Race race={st.race} />}
-            {st.list && (
+            {st.race && <Race race={st.race} cut={st.raceCut === undefined ? 240 : st.raceCut} />}
+            {st.kind === "raids" && (st.gear?.length > 0 || st.sales?.length > 0) && (
+              <Bought>
+                <GroupHead>{st.raider}&apos;s kit</GroupHead>
+                {st.gear?.length > 0 && (
+                  <div style={{ borderLeftColor: "transparent" }}>
+                    <span className="nm">bought</span><span className="lbl" />
+                    <span className="its">{st.gear.map((it) => <span key={it.id} className="kit"><ItemIcon it={it} /><em>{mmss(it.t)}</em></span>)}</span>
+                  </div>
+                )}
+                {st.sales?.length > 0 && (
+                  <div style={{ borderLeftColor: "transparent" }}>
+                    <span className="nm">sold</span><span className="lbl" />
+                    <span className="its">{st.sales.map((x) => <span key={x.t} className="sold">{x.what === "Town Portal" ? "free TP" : "item"} · {x.shop} {mmss(x.t)}</span>)}</span>
+                  </div>
+                )}
+              </Bought>
+            )}
+            {st.list && !st.race && (
               <Chips>
                 {[1, 2].map((t) => (
                   <div key={t}>
@@ -569,7 +596,7 @@ export default function ReplayStory({ data, mapId }) {
                     <span className="nm">{r.name}</span>
                     {r.heroes.map((h) => (
                       <span key={h.hero} className="h" title={h.tavern ? "tavern hero" : ""}>
-                        {h.icon && <img src={`/heroes/${h.icon}.jpeg`} alt={h.hero} />}<em>{mmss(h.t)}</em>
+                        {h.icon && <img src={`/heroes/${h.icon}.jpeg`} alt={h.hero} />}
                       </span>
                     ))}
                     <span className="army" title="Main units ordered in the first 15 minutes, by gold and wood spent">
@@ -795,10 +822,14 @@ const Ults = styled.div`
 `;
 const Bought = styled.div`
   display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-3);
-  > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; border-left: 2px solid; padding-left: 8px; }
-  .nm { font-family: var(--font-display); color: var(--gold); margin-right: 4px; }
+  > div { display: grid; grid-template-columns: 120px 84px 1fr; align-items: center; gap: 4px 6px; border-left: 2px solid; padding-left: 8px; }
+  .nm { font-family: var(--font-display); color: var(--gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .its { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .sold { font: var(--text-xxs) var(--font-mono); color: #ffb4a8; border: 1px dashed #a66; border-radius: 2px; padding: 4px 6px; }
+  .kit { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+  .kit em { font: var(--text-xxxs) var(--font-mono); font-style: normal; color: var(--grey-light); }
+  @media (max-width: 600px) { > div { grid-template-columns: 96px 70px 1fr; } }
   .lbl { font: var(--text-xxs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--grey-light); }
-  .nm { min-width: 96px; }
   .it { position: relative; display: inline-flex; }
   .it img { width: 28px; height: 28px; border: 1px solid #777; border-radius: 2px; display: block; }
   .it .txt { font: var(--text-xxs) var(--font-mono); color: #ccc; border: 1px solid #555; border-radius: 2px; padding: 4px 6px; }
