@@ -607,12 +607,14 @@ def raid_visits(n):
         if dist(q, (b['x'], b['y'])) < 0.2 and alone and i * 30 < 900: out.append((i * 30, b['name']))
     return out
 RV = {n: raid_visits(n) for n in names}
+raid_cost = {}
 raiders = sorted([n for n in names if len(RV[n]) >= 6 or (len(RV[n]) and next(r for r in rows if r['name'] == n)['harass'])], key=lambda n: -len(RV[n]))
 lead_raider = {t_: next((n for n in raiders if team[n] == t_), None) for t_ in (1, 2)}
 also = {t_: [n for n in raiders if team[n] == t_ and n != lead_raider[t_]] for t_ in (1, 2)}
 for r in [r for r in rows if r['name'] in lead_raider.values()]:
     n = r['name']; visits = RV[n]
     if not visits: continue
+    cost = {'workers': 0, 'rebuilt': [], 'chase': 0}
     signs = []
     for vt, vn in visits:
         pass
@@ -625,6 +627,7 @@ for r in [r for r in rows if r['name'] in lead_raider.values()]:
         mates = [p for p in mk['players'] if team.get(p['name']) == team[v] and p['name'] not in victims]
         base = sum(sum(1 for e in p['events'] if e['id'] in WK and any(0 <= e['ms'] / 1000 - t <= 120 for t in vts) and e['ms'] / 1000 > 240) for p in mates) / max(1, len(mates))
         if len(rebuilt) >= 3 and len(rebuilt) - base >= 3:
+            cost['workers'] += len(rebuilt)
             signs.append(f"{v} re-made {len(rebuilt)} workers after visits ({mm(rebuilt[0])}-{mm(rebuilt[-1])}), unraided teammates {round(base)}")
     lateLv = [x for x in rows if x['team'] != team[n] and x['lv3'] and x['name'] in victims and x['lv3'] >= max(y['lv3'] or 0 for y in rows if y['team'] != team[n])]
     for x in lateLv: signs.append(f"{x['name']}'s {x['hero']} was {TN[3 - team[n]]}'s last hero to level 3 ({mm(x['lv3'])})")
@@ -671,6 +674,7 @@ for r in [r for r in rows if r['name'] in lead_raider.values()]:
             else: win[-1][1] = t
         h0, h1 = round(win[0][0]), round(win[0][1])
         again = [t for t in e['times'][1:] if h0 <= t <= h1 + 180]
+        if again: cost['rebuilt'].append(f"{e['name']}'s {ordinal(e)}")
         if again: signs.append(f"{e['name']} had to re-order their {ordinal(e)} at {mm(again[0])} after {n} hit it ({mm(h0)}-{mm(h1)})")
         else: signs.append(f"{n} hit {e['name']}'s {ordinal(e)} at {mm(h0)}-{mm(h1)}" + (f" and {len(win) - 1} more time{'s' if len(win) > 2 else ''}" if len(win) > 1 else '') + (", while it was still going up" if h0 < e['t'] + 90 else '') + ", but it was never re-ordered, so it most likely stood")
     # route: where the raider was every 30s, so you can follow the hero between visits
@@ -737,6 +741,7 @@ for r in [r for r in rows if r['name'] in lead_raider.values()]:
     stops.sort()
     # camping: enemy heroes pulled into the raider's path, and what it did to their creeping
     held = Counter(o for r_ in route for o in r_['met'] for _ in range((r_['t1'] - r_['t']) // 30))
+    cost['chase'] = sum(held.values()) * 30
     if held:
         o, k = held.most_common(1)[0]
         signs.insert(0, f"{join([f'{x} ({mm(c * 30)})' for x, c in held.most_common()])} spent time chasing {n} instead of creeping")
@@ -770,6 +775,7 @@ for r in [r for r in rows if r['name'] in lead_raider.values()]:
         if cr_: lt += f" Creeped on the way ({join([m['label'] for m in cr_])})."
         if lg[-1]['kind'] == 'staff': lt += f" Then {lg[-1]['label'].replace('Staff', 'the Staff', 1).replace(' to home', ' took him home', 1).replace(' to ', ' took him to ', 1)} at {mm(lg[-1]['t'])}."
         leg_steps.append({'kind': 'raids', 'sub': True, 'leg': k_, 'legT': [a_, b_], 'span': [a_, b_], 'title': f"{n}'s raids, trip {k_ + 1}", 'text': lt})
+    raid_cost[n] = cost
     arc.append({'kind': 'raids', 'gear': gear, 'sales': sales, 'route': route, 'path': path, 'events': evs, 'marks': marks, 'title': f"{n}'s raids", 't0': visits[0][0] + 1, 't1': visits[-1][0], 'text': txt,
                 'signs': signs, 'raider': n, 'visits': [{'t': t, 'target': v} for t, v in visits], 'icon': r['icon'], 'unit': mix[0] if mix else None})
     for ls in leg_steps: arc.append({**arc[-1], 'gear': [], 'sales': [], 'signs': [], **ls})
@@ -963,11 +969,13 @@ ins['board'] = [{'name': p['name'], 'team': team[p['name']], 'race': p['race'], 
 best = lambda k, hi=True: (max if hi else min)(mk['players'], key=lambda p: p[k])['name']
 T_ = ins['durationSec']
 B = []
-hw = f"{wn} won the hero war: {hk[W]} hero kills to {hk[Lz]}" + (f", and {round(100 * (xp[W] / xp[Lz] - 1))}% more hero XP." if xp[W] > xp[Lz] * 1.05 else ".") if hk[W] > hk[Lz] else f"{ln} killed more heroes ({hk[Lz]} to {hk[W]}), so the heroes didn't decide it."
+hw = f"{wn} won the hero war: {hk[W]} hero kills to {hk[Lz]}" + (f", and {round(100 * (xp[W] / xp[Lz] - 1))}% more hero XP." if xp[W] > xp[Lz] * 1.05 else ".") if hk[W] > hk[Lz] else (f"Hero kills were level: {hk[W]} each." if hk[W] == hk[Lz] else f"{ln} killed more heroes ({hk[Lz]} to {hk[W]}), so the heroes didn't decide it.")
 kxp = best('heroKills'); mates_ = [p for p in mk['players'] if team[p['name']] == team[kxp]]
 xp_note = (f" {kxp} killed the most ({max(p['heroKills'] for p in mk['players'])}) but had the least hero XP on {TN[team[kxp]]}: XP also comes from creeping" + (', and they spent the early game raiding instead.' if kxp in lead_raider.values() else '.') if min(mates_, key=lambda p: p['xp'])['name'] == kxp
            else f" {kxp} killed the most: {max(p['heroKills'] for p in mk['players'])}.")
-B.append({'title': 'Heroes', 'rows': ['heroKills', 'xp'], 'focus': [kxp], 'text': hw + xp_note})
+# each step says who actually had the edge on it: only the winner's edges are titled "Why X won"
+EDGE = lambda a, b, tol: 0 if abs(a - b) < tol * max(a, b, 1) else (1 if a > b else 2)
+B.append({'title': 'Heroes', 'edge': EDGE(hk[1], hk[2], 0.2), 'rows': ['heroKills', 'xp'], 'focus': [kxp], 'text': hw + xp_note})
 # gold decides most games; wood only gets a mention when one team was clearly short of it.
 # Net gold = mined minus what upkeep took: the gold a team actually had to spend.
 gm = {t: TM(t, 'goldMined') for t in (1, 2)}; wd = {t: TM(t, 'woodMined') for t in (1, 2)}
@@ -986,13 +994,42 @@ wlo = 1 if wd[1] < wd[2] else 2
 wood_big = wd[3 - wlo] > 1.25 * wd[wlo]
 if wood_big:
     eco += f" Wood was lopsided: {TN[wlo]} cut {round(100 * (1 - wd[wlo] / wd[3 - wlo]))}% less ({k_(wd[wlo])} to {k_(wd[3 - wlo])})."
-B.append({'title': 'Economy', 'rows': ['goldMined', 'upkeepLost', 'netGold'] + (['woodMined'] if wood_big else []), 'focus': [best('goldMined'), best('upkeepLost')], 'text': eco + f" {best('goldMined')} mined the most gold; {best('upkeepLost')} lost the most to upkeep."})
+B.append({'title': 'Economy', 'edge': EDGE(net[1], net[2], 0.05), 'rows': ['goldMined', 'upkeepLost', 'netGold'] + (['woodMined'] if wood_big else []), 'focus': [best('goldMined'), best('upkeepLost')], 'text': eco + f" {best('goldMined')} mined the most gold; {best('upkeepLost')} lost the most to upkeep."})
 arm = (f"{ln} actually killed more units ({uk[Lz]} to {uk[W]}), so they traded armies fine" + (" but kept losing heroes." if hk[W] > hk[Lz] else ".")) if uk[Lz] > uk[W] else f"{wn} also won the army trades: {uk[W]} units killed to {uk[Lz]}."
-B.append({'title': 'Armies', 'rows': ['kills', 'largestArmy'], 'focus': [best('kills'), best('largestArmy')], 'text': arm + f" Largest army: {best('largestArmy')}."})
-if missing:
-    B.append({'title': 'The final fight', 'rows': ['final'], 'focus': missing, 'text': f"{join(missing)} {verb(missing)} elsewhere when it started, so {wn} went in {len(lastf['roster']['present'][W])}v{len(lastf['roster']['present'][Lz])}."})
+B.append({'title': 'Armies', 'edge': EDGE(uk[1], uk[2], 0.08), 'rows': ['kills', 'largestArmy'], 'focus': [best('kills'), best('largestArmy')], 'text': arm + f" Largest army: {best('largestArmy')}."})
+# laming: what the raids cost the side being raided, and what each side spent on towers.
+# The replay has no kill events, so these are the traces raids leave: workers re-made right after a visit,
+# expansions re-ordered, enemy hero time spent chasing the raider instead of creeping.
+TOWER = {'uzg1', 'uzg2', 'hgtw', 'hctw', 'hatw', 'owtw', 'etrp'}
+tow = {t: sum(e['g'] + e['w'] for p in mk['players'] if team[p['name']] == t for e in p['events'] if e['id'] in TOWER) for t in (1, 2)}
+if raid_cost:
+    lame = {t: {'workers': 0, 'rebuilt': [], 'chase': 0} for t in (1, 2)}  # cost suffered BY team t
+    for rn, c in raid_cost.items():
+        v = 3 - team[rn]
+        lame[v]['workers'] += c['workers']; lame[v]['rebuilt'] += c['rebuilt']; lame[v]['chase'] += c['chase']
+    parts = []
+    for rn, c in raid_cost.items():
+        v = 3 - team[rn]
+        bits = ([f"{nn(c['workers'], 'worker')} re-made"] if c['workers'] else []) + ([f"{join(c['rebuilt'])} rebuilt"] if c['rebuilt'] else []) \
+            + ([f"{mm(c['chase'])} of {TN[v]} hero time spent chasing instead of creeping"] if c['chase'] else [])
+        parts.append(f"{rn}'s raids cost {TN[v]}: " + (join(bits) if bits else 'nothing the replay can show') + '.')
+    hiT = 1 if tow[1] > tow[2] else 2
+    parts.append(f"Towers: {TN[1]} spent {k_(tow[1])}, {TN[2]} {k_(tow[2])}" + (f", {k_(tow[hiT] - tow[3 - hiT])} more gold {TN[hiT]} didn't put into army." if abs(tow[1] - tow[2]) >= 1000 else '.'))
+    hurt = {t: lame[t]['chase'] / 60 + lame[t]['workers'] + 3 * len(lame[t]['rebuilt']) for t in (1, 2)}  # rough: minutes, workers, bases
+    B.append({'title': 'Laming', 'edge': EDGE(hurt[2], hurt[1], 0.3) if max(hurt.values()) >= 3 else 0, 'rows': [], 'focus': list(raid_cost), 'text': ' '.join(parts),
+              'lame': {'chase': [lame[1]['chase'], lame[2]['chase']], 'workers': [lame[1]['workers'], lame[2]['workers']],
+                       'rebuilt': [len(lame[1]['rebuilt']), len(lame[2]['rebuilt'])], 'towers': [tow[1], tow[2]]}})
+allmiss = [m['name'] for m in lastf['roster']['missing']]
+if allmiss:
+    pw, pl = len(lastf['roster']['present'][W]), len(lastf['roster']['present'][Lz])
+    B.append({'title': 'The final fight', 'edge': W if pw > pl else Lz if pl > pw else 0, 'rows': ['final'], 'focus': allmiss,
+              'text': f"{join(allmiss)} {verb(allmiss)} elsewhere when it started, so it began {wn} {pw} v {ln} {pl}."
+                      + (f" {wn} won it outnumbered." if pl > pw else '')})
 for k_i, b in enumerate(B):
-    arc.append({'kind': 'board', 't0': T_, 't1': T_, **b, 'title': f"Why {wn} won: {b['title'].lower()}", 'sub': k_i > 0})
+    ed = b.get('edge', 0)
+    lose_ph = f"{ln} had more players there" if b['title'] == 'The final fight' else f"{ln} came out ahead"
+    ttl = f"Why {wn} won: {b['title'].lower()}" if ed == W else f"{b['title']}: {lose_ph}" if ed == Lz else f"{b['title']}: even"
+    arc.append({'kind': 'board', 't0': T_, 't1': T_, **b, 'title': ttl, 'sub': k_i > 0})
 # spawns: lane matchups by MMR, and arranged teams (AT members share one team MMR)
 MMR = {p['name']: p['mmr'] for p in mk['players']}
 for st in arc:

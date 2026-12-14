@@ -104,6 +104,33 @@ const BarsBox = styled.div`
   .bar i { display: block; height: 100%; border-radius: 1px; opacity: 0.85; }
   .v { font: var(--text-xxs) var(--font-mono); color: #ddd; text-align: right; }
 `;
+// what laming cost each side: each bar is the damage a team took (lower is better), towers are spend
+function LameBars({ lame }) {
+  const fmtT = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const rows = [
+    ["chase", "Hero time chasing raiders", fmtT],
+    ["workers", "Workers re-made after raids", (v) => v],
+    ["rebuilt", "Expansions rebuilt", (v) => v],
+    ["towers", "Gold spent on towers", (v) => `${(v / 1000).toFixed(1)}k`],
+  ].filter(([k]) => lame[k][0] + lame[k][1] > 0);
+  return (
+    <BarsBox>
+      {rows.map(([k, label, fmt]) => {
+        const [a, b] = lame[k];
+        const share = a / ((a + b) || 1);
+        return (
+          <div key={k} className="blk">
+            <div className="hd">{label}{k !== "towers" ? " (suffered)" : ""}</div>
+            <div className="split">
+              <span style={{ width: `${share * 100}%`, background: TEAM_HEX[1], minWidth: a ? 34 : 0 }}>{a ? fmt(a) : ""}</span>
+              <span style={{ width: `${(1 - share) * 100}%`, background: TEAM_HEX[2], minWidth: b ? 34 : 0 }}>{b ? fmt(b) : ""}</span>
+            </div>
+          </div>
+        );
+      })}
+    </BarsBox>
+  );
+}
 const data_won = (board, t) => board.some((p) => p.team === t && p.won);
 // the page's own scoreboard, shrunk to fit the pinned column; rows the step isn't about are dimmed
 const BOARD_STAT = { heroKills: "heroesKilled", xp: "expGained", goldMined: "goldCollected", upkeepLost: "goldUpkeepLost", kills: "unitsKilled", largestArmy: "largestArmy" };
@@ -703,10 +730,11 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
       <Steps>
         {steps.map((st, i) => (
           <Step key={i} data-i={i} ref={(el) => { refs.current[i] = el; }} $on={i === active} $kind={st.kind}>
-            <StepTime>{st.kind === "board" ? "end of game" : st.span ? `${mmss(st.span[0])} - ${mmss(st.span[1])}` : st.kind === "openings" ? "0:00 - 7:00" : st.kind === "shopping" ? "whole game" : st.kind === "spawns" ? "0:00" : st.kind === "why" ? `end ${mmss(st.t0)}` : `${mmss(st.t0)} - ${mmss(st.t1)}`}</StepTime>
+            <StepTime>{st.kind === "board" ? "" : st.span ? `${mmss(st.span[0])} - ${mmss(st.span[1])}` : st.kind === "openings" ? "0:00 - 7:00" : st.kind === "shopping" ? "whole game" : st.kind === "spawns" ? "0:00" : st.kind === "why" ? `end ${mmss(st.t0)}` : `${mmss(st.t0)} - ${mmss(st.t1)}`}</StepTime>
             <StepTitle>{st.title}</StepTitle>
             <StepText>{st.text}</StepText>
             {st.kind === "board" && data.board && <BoardBars board={data.board} rows={st.rows || []} />}
+            {st.kind === "board" && st.lame && <LameBars lame={st.lame} />}
             {st.kind === "openings" && st.openings?.some((r) => r.items?.length || r.shop) && (
               <Bought>
                 <GroupHead>Bought before the first creep or harass</GroupHead>
