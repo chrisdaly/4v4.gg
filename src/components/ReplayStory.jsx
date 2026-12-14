@@ -563,6 +563,20 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
         );
       });
     }
+    if (s.kind === "gang") {
+      // each base that got ganged up on: a ring per episode, sized by how many enemies came
+      return (s.gang || []).map((g, k) => {
+        const b = data.spawns.find((p) => p.name === g.target);
+        if (!b) return null;
+        const [x, y] = [b.x * V, b.y * V];
+        return (
+          <g key={k}>
+            <circle cx={x} cy={y} r={28 + g.foes.length * 10 + k * 3} fill="none" stroke={TEAM_HEX[3 - g.team]} strokeWidth="3" strokeOpacity="0.8" strokeDasharray="8 6" />
+            {!ghost && <text x={x} y={y - 40 - g.foes.length * 10} textAnchor="middle" fontSize="20" fontFamily="var(--font-mono)" fill="#fff" stroke="#0b0a08" strokeWidth="5" paintOrder="stroke">{`${g.foes.length}v · ${mmss(g.t0)}`}</text>}
+          </g>
+        );
+      });
+    }
     if (s.kind === "raids" && s.leg !== undefined) {
       // one trip at a time: earlier trips faint, this trip bright and numbered, ending on its teleport
       const home = data.spawns.find((p) => p.name === s.raider);

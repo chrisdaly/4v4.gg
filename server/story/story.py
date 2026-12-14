@@ -857,6 +857,39 @@ for n in names:
     ex_t = [o for o in towers if o['name'] == n and o['where'] == 'expo' and not o['zig']]
     if len(ex_t) >= 8: tx.append(f"{n} put {len(ex_t)} towers at expansions.")
 AURA_HERO = {'Archmage', 'Death Knight', 'Tauren Chieftain', 'Paladin', 'Priestess of the Moon', 'Keeper of the Grove', 'Dreadlord', 'Lich', 'Far Seer'}
+# ganging up: 3+ enemy heroes in one player's base at once (from the 30s hero positions). Each episode records
+# who came, who was already there to defend, and how fast the target's allies turned up.
+gang = []
+for n in names:
+    home = (sp[n]['x'], sp[n]['y']); cur = None
+    for i in range(N):
+        foes = [o for o in names if team[o] != team[n] and i < len(track[o]) and track[o][i] and dist(track[o][i], home) < 0.2]
+        if len(foes) >= 3 and LEFT_AT.get(n, 1e9) > i * 30:
+            if cur and i - cur['i1'] <= 1: cur['i1'] = i; cur['foes'] |= set(foes)
+            else: cur = {'target': n, 'i0': i, 'i1': i, 'foes': set(foes)}; gang.append(cur)
+for g in gang:
+    home = (sp[g['target']]['x'], sp[g['target']]['y'])
+    mates = [o for o in names if team[o] == team[g['target']] and o != g['target']]
+    near = lambda o, j: j < len(track[o]) and track[o][j] and dist(track[o][j], home) < 0.25
+    g['there'] = [o for o in mates if near(o, g['i0'])]
+    g['came'] = {o: next((j for j in range(g['i0'] + 1, g['i1'] + 3) if near(o, j)), None) for o in mates if o not in g['there']}
+    g['t0'], g['t1'] = g['i0'] * 30, g['i1'] * 30 + 30
+gang = [g for g in gang if g['t0'] >= 240]  # early pokes at a base are harass, covered by the raids step
+if gang:
+    lines = []
+    for g in sorted(sorted(gang, key=lambda g: (-len(g['foes']), -(g['i1'] - g['i0'])))[:4], key=lambda g: g['t0']):
+        came = [(o, j) for o, j in g['came'].items() if j is not None]; never = [o for o, j in g['came'].items() if j is None]
+        txt_ = f"{mm(g['t0'])}: {len(g['foes'])} of {TN[3 - team[g['target']]]} on {g['target']}'s base ({join(sorted(g['foes']))})"
+        txt_ += f"; {join(g['there'])} already there" if g['there'] else ''
+        byj = {}
+        for o, j in sorted(came, key=lambda x: x[1]): byj.setdefault(j, []).append(o)
+        txt_ += "; " + '; '.join(f"{join(v)} arrived by {mm(j * 30)}" for j, v in byj.items()) if came else ''
+        txt_ += f"; {join(never)} didn't come while it lasted" if never else ''
+        lines.append(txt_ + '.')
+    tally = Counter(g['target'] for g in gang)
+    head = (f"{join([f'{n} ({c}x)' for n, c in tally.most_common(2)])} got ganged up on most. " if tally else '')
+    arc.append({'kind': 'gang', 'title': 'Ganged up on', 't0': gang[0]['t0'], 't1': gang[-1]['t1'], 'text': head + ' '.join(lines),
+                'gang': [{'target': g['target'], 'team': team[g['target']], 't0': g['t0'], 'foes': sorted(g['foes'])} for g in gang]})
 # teamwork: who creeped together, who held while a lane partner lamed, whose armies overlapped, who fed whom
 hst = next((a for a in arc if a['kind'] == 'heroes'), None)
 if hst:
