@@ -55,8 +55,8 @@ function LinkedAccounts({ linked }) {
 /**
  * The profile's identity block: art for the player's main race, avatar with a
  * race badge, name, quote, where they are from, when they last played, their
- * links, and the seasons they have played (which doubles as the season picker).
- * Numbers live in ProfileStrip, not here.
+ * links, their numbers (ProfileStrip, passed in as `stats`), and along the
+ * bottom the seasons they have played, which doubles as the season picker.
  */
 export default function ProfileBanner({
   playerName,
@@ -80,6 +80,10 @@ export default function ProfileBanner({
   selectedSeason,
   availableSeasons,
   onPickSeason,
+  stats,
+  career,
+  away,
+  lastGameLabel,
 }) {
   const bg = RACE_BACKGROUND[mostPlayedRace];
   const countryRank = useCountryRank(battleTag);
@@ -146,7 +150,7 @@ export default function ProfileBanner({
                   )}
                 </Link>
               )}
-              {lastSeen && (
+              {lastSeen && !inGame && !away && (
                 <span className="pb-seen">
                   Played {lastSeen}
                   {lastSeenMode ? ` in ${lastSeenMode}` : ""}
@@ -193,12 +197,13 @@ export default function ProfileBanner({
           </div>
         </div>
 
-        {seasonChips ? (
-          <nav className="pb-seasons" aria-label="Seasons played">
-            <span className="pb-seasons-label">
-              Seasons played · {playedSeasons.length}
-              {selectedSeason != null && <span className="pb-seasons-viewing"> · viewing S{selectedSeason}</span>}
-            </span>
+        {stats && <div className="pb-stats">{stats}</div>}
+      </div>
+
+      {seasonChips ? (
+        <nav className="pb-seasons" aria-label="Seasons played">
+          <span className="pb-seasons-label">Seasons</span>
+          <span className="pb-season-grid">
             <span className="pb-season-strip">
               {seasonChips.map((id) => {
                 const played = playedSeasons.includes(id);
@@ -222,19 +227,28 @@ export default function ProfileBanner({
                 <span key={id}>{i === 0 || id % 5 === 0 || (i === seasonChips.length - 1 && id % 5 > 2) ? id : ""}</span>
               ))}
             </span>
-          </nav>
-        ) : (
-          <div className="pb-seasons">
-            <Select value={selectedSeason ?? ""} onChange={(e) => onPickSeason(parseInt(e.target.value, 10))}>
-              {availableSeasons.map((s) => (
-                <option key={s.id} value={s.id}>
-                  S{s.id}
-                </option>
-              ))}
-            </Select>
-          </div>
-        )}
-      </div>
+          </span>
+          <span className="pb-career">
+            {playedSeasons.length} {playedSeasons.length === 1 ? "season" : "seasons"}
+            {career && ` · ${career.games.toLocaleString("en-US")} games · since ${career.since}`}
+          </span>
+          {away && (
+            <span className="pb-away" title={lastGameLabel ? `Last game ${lastGameLabel}` : undefined}>
+              Away {away} days
+            </span>
+          )}
+        </nav>
+      ) : (
+        <div className="pb-seasons">
+          <Select value={selectedSeason ?? ""} onChange={(e) => onPickSeason(parseInt(e.target.value, 10))}>
+            {availableSeasons.map((s) => (
+              <option key={s.id} value={s.id}>
+                S{s.id}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
     </header>
   );
 }

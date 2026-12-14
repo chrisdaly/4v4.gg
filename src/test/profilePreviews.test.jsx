@@ -38,21 +38,20 @@ describe('career bars', () => {
 });
 
 describe('previews row', () => {
-  it("shows the nemesis's record from the player's side and the career totals", () => {
+  it("shows the nemesis's record from the player's side, and no career card", () => {
     render(
       <ProfilePreviews
         stats={{ allAllies: [p('Solana', 16, 2)], allNemesis: [p('Odinnsdagr', 8, 2)] }}
         statsLoading={false}
-        seasonGames={[{ season: 2, games: 900 }, { season: 25, games: 100 }]}
-        currentSeason={25}
         onOpen={() => {}}
       />
     );
     expect(screen.getByText('16W 2L')).toBeInTheDocument();
     // Odinnsdagr won 8 of their 10 games against the player
     expect(screen.getByText('2W 8L')).toBeInTheDocument();
-    expect(screen.getByText('On W3C since 2020')).toBeInTheDocument();
-    expect(screen.getByText('2 seasons · 1,000 games')).toBeInTheDocument();
+    // Career and away moved to the banner's season bar
+    expect(screen.queryByText(/On W3C since/)).toBeNull();
+    expect(screen.queryByText('Veteran')).toBeNull();
   });
 });
 
@@ -83,22 +82,6 @@ describe('away', () => {
     expect(awayDays('2026-11-25T12:00:00Z', now)).toBeNull();
     expect(awayDays(null, now)).toBeNull();
   });
-
-  it('says so on the career card and dates the last game', () => {
-    render(
-      <ProfilePreviews
-        stats={{}}
-        statsLoading={false}
-        seasonGames={[{ season: 24, games: 500 }, { season: 25, games: 300 }]}
-        currentSeason={25}
-        lastGameAt={new Date(Date.now() - 95 * 86400000).toISOString()}
-        onOpen={() => {}}
-      />
-    );
-    expect(screen.getByText('Away 95 days')).toBeInTheDocument();
-    expect(screen.getByText(/last game/)).toBeInTheDocument();
-    expect(document.querySelector('[data-current="away"]')).not.toBeNull();
-  });
 });
 
 describe('playstyle and mechanics cards', () => {
@@ -111,7 +94,9 @@ describe('playstyle and mechanics cards', () => {
     screen.getByRole('button', { name: /^Mechanics/ }).click();
     screen.getByRole('button', { name: /^Playstyle/ }).click();
     expect(opened).toEqual(['mechanics', 'playstyle']);
-    expect(screen.getByText('Which control groups they press, and in what order')).toBeInTheDocument();
+    // The Mechanics card is the glyph alone: the group list lives on the tab
+    expect(document.querySelector('.pv-mech')).toBeNull();
+    expect(screen.queryByText(/Open/)).toBeNull();
   });
 });
 

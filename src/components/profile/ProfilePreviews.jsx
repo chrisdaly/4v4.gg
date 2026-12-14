@@ -3,14 +3,12 @@ import { Skeleton } from "../ui";
 import TransitionGlyph from "../replay-lab/TransitionGlyph";
 import ProfileBuilds from "./ProfileBuilds";
 import PlaystyleSheet, { SHEET_MIN_GAMES } from "./PlaystyleSheet";
-import { HERO_IMAGES, SHORT_NAMES, getGroupUnits, inferRole } from "../replay-lab/PlaystyleReport";
+import { HERO_IMAGES, SHORT_NAMES } from "../replay-lab/PlaystyleReport";
 
 // Games together before a teammate or opponent counts in the preview. Lower
 // and a 3-0 stranger tops the list.
 export const PREVIEW_MIN_GAMES = 8;
-// Seasons played before the history card calls someone a veteran
-export const VETERAN_SEASONS = 15;
-// Days since the last game, any mode, before the history card says the player
+// Days since the last game, any mode, before the banner says the player
 // is away. Matches the three-week inactive stretch on the Activity tab.
 export const AWAY_DAYS = 21;
 
@@ -21,7 +19,7 @@ export function awayDays(lastGameAt, now = Date.now()) {
   return days >= AWAY_DAYS ? days : null;
 }
 
-const fmtDate = (iso) =>
+export const fmtDate = (iso) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 // First season of each calendar year. W3C's seasons endpoint carries no dates,
@@ -96,7 +94,7 @@ function Card({ label, extra, onOpen, title, children }) {
         <span className="ps-label">{label}</span>
         <span className="pv-head-right">
           {extra}
-          <span className="pv-open">Open ›</span>
+          <span className="pv-open" aria-hidden="true">›</span>
         </span>
       </span>
       {children}
@@ -167,66 +165,21 @@ function PlaystyleCard({ playstyle, onOpen }) {
   );
 }
 
-/**
- * The control groups a player uses: each group's share of presses and what is
- * usually in it, and the pair of groups they flick between most.
- */
-export function groupsSummary(groupUsage, groupCompositions) {
-  // The same count as the Mechanics tab's group list: presses plus assigns, every group used
-  const used = (groupUsage || []).filter((g) => g.used + g.assigned > 0);
-  const total = used.reduce((t, g) => t + g.used + g.assigned, 0);
-  if (total === 0) return null;
-  const top = Math.max(...used.map((g) => g.used + g.assigned));
-  const groups = [...used]
-    .sort((a, b) => (a.group === 0) - (b.group === 0) || a.group - b.group)
-    .map((g) => {
-      const units = getGroupUnits(groupCompositions?.[String(g.group)] || []);
-      return {
-        group: g.group,
-        share: (g.used + g.assigned) / total,
-        bar: (g.used + g.assigned) / top,
-        role: inferRole(units),
-        units: units.slice(0, 4),
-      };
-    });
-  return { groups };
-}
-
-/** How the player's hands work: the control-group fingerprint, their groups and their main loop. */
+/** How the player's hands work: the control-group fingerprint, APM in its middle. The group list is on the tab. */
 function MechanicsCard({ playstyle, battleTag, onOpen }) {
   const s = playstyle?.summary;
-  const g = s && groupsSummary(s.groupUsage, s.groupCompositions);
   return (
     <Card label="Mechanics" onOpen={() => onOpen("mechanics")} title={s ? `From ${fmt(s.replayCount)} replays` : undefined}>
       {s ? (
-        <span className="pv-style pv-style--mech">
-          <span className="pv-glyph pv-glyph--lg">
-            <TransitionGlyph
-              mini
-              transitionPairs={s.transitionPairs}
-              groupUsage={s.groupUsage}
-              groupCompositions={s.groupCompositions}
-              segments={s.segments}
-              playerName={battleTag}
-            />
-          </span>
-          {g ? (
-            <span className="pv-mech">
-              {g.groups.map((x) => (
-                <span key={x.group} className="pv-mech-group" title={`Group ${x.group}: ${Math.round(x.share * 100)}% of group presses and assigns`}>
-                  <span className="pv-mech-key">{x.group}</span>
-                  <span className="pv-mech-bar"><span style={{ width: `${Math.round(x.bar * 100)}%` }} /></span>
-                  <span className="pv-mech-pct">{Math.round(x.share * 100)}%</span>
-                  <span className="pv-mech-role" style={{ color: x.role.color }}>{x.role.label}</span>
-                  <span className="pv-mech-units">
-                    {x.units.map((u) => (u.img ? <img key={u.id} src={u.img} alt={u.name} title={u.name} /> : <span key={u.id} className="pv-mech-uname">{u.name}</span>))}
-                  </span>
-                </span>
-              ))}
-            </span>
-          ) : (
-            <span className="pv-mech-caption">Which control groups they press, and in what order</span>
-          )}
+        <span className="pv-glyph pv-glyph--card">
+          <TransitionGlyph
+            mini
+            transitionPairs={s.transitionPairs}
+            groupUsage={s.groupUsage}
+            groupCompositions={s.groupCompositions}
+            segments={s.segments}
+            playerName={battleTag}
+          />
         </span>
       ) : (
         <CardStatus playstyle={playstyle} />
@@ -243,80 +196,39 @@ function CardStatus({ playstyle }) {
 }
 
 /**
- * The row of small cards between the strip and the tabs: a taste of what the
- * Playstyle, Stats and Activity tabs hold, each opening its tab.
+ * The cards between the banner and the tabs: a taste of the Playstyle,
+ * Mechanics and Stats tabs, each opening its tab. Playstyle takes the wide
+ * column; Mechanics and the people stack beside it. Career and away live in
+ * the banner's season bar.
  */
-export default function ProfilePreviews({ playstyle, battleTag, stats, statsLoading, seasonGames, currentSeason, lastGameAt, onOpen }) {
+export default function ProfilePreviews({ playstyle, battleTag, stats, statsLoading, onOpen }) {
   const { bestAlly, worstAlly, nemesis, prey } = alliesSummary(stats || {});
-  const career = careerBars(seasonGames, currentSeason);
-  const maxGames = career ? Math.max(...career.bars.map((b) => b.games)) : 0;
   const hasPeople = bestAlly || worstAlly || nemesis || prey;
-  const away = awayDays(lastGameAt);
 
   return (
     <section className="pv reveal" style={{ "--delay": "0.085s" }} aria-label="More on this player">
       <PlaystyleCard playstyle={playstyle} onOpen={onOpen} />
-      <MechanicsCard playstyle={playstyle} battleTag={battleTag} onOpen={onOpen} />
-      <Card label="Allies and rivals" onOpen={() => onOpen("stats")}>
-        {statsLoading && !hasPeople ? (
-          <span className="pv-people">
-            {[0, 1, 2, 3].map((i) => <Skeleton key={i} $w="100%" $h="16px" style={{ gridColumn: "1 / -1" }} />)}
-          </span>
-        ) : hasPeople ? (
-          <span className="pv-people">
-            {bestAlly && <PersonRow label="Best ally" person={bestAlly} record={`${bestAlly.wins}W ${bestAlly.losses}L`} tone="win" />}
-            {worstAlly && <PersonRow label="Worst ally" person={worstAlly} record={`${worstAlly.wins}W ${worstAlly.losses}L`} tone="loss" />}
-            {/* Opponent rows count from the opponent's side: their wins are the player's losses */}
-            {nemesis && <PersonRow label="Hardest opponent" person={nemesis} record={`${nemesis.losses}W ${nemesis.wins}L`} tone="loss" />}
-            {prey && <PersonRow label="Easiest opponent" person={prey} record={`${prey.losses}W ${prey.wins}L`} tone="win" />}
-          </span>
-        ) : (
-          <span className="pv-empty">No one with {PREVIEW_MIN_GAMES}+ games together yet this season</span>
-        )}
-        <span className="pv-foot">this season, {PREVIEW_MIN_GAMES}+ games together</span>
-      </Card>
-
-      <Card
-        label={career ? `On W3C since ${career.since}` : "Account history"}
-        extra={
-          career ? (
-            <>
-              {away && <span className="pv-badge pv-badge--away" title={`Last game ${fmtDate(lastGameAt)}`}>Away {away} days</span>}
-              {career.seasons >= VETERAN_SEASONS && <span className="pv-badge">Veteran</span>}
-            </>
-          ) : null
-        }
-        onOpen={() => onOpen("activity")}
-      >
-        {career ? (
-          <>
-            <span
-              className="pv-bars"
-              role="img"
-              aria-label={`Games per season, season ${career.bars[0].season} to ${career.bars[career.bars.length - 1].season}`}
-            >
-              {career.bars.map((b) => (
-                <span
-                  key={b.season}
-                  title={`Season ${b.season}: ${fmt(b.games)} games`}
-                  data-current={b.season === currentSeason ? (away ? "away" : "true") : undefined}
-                  data-empty={b.games ? undefined : "true"}
-                  style={{ height: b.games ? `${Math.max(4, (b.games / maxGames) * 100)}%` : "1px" }}
-                />
-              ))}
+      <div className="pv-side">
+        <MechanicsCard playstyle={playstyle} battleTag={battleTag} onOpen={onOpen} />
+        <Card label="Allies and rivals" onOpen={() => onOpen("stats")}>
+          {statsLoading && !hasPeople ? (
+            <span className="pv-people">
+              {[0, 1, 2, 3].map((i) => <Skeleton key={i} $w="100%" $h="16px" style={{ gridColumn: "1 / -1" }} />)}
             </span>
-            <span className="pv-years" aria-hidden="true">
-              {career.bars.map((b) => <span key={b.season}>{b.yearLabel}</span>)}
+          ) : hasPeople ? (
+            <span className="pv-people">
+              {bestAlly && <PersonRow label="Best ally" person={bestAlly} record={`${bestAlly.wins}W ${bestAlly.losses}L`} tone="win" />}
+              {worstAlly && <PersonRow label="Worst ally" person={worstAlly} record={`${worstAlly.wins}W ${worstAlly.losses}L`} tone="loss" />}
+              {/* Opponent rows count from the opponent's side: their wins are the player's losses */}
+              {nemesis && <PersonRow label="Hardest opponent" person={nemesis} record={`${nemesis.losses}W ${nemesis.wins}L`} tone="loss" />}
+              {prey && <PersonRow label="Easiest opponent" person={prey} record={`${prey.losses}W ${prey.wins}L`} tone="win" />}
             </span>
-            <span className="pv-foot">
-              {career.seasons} {career.seasons === 1 ? "season" : "seasons"} · {fmt(career.games)} games
-              {away && ` · last game ${fmtDate(lastGameAt)}`}
-            </span>
-          </>
-        ) : (
-          <Skeleton $w="100%" $h="64px" />
-        )}
-      </Card>
+          ) : (
+            <span className="pv-empty">No one with {PREVIEW_MIN_GAMES}+ games together yet this season</span>
+          )}
+          <span className="pv-foot">this season, {PREVIEW_MIN_GAMES}+ games together</span>
+        </Card>
+      </div>
     </section>
   );
 }

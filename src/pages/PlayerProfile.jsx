@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useReducer, useMemo, useRef } from "react";
 import { Link, useHistory, useLocation } from "react-router-dom";
-import { Button, PlayerSearch, Delta, PageNav, Skeleton } from "../components/ui";
+import { Button, PlayerSearch, Delta, Skeleton } from "../components/ui";
 import { findPlayerInOngoingMatches } from "../lib/utils";
 import { getPlayerProfile, getPlayerTimelineMerged, getPlayerProfilesBatch, getPlayerMatches, getPlayerSeasonMatches, getMatchMvps, getPlayerGameModeStatsRaw, pickModeRow, toModeStats, searchLadder, getLadder, getLeagueDivisions } from "../lib/api";
 import { cache } from "../lib/cache";
@@ -29,7 +29,8 @@ import OngoingGame from "../components/OngoingGame";
 import ProfileBanner from "../components/profile/ProfileBanner";
 import ProfileStrip from "../components/profile/ProfileStrip";
 import ProfileTabs from "../components/profile/ProfileTabs";
-import ProfilePreviews from "../components/profile/ProfilePreviews";
+import ProfilePreviews, { careerBars, awayDays, fmtDate } from "../components/profile/ProfilePreviews";
+import StatsPanels from "../components/profile/StatsPanels";
 import PlaystyleSheet, { SHEET_MIN_GAMES } from "../components/profile/PlaystyleSheet";
 import ProfileBuilds, { BuildOrder } from "../components/profile/ProfileBuilds";
 import ScoutTab from "./replay-lab/ScoutTab";
@@ -37,6 +38,9 @@ import PlayerCompare from "../components/PlayerCompare";
 import RecentConversations from "../components/RecentConversations";
 import { raceMapping, leagueTier } from "../lib/constants";
 import { parseDigestSections, splitQuotes } from "../lib/digestUtils";
+
+// Opponent rows store the opponent's record; the Stats panels read the player's
+const fromPlayerSide = (p) => ({ ...p, wins: p.losses, losses: p.wins });
 
 const PROFILE_TABS = [
   { key: "matches", label: "Matches" },
@@ -1166,7 +1170,6 @@ const PlayerProfile = () => {
 
   return (
     <div className="player-page">
-        <PageNav backTo="/ladder" backLabel="Ladder" />
         <ProfileBanner
           playerName={playerName}
           battleTag={battleTag}
@@ -1189,23 +1192,25 @@ const PlayerProfile = () => {
           selectedSeason={selectedSeason}
           availableSeasons={availableSeasons}
           onPickSeason={pickSeason}
-        />
-        <ProfileStrip
-          playerData={playerData}
-          ladderStanding={ladderStanding}
-          soloStats={soloStats}
-          seasonMmrs={seasonMmrs}
-          atPeak={atPeak}
-          isLoading={isLoading}
+          career={careerBars(seasonGames, currentSeason)}
+          away={awayDays(lastSeenMatch?.endTime || null)}
+          lastGameLabel={lastSeenMatch?.endTime ? fmtDate(lastSeenMatch.endTime) : null}
+          stats={
+            <ProfileStrip
+              playerData={playerData}
+              ladderStanding={ladderStanding}
+              soloStats={soloStats}
+              seasonMmrs={seasonMmrs}
+              atPeak={atPeak}
+              isLoading={isLoading}
+            />
+          }
         />
         <ProfilePreviews
           playstyle={playstyle}
           battleTag={battleTag}
           stats={{ allAllies, allWorstAllies, allNemesis, allPrey }}
           statsLoading={statsLoading || (isLoading && !allAllies?.length)}
-          seasonGames={seasonGames}
-          currentSeason={currentSeason}
-          lastGameAt={lastSeenMatch?.endTime || null}
           onOpen={openTab}
         />
         <ProfileTabs tabs={PROFILE_TABS} activeTab={activeTab} onTab={setActiveTab} />
@@ -1450,12 +1455,6 @@ const PlayerProfile = () => {
 
             {/* MMR Thermometer */}
 
-            {/* Activity Graph */}
-            <ActivityGraph
-              battleTag={battleTag}
-              currentSeason={selectedSeason}
-              gateway={gateway}
-            />
 
           </aside>
         </div>
@@ -1482,163 +1481,39 @@ const PlayerProfile = () => {
           {statsSampleSize > 0 && (
             <p className="stats-sample-header">Based on last {statsSampleSize} games</p>
           )}
-          <div className="stats-tab-grid">
-            {allyStats.length > 0 && (() => {
-              const expanded = expandedSections.bestAllies;
-              const displayList = expanded ? allAllies : allyStats;
-              return (
-                <div className="stat-card stat-card--green">
-                  <h3 className="stat-card-title">Best Allies</h3>
-                  <p className="stat-card-subtitle">Teammates you win with most</p>
-                  <div className="stat-card-list">
-                    {displayList.map((ally, idx) => {
-                      const pic = statAvatars.get(ally.battleTag)?.profilePicUrl;
-                      return (
-                        <Link key={ally.battleTag} to={`/player/${encodeURIComponent(ally.battleTag)}`} className="stat-row">
-                          <span className="stat-rank">#{idx + 1}</span>
-                          {pic ? <img src={pic} alt="" className="stat-avatar-img" /> : <span className="stat-avatar stat-avatar--green">{ally.name[0]}</span>}
-                          <span className="stat-name">{ally.name}</span>
-                          <span className="stat-rate stat-rate--green">{ally.winRate}%</span>
-                          <span className="stat-record">({ally.wins}W-{ally.losses}L)</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                  {allAllies.length > 5 && (
-                    <Button $pill className="card-toggle-btn" onClick={() => toggleSection('bestAllies')}>
-                      {expanded ? 'Show less' : `Show all (${allAllies.length})`}
-                    </Button>
-                  )}
-                </div>
-              );
-            })()}
-
-            {worstAllyStats.length > 0 && (() => {
-              const expanded = expandedSections.worstAllies;
-              const displayList = expanded ? allWorstAllies : worstAllyStats;
-              return (
-                <div className="stat-card stat-card--red">
-                  <h3 className="stat-card-title">Worst Allies</h3>
-                  <p className="stat-card-subtitle">Teammates you lose with most</p>
-                  <div className="stat-card-list">
-                    {displayList.map((ally, idx) => {
-                      const pic = statAvatars.get(ally.battleTag)?.profilePicUrl;
-                      return (
-                        <Link key={ally.battleTag} to={`/player/${encodeURIComponent(ally.battleTag)}`} className="stat-row">
-                          <span className="stat-rank">#{idx + 1}</span>
-                          {pic ? <img src={pic} alt="" className="stat-avatar-img" /> : <span className="stat-avatar stat-avatar--red">{ally.name[0]}</span>}
-                          <span className="stat-name">{ally.name}</span>
-                          <span className="stat-rate stat-rate--red">{ally.winRate}%</span>
-                          <span className="stat-record">({ally.wins}W-{ally.losses}L)</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                  {allWorstAllies.length > 5 && (
-                    <Button $pill className="card-toggle-btn" onClick={() => toggleSection('worstAllies')}>
-                      {expanded ? 'Show less' : `Show all (${allWorstAllies.length})`}
-                    </Button>
-                  )}
-                </div>
-              );
-            })()}
-
-            {nemesisStats.length > 0 && (() => {
-              const expanded = expandedSections.nemesis;
-              const displayList = expanded ? allNemesis : nemesisStats;
-              return (
-                <div className="stat-card stat-card--red">
-                  <h3 className="stat-card-title">Nemesis</h3>
-                  <p className="stat-card-subtitle">Opponents who beat you most</p>
-                  <div className="stat-card-list">
-                    {displayList.map((enemy, idx) => {
-                      const pic = statAvatars.get(enemy.battleTag)?.profilePicUrl;
-                      return (
-                        <Link key={enemy.battleTag} to={`/player/${encodeURIComponent(enemy.battleTag)}`} className="stat-row">
-                          <span className="stat-rank">#{idx + 1}</span>
-                          {pic ? <img src={pic} alt="" className="stat-avatar-img" /> : <span className="stat-avatar stat-avatar--red">{enemy.name[0]}</span>}
-                          <span className="stat-name">{enemy.name}</span>
-                          <span className="stat-rate stat-rate--red">{enemy.winRate}%</span>
-                          <span className="stat-record">({enemy.wins}W-{enemy.losses}L)</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                  {allNemesis.length > 5 && (
-                    <Button $pill className="card-toggle-btn" onClick={() => toggleSection('nemesis')}>
-                      {expanded ? 'Show less' : `Show all (${allNemesis.length})`}
-                    </Button>
-                  )}
-                </div>
-              );
-            })()}
-
-            {preyStats.length > 0 && (() => {
-              const expanded = expandedSections.prey;
-              const displayList = expanded ? allPrey : preyStats;
-              return (
-                <div className="stat-card stat-card--green">
-                  <h3 className="stat-card-title">Punching Bag</h3>
-                  <p className="stat-card-subtitle">Opponents you beat most</p>
-                  <div className="stat-card-list">
-                    {displayList.map((enemy, idx) => {
-                      const pic = statAvatars.get(enemy.battleTag)?.profilePicUrl;
-                      return (
-                        <Link key={enemy.battleTag} to={`/player/${encodeURIComponent(enemy.battleTag)}`} className="stat-row">
-                          <span className="stat-rank">#{idx + 1}</span>
-                          {pic ? <img src={pic} alt="" className="stat-avatar-img" /> : <span className="stat-avatar stat-avatar--green">{enemy.name[0]}</span>}
-                          <span className="stat-name">{enemy.name}</span>
-                          <span className="stat-rate stat-rate--green">{enemy.winRate}%</span>
-                          <span className="stat-record">({enemy.losses}W-{enemy.wins}L)</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                  {allPrey.length > 5 && (
-                    <Button $pill className="card-toggle-btn" onClick={() => toggleSection('prey')}>
-                      {expanded ? 'Show less' : `Show all (${allPrey.length})`}
-                    </Button>
-                  )}
-                </div>
-              );
-            })()}
-
-            {mapStats.length > 0 && (
-              <div className="stat-card stat-card--green">
-                <h3 className="stat-card-title">Best Maps</h3>
-                <p className="stat-card-subtitle">Where you dominate</p>
-                <div className="stat-card-list">
-                  {mapStats.map((map, idx) => (
-                    <div key={map.name} className="stat-row">
-                      <span className="stat-rank">#{idx + 1}</span>
-                      <img src={`/maps/${map.name.replace(/ /g, '').replace(/'/g, '')}.png`} alt="" className="stat-map-img" />
-                      <span className="stat-name">{map.name}</span>
-                      <span className="stat-rate stat-rate--green">{map.winRate}%</span>
-                      <span className="stat-record">({map.wins}W-{map.losses}L)</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {worstMapStats.length > 0 && (
-              <div className="stat-card stat-card--red">
-                <h3 className="stat-card-title">Worst Maps</h3>
-                <p className="stat-card-subtitle">Where you struggle</p>
-                <div className="stat-card-list">
-                  {worstMapStats.map((map, idx) => (
-                    <div key={map.name} className="stat-row">
-                      <span className="stat-rank">#{idx + 1}</span>
-                      <img src={`/maps/${map.name.replace(/ /g, '').replace(/'/g, '')}.png`} alt="" className="stat-map-img" />
-                      <span className="stat-name">{map.name}</span>
-                      <span className="stat-rate stat-rate--red">{map.winRate}%</span>
-                      <span className="stat-record">({map.wins}W-{map.losses}L)</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          <StatsPanels
+            avatars={statAvatars}
+            expanded={expandedSections}
+            onToggle={toggleSection}
+            panels={[
+              {
+                key: "teammates",
+                title: "Teammates",
+                groups: [
+                  { key: "bestAllies", label: "Win with", tone: "win", rows: allAllies.length ? allAllies : allyStats },
+                  { key: "worstAllies", label: "Lose with", tone: "loss", rows: allWorstAllies.length ? allWorstAllies : worstAllyStats },
+                ],
+              },
+              {
+                key: "opponents",
+                title: "Opponents",
+                // Opponent lists count from the opponent's side: flip to the player's
+                groups: [
+                  { key: "prey", label: "Beat", tone: "win", rows: (allPrey.length ? allPrey : preyStats).map(fromPlayerSide) },
+                  { key: "nemesis", label: "Lose to", tone: "loss", rows: (allNemesis.length ? allNemesis : nemesisStats).map(fromPlayerSide) },
+                ],
+              },
+              {
+                key: "maps",
+                title: "Maps",
+                isMap: true,
+                groups: [
+                  { key: "bestMaps", label: "Best", tone: "win", rows: mapStats },
+                  { key: "worstMaps", label: "Worst", tone: "loss", rows: worstMapStats },
+                ],
+              },
+            ]}
+          />
         </div>
       )}
 

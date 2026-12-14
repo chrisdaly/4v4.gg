@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { Link, useHistory, useLocation } from "react-router-dom";
-import { PageNav } from "../ui";
 import { searchPlayersByName, playerExists } from "../../lib/api";
 import { season as currentSeason } from "../../lib/params";
 
@@ -125,7 +124,6 @@ export default function PlayerGate({ children }) {
   if (status === "choose") {
     return (
       <div className="pg-splash">
-        <PageNav backTo="/ladder" backLabel="Ladder" />
         <div className="pg-hero pg-fade">
           <img className="pg-portrait pg-portrait--sm" src="/heroes/shadowhunter.jpeg" alt="" />
           <div>
@@ -141,7 +139,6 @@ export default function PlayerGate({ children }) {
 
   return (
     <div className="pg-splash pg-splash--missing">
-      <PageNav backTo="/ladder" backLabel="Ladder" />
       <div className="pg-hero pg-fade">
         <img className="pg-portrait" src="/heroes/demonhunter.jpeg" alt="" />
         <div>

@@ -31,7 +31,7 @@ describe('skill callout', () => {
 });
 
 describe('profile strip', () => {
-  it('shows MMR with its label, the record spelled out, and games per rating', () => {
+  it('shows MMR once with its rank, the record, and a chip per other rating', () => {
     render(
       <ProfileStrip
         playerData={{ mmr: 2536, wins: 546, losses: 521, solo: null, twos: null, at: { mmr: 2175, games: 2 } }}
@@ -43,10 +43,12 @@ describe('profile strip', () => {
     );
     expect(screen.getByText('2,536', { selector: '.ps-mmr' })).toBeInTheDocument();
     expect(screen.getByText('#1 Grandmaster')).toBeInTheDocument();
-    expect(screen.getByText('1,067 games')).toBeInTheDocument();
-    expect(screen.getByText('12 games')).toBeInTheDocument();
-    expect(document.querySelector('[data-mode="at"]')).toHaveTextContent('2 games');
-    // The current value is a tag over the marker, low and peak at the ends
+    expect(screen.getAllByText('2,536')).toHaveLength(1);
+    expect(screen.getByText(/of 1,067/)).toBeInTheDocument();
+    expect(document.querySelector('.ps-rt[data-mode="solo"]')).toHaveTextContent('12 games');
+    expect(document.querySelector('.ps-rt[data-mode="at"]')).toHaveTextContent('2 games');
+    // The 4v4 rating is the big number, not a chip
+    expect(document.querySelector('.ps-rt[data-mode="4v4"]')).toBeNull();
     expect(screen.getByRole('img', { name: 'Season range: low 2,305, now 2,536, peak 2,568' })).toBeInTheDocument();
     expect(document.querySelector('[data-callout]')).toBeNull();
   });
@@ -79,7 +81,19 @@ describe('profile banner', () => {
     render(<MemoryRouter><ProfileBanner {...base} /></MemoryRouter>);
     expect(screen.getByTitle('Season 23: no games')).toHaveAttribute('data-empty', 'true');
     expect(screen.getByTitle('Season 25')).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByText('Seasons played · 2')).toBeInTheDocument();
+    expect(screen.getByText('2 seasons')).toBeInTheDocument();
+    expect(screen.queryByText(/viewing/i)).toBeNull();
+  });
+
+  it('moves "away" into the season bar and drops "Played" while away or in a game', () => {
+    const { rerender } = render(<MemoryRouter><ProfileBanner {...base} lastSeen="99d ago" away={99} career={{ games: 10491, since: 2021 }} /></MemoryRouter>);
+    expect(screen.getByText('Away 99 days')).toBeInTheDocument();
+    expect(screen.getByText('2 seasons · 10,491 games · since 2021')).toBeInTheDocument();
+    expect(screen.queryByText(/Played/)).toBeNull();
+    rerender(<MemoryRouter><ProfileBanner {...base} lastSeen="1d ago" inGame /></MemoryRouter>);
+    expect(screen.queryByText(/Played/)).toBeNull();
+    rerender(<MemoryRouter><ProfileBanner {...base} lastSeen="1d ago" /></MemoryRouter>);
+    expect(screen.getByText('Played 1d ago')).toBeInTheDocument();
   });
 
   it('shows the smurf flag with the issue it came from', () => {
