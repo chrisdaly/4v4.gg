@@ -174,7 +174,7 @@ const FinishedGame = ({ data, compact = false, embed: embedProp = false, summary
             </NoteFooter>
           )}
 
-          {!compact && !embed && <ReplayInsights matchId={data?.match?.id} mapId={metaData?.mapId} />}
+          {!compact && !embed && <ReplayInsights matchId={data?.match?.id} mapId={metaData?.mapId} profilePics={profilePics} playerCountries={playerCountries} />}
 
           {/* Playstyle Section - only shown when replay exists for this match */}
           {!compact && !embed && gameProfiles && (

@@ -29,7 +29,7 @@ const teamGain = (st, tm) => Object.entries(st.heroes || {})
 const HOTKEY_ICON = { owyv: "btnwyvernrider", ospm: "btnspiritwalker", hmtt: "btnseigeengine", hrtt: "btnseigeenginewithmissles", esen: "btnhuntress", nfsh: "btnforesttrollshadowpriest" };
 const ITEM_ICON = {
   plcl: "btnlesserclaritypotion", hslv: "btnhealingsalve", rnec: "btnrodofnecromancy", sreg: "btnscrollofregenerationgreen",
-  shas: "btnscrollofhaste", skul: "btnsacrificialskull", bspd: "btnbootsofspeed", stwp: "btnscrolloftownportal",
+  shas: "btnscrollofhaste", skul: "btnsacrificialskull", bspd: "btnbootsofspeed", stwp: "btnscrolluber",
   stel: "btnstaffofteleportation", pman: "btnpotionbluesmall", dust: "btndustofappearance", cnob: "btncirclet",
   phea: "btnpotiongreensmall", pnvl: "btnlesserinvulneralbility", spre: "btnstaffofpreservation", mcri: "btnmechanicalcritter",
   shea: "btnscroll", tsct: "btnhumanwatchtower", ssan: "btnstaffofsanctuary", oli2: "btnorboflightning", oslo: "btnorbofslowness",
@@ -51,7 +51,7 @@ function SoldIcon({ id, t }) {
         <img src={itemSrc(id) || ""} alt="sold Town Portal" />
         <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 4L24 24" stroke="#ff4d3d" strokeWidth="2.5" strokeLinecap="round" /></svg>
       </span>
-      <span className="soldlbl">sold TP {mmss(t)}</span>
+      <span className="soldlbl">sold</span>
     </span>
   );
 }
@@ -78,7 +78,8 @@ function Board({ board, step }) {
             <th />
             {cols.map((ps, k) => ps.map((p, i) => (
               <th key={p.name} className={`${i === 0 ? "gap" : ""} ${focus.has(p.name) ? "fo" : ""}`} style={{ color: TEAM_HEX[k + 1] }}>
-                <img src={raceSrc(p.race)} alt={p.race} /><span>{p.name}</span>
+                <span className="hs">{(p.heroes?.length ? p.heroes : []).map((h) => <img key={h} src={`/heroes/${h}.jpeg`} alt={h} />)}</span>
+                <span>{p.name}</span>
               </th>
             )))}
             <th className="gap tot" style={{ color: TEAM_HEX[1] }}>Blue</th>
@@ -149,12 +150,10 @@ function HeroBadge({ st, n }) {
   return (
     <Badges>
       {list.filter((x) => x.icon).map((b) => {
-        const a = h.before.find((y) => y.hero === b.hero);
         return (
           <Badge key={b.hero} title={`${b.hero} ${b.lv}`}>
             <img src={`/heroes/${b.icon}.jpeg`} alt={b.hero} />
-            <b>{a ? a.lv : b.lv}</b>
-            {a && b.lv > a.lv && <i>→{b.lv}</i>}
+            <b>{b.lv}</b>
           </Badge>
         );
       })}
@@ -244,7 +243,7 @@ function Race({ race, cut = 240 }) {
   );
 }
 
-export default function ReplayStory({ data, mapId }) {
+export default function ReplayStory({ data, mapId, profilePics = {}, playerCountries = {} }) {
   const steps = data.story;
   const [active, setActive] = useState(0);
   const refs = useRef([]);
@@ -713,25 +712,62 @@ export default function ReplayStory({ data, mapId }) {
             )}
             {st.races && st.lanes && (
               <Lanes>
-                {Object.entries(st.lanes).map(([ln, ps]) => {
+                {(() => {
+                  const all = Object.values(st.mmr || {}).filter(Boolean);
+                  const lo = Math.min(...all) - 80, hi = Math.max(...all) + 80;
+                  const W = 600, L = 20, R = 20;
+                  const X = (m) => L + ((m - lo) / (hi - lo || 1)) * (W - L - R);
+                  const tagOf = (n) => data.players.find((p) => p.name === n)?.tag;
                   const at = (n) => st.ats?.find((a) => a.names.includes(n));
-                  const P = (n, t) => (
-                    <span key={n} className="pl" style={{ borderLeftColor: TEAM_HEX[t] }}>
-                      <img src={raceSrc(st.races[n])} alt={st.races[n]} />{n}
-                      <em>{st.mmr?.[n]}{at(n) ? " AT" : ""}</em>
-                    </span>
-                  );
-                  const l = st.laneMmr?.[ln];
-                  return (
-                    <div key={ln} className="lane">
-                      <span className="hd">{ln} lane{l && <> · <b style={{ color: TEAM_HEX[1] }}>{l.blue}</b> v <b style={{ color: TEAM_HEX[2] }}>{l.red}</b></>}</span>
-                      <div className="vs">
-                        <div>{ps.slice(0, ps.length / 2).map((n) => P(n, 1))}</div>
-                        <div>{ps.slice(ps.length / 2).map((n) => P(n, 2))}</div>
+                  return Object.entries(st.lanes).map(([ln, ps]) => {
+                    const l = st.laneMmr?.[ln];
+                    const rows = [ps.slice(0, ps.length / 2), ps.slice(ps.length / 2)];
+                    return (
+                      <div key={ln} className="lane">
+                        <span className="hd">{ln} lane{l && <> · <b style={{ color: TEAM_HEX[1] }}>{l.blue}</b> v <b style={{ color: TEAM_HEX[2] }}>{l.red}</b></>}</span>
+                        <svg viewBox={`0 0 ${W} 200`} width="100%" role="img" aria-label={`${ln} lane MMR`}>
+                          <line x1={L} x2={W - R} y1="100" y2="100" stroke="#fff" strokeOpacity="0.15" />
+                          {rows.map((ns, k) => {
+                            const t = k + 1, y = k === 0 ? 64 : 136, r = 20;
+                            // players within 40px of each other (an AT shares one MMR) sit side by side under one label
+                            const cl = [];
+                            ns.filter((n) => st.mmr?.[n]).sort((a, b) => st.mmr[a] - st.mmr[b]).forEach((n) => {
+                              const c = cl.find((g) => Math.abs(X(st.mmr[g[0]]) - X(st.mmr[n])) < 2 * r + 4);
+                              if (c) c.push(n); else cl.push([n]);
+                            });
+                            return cl.map((g) => {
+                              const cx = g.reduce((a, n) => a + X(st.mmr[n]), 0) / g.length;
+                              const ms = [...new Set(g.map((n) => st.mmr[n]))];
+                              const ly = k === 0 ? y - r - 10 : y + r + 22;
+                              return (
+                                <g key={g.join()}>
+                                  <line x1={cx} x2={cx} y1={y + (k === 0 ? r : -r)} y2="100" stroke={TEAM_HEX[t]} strokeOpacity="0.5" />
+                                  {g.map((n, gi) => {
+                                    const x = cx + (gi - (g.length - 1) / 2) * (2 * r + 4);
+                                    const tag = tagOf(n), pic = profilePics?.[tag], cc = playerCountries?.[tag];
+                                    const id = `av-${ln}-${k}-${gi}-${Math.round(cx)}`;
+                                    return (
+                                      <g key={n}>
+                                        <clipPath id={id}><circle cx={x} cy={y} r={r} /></clipPath>
+                                        <image href={pic || raceSrc(st.races[n])} x={x - r} y={y - r} width={2 * r} height={2 * r} clipPath={`url(#${id})`} preserveAspectRatio="xMidYMid slice" />
+                                        <circle cx={x} cy={y} r={r} fill="none" stroke={at(n) ? "var(--at-purple)" : TEAM_HEX[t]} strokeWidth="3" />
+                                        <image href={raceSrc(st.races[n])} x={x - r - 4} y={y + r - 14} width="16" height="16" />
+                                        {cc && <image href={`https://flagcdn.com/32x24/${cc.toLowerCase()}.png`} x={x + r - 12} y={y + r - 12} width="16" height="12" />}
+                                      </g>
+                                    );
+                                  })}
+                                  <text x={cx} y={ly} textAnchor="middle" fill="#fcdb33" fontSize="16" fontFamily="var(--font-display)">{g.join(" · ")}</text>
+                                  <text x={cx} y={ly + (k === 0 ? -18 : 17)} textAnchor="middle" fill="#ddd" fontSize="13" fontFamily="var(--font-mono)">{g.some(at) ? "AT " : ""}{ms.join(" / ")}</text>
+                                </g>
+                              );
+                            });
+                          })}
+                        </svg>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  });
+                })()}
+                {st.ats?.length > 0 && <span className="foot">AT = arranged team: W3C rates the group together, so its players share one team MMR.</span>}
               </Lanes>
             )}
             {st.groups && (
@@ -936,7 +972,8 @@ const BoardBox = styled.div`
   overflow-x: auto; background: rgba(11, 10, 8, 0.7); border: 1px solid var(--grey-mid); border-radius: var(--radius-md); padding: var(--space-3);
   table { border-collapse: collapse; width: 100%; font-family: var(--font-mono); font-size: var(--text-xs); }
   th { font: var(--text-xxs) var(--font-display); padding: 4px 3px; vertical-align: bottom; max-width: 64px; }
-  th img { width: 18px; height: 18px; display: block; margin: 0 auto 3px; }
+  th .hs { display: flex; justify-content: center; gap: 1px; margin-bottom: 3px; }
+  th .hs img { width: 20px; height: 20px; border: 1px solid #666; border-radius: 2px; }
   th span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   td { text-align: center; padding: 7px 3px; color: #fff; transition: opacity 0.3s; font-size: var(--text-xxs); }
   td.lbl { text-align: left; color: var(--grey-light); font-size: var(--text-xxs); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
@@ -1017,6 +1054,7 @@ const Lanes = styled.div`
   .pl { display: flex; align-items: center; gap: 6px; border-left: 2px solid; padding-left: 8px; font-family: var(--font-display); color: var(--gold); font-size: var(--text-sm); }
   .pl img { width: 20px; height: 20px; }
   .pl em { margin-left: auto; font: var(--text-xs) var(--font-mono); font-style: normal; color: #fff; }
+  .foot { font: var(--text-xxs) var(--font-mono); color: var(--grey-light); }
 `;
 const Standouts = styled.div`
   display: flex; flex-direction: column; gap: 4px; margin-top: var(--space-3);

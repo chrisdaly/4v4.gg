@@ -113,6 +113,7 @@ def place(q, n=None, t=0):
     b = min(sp.values(), key=lambda s: dist(q, (s['x'], s['y'])))
     if dist(q, (b['x'], b['y'])) < 0.16: return 'home' if b['name'] == n else f"{b['name']}'s base"
     e = expo_near(q, t)
+    if e and e['t'] > t + 15: return f"the mine {e['name']} took at {mm(e['t'])}"
     if e: return f"{e['name']}'s {ordinal(e)}"
     v = 'top' if q[1] < 0.36 else 'bottom' if q[1] > 0.64 else ''
     h = 'west' if q[0] < 0.36 else 'east' if q[0] > 0.64 else 'middle'
@@ -157,7 +158,7 @@ for r in runs:
     r['t0'], r['t1'] = r['start'] * 30, r['end'] * 30 + 30
     r['cross'] = any(lane[t] != lane[r['name']] for t in r['targets'])
 def fight_during(r): return next((f for f in fights if f['t0'] <= r['t0'] < f['t1'] and any(m['name'] == r['name'] for m in f['missing'])), None)
-runs = [r for r in runs if r['end'] > r['start'] or fight_during(r)]
+runs = [r for r in runs if r['end'] > r['start']]
 merged = []
 for r in sorted(runs, key=lambda r: r['t0']):
     m = next((x for x in merged if x['team'] == r['team'] and set(x['targets']) & set(r['targets']) and r['t0'] <= x['t1']), None)
@@ -343,12 +344,12 @@ for r in reds:
     if r['contested']: txt += f" Contested at {mm(r['t'])}: {join(r['contested'])} {every(len(r['contested']))} went for the same red camp within a minute."
 never = [r for r in other_reds if not r['name'] and not r.get('beside')]
 late = [r for r in other_reds if r['name']]
-txt = f"{len(reds)} of the {len(CAMPS['red'])} red camps {'was' if len(reds) == 1 else 'were'} creeped before 10:00. " + txt.replace('These hard camps drop the best items. ', '')
-if never: txt += f" {len(never)} {verb(never)} never cleared."
-for r in other_reds:
-    if r.get('beside'): txt += f" One sits beside {r['beside']}'s base, where the replay can't tell creeping from defending."
-
-if late: txt += ' Later: ' + ', '.join(f"{r['name']} {mm(r['t'])}" for r in sorted(late, key=lambda r: r['t'])) + '.'
+beside = [r for r in other_reds if r.get('beside')]
+txt = (f"The map has {len(CAMPS['red'])} red camps, the hardest creeps with the best item drops: {len(reds)} creeped before 10:00"
+       + (f", {len(late)} later ({', '.join(f'{r['name']} {mm(r['t'])}' for r in sorted(late, key=lambda r: r['t']))})" if late else '')
+       + (f", {len(never)} never" if never else '')
+       + (f", and {len(beside)} beside a base, where creeping and defending look the same" if beside else '') + ". "
+       + txt.replace('These hard camps drop the best items. ', ''))
 tiny = []  # Tiny Great Halls come through halls.mjs as placed expansions
 PL = {p['name']: p for p in ins['players']}
 def tier(n, t):
@@ -372,9 +373,10 @@ arc_later = []
 firsts = {}
 for e in sorted(expos, key=lambda e: e['t']): firsts.setdefault(e['name'], e)
 rest = [e for e in expos if firsts[e['name']] is not e or e['t'] >= 420]  # late 2nd bases (often a Tiny Great Hall) belong here too
-for lo, hi, title in ((0, 900, 'Third bases'), (900, 99999, 'Late bases')):
-    es = [e for e in rest if lo <= e['t'] < hi]
-    ti = [(n, t) for n, t in tiny if lo <= t < hi]
+# split by base number, not by time: each player's 3rd (or a late 2nd) here, 4th and beyond in "Later bases"
+for lo, title in ((0, 'Third bases'), (1, 'Later bases')):
+    es = [e for e in rest if (ordinal(e) in ('2nd base', '3rd base')) == (lo == 0)]
+    ti = []
     if not es and not ti: continue
     tiers = {tier(e['name'], e['t']) for e in es} | {tier(n, t) for n, t in ti}
     per = {}
@@ -416,7 +418,7 @@ for lo, hi, title in ((0, 900, 'Third bases'), (900, 99999, 'Late bases')):
                 tg = [n for n in none if any(x == n for x, _ in ti)]
                 head += f" {fast3[0]['name']} took a 3rd at {mm(fast3[0]['t'])} while {join(none)} never expanded" + (f" ({join(tg)} only dropped a Tiny Great Hall)" if tg else '') + '.'
     arc_later.append({'kind': 'expos', 'title': title, 't0': t0, 't1': t1, 'from': t0, 'text': head, 'list': sorted(chips, key=lambda c: c['t']), 'race': race3, 'raceCut': None})
-if reds: arc.append({'kind': 'reds', 'title': 'Red camps', 't0': reds[0]['t'], 't1': reds[-1]['t'], 'text': txt, 'reds': reds, 'otherReds': other_reds})
+if reds: arc.append({'kind': 'reds', 'title': 'Hard creep camps', 't0': reds[0]['t'], 't1': reds[-1]['t'], 'text': txt, 'reds': reds, 'otherReds': other_reds})
 fs = [s for s in steps if s['kind'] == 'fight']
 def lead_after(t):
     i = t // 60 + 1
@@ -429,7 +431,7 @@ before, after, held = lead_after(turn['t0'])
 note = ''
 if held:
     win_t = 1 if after > 0 else 2
-    note = (f"Team {dfd} held the base. " if win_t == dfd else '') + f"From here Team {win_t} stayed ahead on gold and wood spent until the end."
+    note = f"From here Team {win_t} stayed ahead on gold and wood spent until the end."
 again = [f for f in fs[1:] if f['title'] == turn['title']]
 if again: note += f" Team {att} attacked the same base again at {join([mm(f['t0']) for f in again])}."
 place_t = turn['title'].replace('Fight at ', '')
@@ -452,7 +454,7 @@ if key is not None and key is not fs[0] and key is not fs[-1]:
     _, g, dl = swing(key)
     up = 1 if g[1] - g[2] + dl / 1500 > 0 else 2
     arc.append({**key, 'title': 'Turning point: ' + key['title'].replace('Fight at ', 'fight at '), 'decisive': True,
-                'note': f"The biggest swing of the game: Team {up} gained {nn(g[up], 'hero level')} to {g[3 - up]} here" + (f", and the spend lead moved {abs(round(dl / 100) * 100):,} their way over the next two minutes." if abs(dl) >= 500 and (dl > 0) == (up == 1) else '.')})
+                'note': f"The biggest swing of the game. Counting every hero on both teams over this fight and the 90 seconds after, Team {up} gained {nn(g[up], 'hero level')} to {g[3 - up]}" + (f", and the spend lead moved {abs(round(dl / 100) * 100):,} their way over the next two minutes." if abs(dl) >= 500 and (dl > 0) == (up == 1) else '.')})
 elif key is not None:
     key['decisive'] = True
 last = fs[-1]; end = next(s for s in steps if s['kind'] == 'end')
@@ -477,8 +479,9 @@ for st in arc:
     ULT_NAME = {'AHmt': 'Mass Teleport', 'AHav': 'Avatar', 'AHre': 'Resurrection', 'AHpx': 'Phoenix', 'AOww': 'Bladestorm', 'AOeq': 'Earthquake',
                 'AOvd': 'Big Bad Voodoo', 'AUan': 'Animate Dead', 'AUdd': 'Death and Decay', 'AUin': 'Inferno', 'AUls': 'Locust Swarm',
                 'AEme': 'Metamorphosis', 'AEtq': 'Tranquility', 'AEsf': 'Starfall', 'ANdo': 'Doom'}
+    here_ = set(st['roster']['present'][1] + st['roster']['present'][2] + [m['name'] for m in st['roster']['missing'] if m.get('back')])
     st['ults'] = sorted([{'name': p['name'].split('#')[0], 'team': team[p['name'].split('#')[0]], 'code': c, 'ult': ULT_NAME[c], 't': round(ms / 1000)}
-                         for p in dump['players'] for ms, c in p.get('ults', []) if a - 20 <= ms / 1000 <= b + 60 and c in ULT_NAME], key=lambda u: u['t']) if not st['title'].startswith('Meanwhile') else []
+                         for p in dump['players'] for ms, c in p.get('ults', []) if a - 20 <= ms / 1000 <= b + 60 and c in ULT_NAME and p['name'].split('#')[0] in here_], key=lambda u: u['t']) if not st['title'].startswith('Meanwhile') else []
 ICON = {'Ucrl': 'cryptlord', 'Udea': 'deathknight', 'Ulic': 'lich', 'Udre': 'dreadlord', 'Nplh': 'pitlord', 'Hamg': 'archmage', 'Hmkg': 'mountainking',
         'Hpal': 'paladin', 'Hblm': 'bloodmage', 'Obla': 'blademaster', 'Oshd': 'shadowhunter', 'Otch': 'taurenchieftain', 'Ofar': 'farseer',
         'Ekee': 'keeperofthegrove', 'Edem': 'demonhunter', 'Emoo': 'priestessofthemoon', 'Ewar': 'warden', 'Nbrn': 'bansheeranger', 'Npbm': 'pandarenbrewmaster',
@@ -544,8 +547,12 @@ if later_h:
     plays = []
     for t in (1, 2):
         for rc, k in Counter(RACE[n] for n in names if team[n] == t).items():
-            if k < 2: continue
             rr = [r for r in hrows if team[r['name']] == t and RACE[r['name']] == rc]
+            if k < 2:  # the lone player of a race gets their own line
+                r1 = rr[0] if rr else None
+                if r1 and r1['heroes'] and r1['army']:
+                    plays.append(f"{'Blue' if t == 1 else 'Red'}'s {RN[rc]}, {r1['name']}: {r1['heroes'][0]['hero']} + {join([plural(2, u['unit']) for u in r1['army']])}.")
+                continue
             tops = [{u['id'] for u in r['army'][:2]} for r in rr]
             shared = set.intersection(*tops)
             tn = 'Blue' if t == 1 else 'Red'
@@ -632,9 +639,9 @@ for r in [r for r in rows if r['name'] in lead_raider.values()]:
     for _, v in visits:
         if not order or order[-1] != v: order.append(v)
     txt = (f"{n} spent the early game raiding instead of creeping:" if r['harass'] else f"{n} took the raiding role:") + f" {' → '.join(order)}, from {mm(visits[0][0])} to {mm(visits[-1][0])}."
-    if mix: txt += f" By 12:00 they had ordered {mix[0]['n']} {plural(mix[0]['n'], mix[0]['unit'])}."
+    if mix: txt += f" By 12:00 {n} had ordered {mix[0]['n']} {plural(mix[0]['n'], mix[0]['unit'])}."
     vr = {RACE[v] for v in victims}
-    if len(vr) == 1 and len(victims) > 1:
+    if False and len(vr) == 1 and len(victims) > 1:
         txt += f" Every target was {'an' if RN[vr.pop()][0] in 'AEIOU' else 'a'} {RN[RACE[victims[0]]]} player."
     # the kit: gear bought for the raids (consumables are routine), and what they sold to pay for it
     CONSUM = {'plcl', 'hslv', 'phea', 'pman', 'stwp', 'shea', 'pnvl', 'skul', 'dust', 'sreg', 'rnec', 'tret', 'spro', 'mcri', 'pinv', 'rej1', 'rej2', 'oli2', 'sneg', 'tgrh'}
@@ -644,7 +651,8 @@ for r in [r for r in rows if r['name'] in lead_raider.values()]:
     if sales:
         tp = [x for x in sales if x['what'] == 'Town Portal']
         rest_s = [x for x in sales if x['what'] != 'Town Portal']
-        txt += f" Sold the free Town Portal at {mm(tp[0]['t'])}" + (", so the Staff was the only way home." if any(it['id'] == 'stel' for it in gear) else ".")
+        tp2 = next((it['t'] for it in bought(n, tp[0]['t'] + 1, 99999) if it['id'] == 'stwp'), None)
+        txt += f" Sold the free Town Portal at {mm(tp[0]['t'])}" + ((f", so the Staff was the only way home until another TP at {mm(tp2)}." if tp2 else ", so the Staff was the only way home.") if any(it['id'] == 'stel' for it in gear) else ".")
     # expansions hit: a hall ordered again soon after means it died; no new order means it stood
     for e in [e for e in expos if e['name'] in victims and not e.get('tiny')]:
         hits = [t for t, x, y in P[n] if e['t'] - 10 <= t <= visits[-1][0] + 60 and dist((x, y), (e['x'], e['y'])) < 0.045]
@@ -840,7 +848,9 @@ for st in arc:
                         f, u = max(aa, key=lambda x: x[1]['n'])
                         ret += f". The fight had {f}'s {u['n']} {plural(u['n'], u['unit'])}, which shoot down air"
                 parts.append(f"{n}" + (f" ({m[0]['n']} {plural(m[0]['n'], m[0]['unit'])})" if m else '') + (f" {where}" if where else '') + ret + '.')
-            subs.append({**st, 'title': f"Meanwhile at {g['place']}", 'text': ' '.join(parts), 'focusGroup': gi, 'sub': True, 'note': None})
+            casts = [u for p_ in dump['players'] if p_['name'].split('#')[0] in ppl for ms, c in p_.get('ults', []) if st['t0'] - 20 <= ms / 1000 <= st['t1'] + 60
+                     for u in [{'name': p_['name'].split('#')[0], 'team': team[p_['name'].split('#')[0]], 'code': c, 'ult': ULT_NAME.get(c, c), 't': round(ms / 1000)}]]
+            subs.append({**st, 'title': f"Meanwhile at {g['place']}", 'text': ' '.join(parts), 'focusGroup': gi, 'sub': True, 'note': None, 'ults': casts})
 arc = subs
 # fight text: who came, who held, who turned up late, and who was elsewhere
 def fight_text(st):
@@ -860,10 +870,19 @@ def fight_text(st):
         if gone: out += '; ' + join([f"{m['name']} was {m['where'] if m['where'].startswith(('raiding', 'at ', 'in ')) else 'at ' + m['where']}" for m in gone]) + ' and never came'
         return out
     n1, n2 = len(pres.get(1, pres.get('1', []))), len(pres.get(2, pres.get('2', [])))
-    if n1 + n2 == len(names): return f"Everyone was there: {n1}v{n2}."
+    there = set(pres.get(1, []) + pres.get(2, []) + [m['name'] for m in miss if m.get('back')])
+    lvsum = lambda hs: sum(h['lv'] for h in hs)
+    gain = {t_: sum(lvsum(st['heroes'][x]['after']) - lvsum(st['heroes'][x]['before']) for x in there if team[x] == t_) for t_ in (1, 2)}
+    sp_ = {t_: st['army'][t_]['after'] for t_ in (1, 2)}
+    reb = [e for e in expos for t in e['times'][1:] if st['t0'] <= t <= st['t1'] + 180 and dist((e['x'], e['y']), (st['fx'], st['fy'])) < 0.3]
+    res = f" Result: heroes there gained {TN[1]} {gain[1]} levels, {TN[2]} {gain[2]}"
+    if max(sp_.values()) >= 1000 and st['t1'] + 120 <= ins['durationSec'] and max(sp_.values()) > 1.2 * max(1, min(sp_.values())): res += f"; {TN[1 if sp_[1] > sp_[2] else 2]} spent more on units in the next 2 minutes ({max(sp_.values()):,} to {min(sp_.values()):,})"
+    if reb: res += '; ' + join([f"{e['name']} had to rebuild their {ordinal(e)}" for e in reb])
+    res += '.'
+    if n1 + n2 == len(names): return f"Everyone was there: {n1}v{n2}." + res
     if att:
-        return f"{n1}v{n2} at the start. " + side(att, 'came') + '. ' + side(3 - att, '') + '.'
-    return f"{n1}v{n2} at the start. " + side(1, 'fought') + '. ' + side(2, 'fought') + '.'
+        return f"{n1}v{n2} at the start. " + side(att, 'came') + '. ' + side(3 - att, '') + '.' + res
+    return f"{n1}v{n2} at the start. " + side(1, 'fought') + '. ' + side(2, 'fought') + '.' + res
 for st in arc:
     if st['kind'] == 'fight' and not st.get('sub'): st['text'] = fight_text(st)
 for st in arc:
@@ -924,12 +943,16 @@ for m in lastf['roster']['missing']:
 at_final = {n: n not in [m['name'] for m in lastf['roster']['missing']] for n in names}
 ins['board'] = [{'name': p['name'], 'team': team[p['name']], 'race': p['race'], 'heroKills': p['heroKills'], 'xp': p['xp'],
                  'goldMined': p['goldMined'], 'woodMined': p['woodMined'], 'upkeepLost': p['upkeepLost'], 'kills': p['kills'],
-                 'largestArmy': p['largestArmy'], 'final': at_final[p['name']]} for p in mk['players']]
+                 'largestArmy': p['largestArmy'], 'final': at_final[p['name']],
+                 'heroes': [h.get('icon') for st_ in arc if st_['kind'] == 'heroes' for r_ in st_['heroRows'] if r_['name'] == p['name'] for h in r_['heroes'] if h.get('icon')]} for p in mk['players']]
 best = lambda k, hi=True: (max if hi else min)(mk['players'], key=lambda p: p[k])['name']
 T_ = ins['durationSec']
 B = []
 hw = f"{wn} won the hero war: {hk[W]} hero kills to {hk[Lz]}" + (f", and {round(100 * (xp[W] / xp[Lz] - 1))}% more hero XP." if xp[W] > xp[Lz] * 1.05 else ".") if hk[W] > hk[Lz] else f"{ln} killed more heroes ({hk[Lz]} to {hk[W]}), so the heroes didn't decide it."
-B.append({'title': 'Heroes', 'rows': ['heroKills', 'xp'], 'focus': [best('heroKills')], 'text': hw + f" {best('heroKills')} killed the most: {max(p['heroKills'] for p in mk['players'])}."})
+kxp = best('heroKills'); mates_ = [p for p in mk['players'] if team[p['name']] == team[kxp]]
+xp_note = (f" {kxp} killed the most ({max(p['heroKills'] for p in mk['players'])}) but had the least hero XP on {TN[team[kxp]]}: XP also comes from creeping" + (', and they spent the early game raiding instead.' if kxp in lead_raider.values() else '.') if min(mates_, key=lambda p: p['xp'])['name'] == kxp
+           else f" {kxp} killed the most: {max(p['heroKills'] for p in mk['players'])}.")
+B.append({'title': 'Heroes', 'rows': ['heroKills', 'xp'], 'focus': [kxp], 'text': hw + xp_note})
 eco = (f"Mining was even: {k_(gold[1])} to {k_(gold[2])} gold and wood." if 'gold and wood mined' in evn else
        f"{TN[1 if gold[1] > gold[2] else 2]} mined more: {k_(max(gold.values()))} to {k_(min(gold.values()))} gold and wood.")
 if upk[Lz] > upk[W] * 1.2: eco += f" {ln} lost {k_(upk[Lz] - upk[W])} more to upkeep, so the same mining bought them less."
