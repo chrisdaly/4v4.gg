@@ -74,24 +74,17 @@ function BoardBars({ board, rows }) {
   return (
     <BarsBox>
       {defs.map(([key, label, fmt, low]) => {
-        const tot = [1, 2].map((t) => board.filter((p) => p.team === t).reduce((a, p) => a + p[key], 0));
-        const max = Math.max(...board.map((p) => p[key]), 1);
+        const tot = [1, 2].map((t) => (key === "largestArmy" ? Math.max(...board.filter((p) => p.team === t).map((p) => p[key])) : board.filter((p) => p.team === t).reduce((a, p) => a + p[key], 0)));
         const share = tot[0] / ((tot[0] + tot[1]) || 1);
         const better = low ? (tot[0] < tot[1] ? 1 : 2) : (tot[0] > tot[1] ? 1 : 2);
         return (
           <div key={key} className="blk">
-            <div className="hd">{label}{low ? " (lower is better)" : ""}</div>
-            {key !== "largestArmy" && <div className="split" title={`Blue ${fmt(tot[0])} v Red ${fmt(tot[1])}`}>
+            <div className="hd">{label}{key === "largestArmy" ? " (each team's biggest)" : ""}{low ? " (lower is better)" : ""}</div>
+            {<div className="split" title={`Blue ${fmt(tot[0])} v Red ${fmt(tot[1])}`}>
               <span style={{ width: `${share * 100}%`, background: TEAM_HEX[1], opacity: better === 1 ? 1 : 0.55 }}>{fmt(tot[0])}</span>
               <span style={{ width: `${(1 - share) * 100}%`, background: TEAM_HEX[2], opacity: better === 2 ? 1 : 0.55 }}>{fmt(tot[1])}</span>
             </div>}
-            {[1, 2].map((t) => [...board].filter((p) => p.team === t).sort((a, b) => b[key] - a[key]).map((p) => (
-              <div key={p.name} className="row">
-                <span className="nm" style={{ color: TEAM_HEX[t] }}>{p.name}</span>
-                <span className="bar"><i style={{ width: `${(p[key] / max) * 100}%`, background: TEAM_HEX[t] }} /></span>
-                <span className="v">{fmt(p[key])}</span>
-              </div>
-            )))}
+
           </div>
         );
       })}
@@ -101,7 +94,7 @@ function BoardBars({ board, rows }) {
 const BarsBox = styled.div`
   display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-3);
   .hd { font: var(--text-xxs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--grey-light); margin-bottom: 6px; }
-  .split { display: flex; height: 22px; border-radius: 2px; overflow: hidden; margin-bottom: 8px; }
+  .split { display: flex; height: 30px; border-radius: 2px; overflow: hidden; margin-bottom: 8px; }
   .split span { display: flex; align-items: center; padding: 0 6px; font: 700 var(--text-xxs) var(--font-mono); color: #0b0a08; white-space: nowrap; overflow: hidden; }
   .split span:last-child { justify-content: flex-end; }
   .row { display: grid; grid-template-columns: 110px 1fr 52px; align-items: center; gap: 8px; height: 18px; }
