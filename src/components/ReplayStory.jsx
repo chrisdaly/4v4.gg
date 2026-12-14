@@ -113,7 +113,9 @@ function LameBars({ lame }) {
     ["workers", "Workers re-made after raids", (v) => v],
     ["rebuilt", "Expansions rebuilt", (v) => v],
     ["towers", "Gold spent on towers", (v) => `${(v / 1000).toFixed(1)}k`],
-  ].filter(([k]) => lame[k][0] + lame[k][1] > 0);
+    ["tps", "Gold spent on Town Portals", (v) => `${(v / 1000).toFixed(1)}k`],
+    ["repairs", "Repair orders", (v) => v],
+  ].filter(([k]) => lame[k] && lame[k][0] + lame[k][1] > 0);
   return (
     <BarsBox>
       {rows.map(([k, label, fmt]) => {
@@ -121,7 +123,7 @@ function LameBars({ lame }) {
         const share = a / ((a + b) || 1);
         return (
           <div key={k} className="blk">
-            <div className="hd">{label}{k !== "towers" ? " (against each team)" : ""}</div>
+            <div className="hd">{label}{["chase", "workers", "rebuilt"].includes(k) ? " (against each team)" : ""}</div>
             <div className="split">
               {a > 0 && <span style={{ width: `${share * 100}%`, background: TEAM_HEX[1], minWidth: 34 }}>{fmt(a)}</span>}
               {b > 0 && <span style={{ width: `${(1 - share) * 100}%`, background: TEAM_HEX[2], minWidth: 34 }}>{fmt(b)}</span>}

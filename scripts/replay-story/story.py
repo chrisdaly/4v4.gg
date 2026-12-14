@@ -1013,12 +1013,23 @@ if raid_cost:
         bits = ([f"{nn(c['workers'], 'worker')} re-made"] if c['workers'] else []) + ([f"{join(c['rebuilt'])} rebuilt"] if c['rebuilt'] else []) \
             + ([f"{TN[v]} heroes came after him at {c['chase']} of his {c['stops']} stops instead of creeping"] if c['chase'] else [])
         parts.append(f"{rn}'s laming cost {TN[v]}: " + (join(bits) if bits else 'nothing the replay can show') + '.')
+    # Town Portals bought (350 gold each, usually to get home to a lamed base) and repair orders (the replay has the
+    # order but not what it cost)
+    tpg = {t: sum(e['g'] for p in mk['players'] if team[p['name']] == t for e in p['events'] if e['id'] == 'stwp') for t in (1, 2)}
+    rep_n = {t: sum(len(p_.get('repairs', [])) for p_ in dump['players'] if team.get(p_['name'].split('#')[0]) == t) for t in (1, 2)}
+    if tpg[1] + tpg[2]:
+        hiP = 1 if tpg[1] > tpg[2] else 2
+        parts.append(f"Town Portals: {TN[1]} {k_(tpg[1])} ({tpg[1] // 350}), {TN[2]} {k_(tpg[2])} ({tpg[2] // 350})" + (f", {TN[hiP]} paying {k_(tpg[hiP] - tpg[3 - hiP])} more to get home." if abs(tpg[1] - tpg[2]) >= 1000 else '.'))
+    if rep_n[1] + rep_n[2]:
+        und_t = [TN[t] for t in (1, 2) if sum(1 for n in names if team[n] == t and RACE[n] == 'undead') >= 2]
+        parts.append(f"Repair orders: {TN[1]} {rep_n[1]}, {TN[2]} {rep_n[2]}" + (f" (Undead can't repair, so {join(und_t)} had little to give)." if und_t else '.'))
     hiT = 1 if tow[1] > tow[2] else 2
     parts.append(f"Towers: {TN[1]} spent {k_(tow[1])}, {TN[2]} {k_(tow[2])}" + (f", {k_(tow[hiT] - tow[3 - hiT])} more gold {TN[hiT]} didn't put into army." if abs(tow[1] - tow[2]) >= 1000 else '.'))
     hurt = {t: lame[t]['chase'] + lame[t]['workers'] + 3 * len(lame[t]['rebuilt']) for t in (1, 2)}  # stops answered, workers, bases  # rough: minutes, workers, bases
     B.append({'title': 'Laming', 'edge': EDGE(hurt[2], hurt[1], 0.3) if max(hurt.values()) >= 3 else 0, 'rows': [], 'focus': list(raid_cost), 'text': ' '.join(parts),
               'lame': {'chase': [lame[1]['chase'], lame[2]['chase']], 'workers': [lame[1]['workers'], lame[2]['workers']],
-                       'rebuilt': [len(lame[1]['rebuilt']), len(lame[2]['rebuilt'])], 'towers': [tow[1], tow[2]]}})
+                       'rebuilt': [len(lame[1]['rebuilt']), len(lame[2]['rebuilt'])], 'towers': [tow[1], tow[2]],
+                       'tps': [tpg[1], tpg[2]], 'repairs': [rep_n[1], rep_n[2]]}})
 allmiss = [m['name'] for m in lastf['roster']['missing']]
 # was it over before the final fight? the spend lead stayed with the winner from some minute on
 Ld = ins['lead']; sgn = 1 if W == 1 else -1
