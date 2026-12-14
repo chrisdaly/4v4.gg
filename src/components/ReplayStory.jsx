@@ -122,8 +122,8 @@ function LameBars({ lame }) {
           <div key={k} className="blk">
             <div className="hd">{label}{k !== "towers" ? " (suffered)" : ""}</div>
             <div className="split">
-              <span style={{ width: `${share * 100}%`, background: TEAM_HEX[1], minWidth: a ? 34 : 0 }}>{a ? fmt(a) : ""}</span>
-              <span style={{ width: `${(1 - share) * 100}%`, background: TEAM_HEX[2], minWidth: b ? 34 : 0 }}>{b ? fmt(b) : ""}</span>
+              {a > 0 && <span style={{ width: `${share * 100}%`, background: TEAM_HEX[1], minWidth: 34 }}>{fmt(a)}</span>}
+              {b > 0 && <span style={{ width: `${(1 - share) * 100}%`, background: TEAM_HEX[2], minWidth: 34 }}>{fmt(b)}</span>}
             </div>
           </div>
         );
