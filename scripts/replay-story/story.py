@@ -832,6 +832,13 @@ for st in arc:
         for gi, g in enumerate(st['groups']):
             if g['fight']: continue
             ppl = g['blue'] + g['red']
+            # skip groups with nothing to say: one side only, nobody raiding, everyone at the fight within 30s
+            miss_ = {m['name']: m for m in st['roster']['missing']}
+            def quick(n):
+                m = miss_.get(n)
+                if not m or not m.get('back') or 'raid' in (m.get('where') or ''): return False
+                bm, bs = m['back'].split(':'); return int(bm) * 60 + int(bs) - st['t0'] <= 30
+            if not (g['blue'] and g['red']) and all(quick(n) for n in ppl): continue
             parts = []
             for n in ppl:
                 m = st['army_mix'].get(n) or []
