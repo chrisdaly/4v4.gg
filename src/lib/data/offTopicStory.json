@@ -1,0 +1,1074 @@
+[
+ {
+  "zoom": "all",
+  "leaf": null,
+  "hl": null,
+  "tag": null,
+  "blocks": [],
+  "ps": [
+   "Since February, 1,221 different players have chatted in the lobby, in 16,762 conversations. Nearly all are about Warcraft III. Each dot is one conversation."
+  ]
+ },
+ {
+  "zoom": "filter",
+  "leaf": null,
+  "hl": null,
+  "tag": null,
+  "blocks": [],
+  "ps": [
+   "About one in eight drifts off the game at some point: 2,007 conversations. Some drift more than once: {total} detours in all."
+  ]
+ },
+ {
+  "zoom": "root",
+  "leaf": null,
+  "hl": null,
+  "tag": null,
+  "blocks": [],
+  "ps": [
+   "They fall into six themes, the big rings. The rings inside are topics, and the bigger the dot, the longer it ran."
+  ]
+ },
+ {
+  "zoom": "g:1",
+  "leaf": "living in a penthouse",
+  "hl": null,
+  "tag": {
+   "color": "var(--amber)",
+   "label": "Work and money"
+  },
+  "ps": [
+   "Real life comes up first as a brag."
+  ],
+  "blocks": [
+   {
+    "ex": {
+     "when": "Jul 22",
+     "rows": [
+      [
+       "BiGToBi",
+       "i am a landesbeamter, living in a penthouse"
+      ],
+      [
+       "KNOPPERS",
+       "I live in swiss and got salary of 11k net, fucking girls all over the world"
+      ],
+      [
+       "fuetti",
+       "11k is a little more than a landesbeamter i suppose"
+      ],
+      [
+       "KNOPPERS",
+       "LIVING IN PENTHOUSE"
+      ]
+     ]
+    }
+   },
+   {
+    "ex": {
+     "when": "Apr 27",
+     "rows": [
+      [
+       "Nether",
+       "have a $150k commission coming Thursday ;D"
+      ],
+      [
+       "Nether",
+       "jealous?"
+      ],
+      [
+       "Sanya",
+       "Nther im kidding, i earn 800k year"
+      ],
+      [
+       "mubarak",
+       "i earn 2mil per year"
+      ],
+      [
+       "mubarak",
+       "2mil pesos"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "zoom": "g:2",
+  "leaf": null,
+  "hl": null,
+  "tag": {
+   "color": "var(--at-purple)",
+   "label": "Home"
+  },
+  "ps": [
+   "The first thing anyone says back is that you're a virgin who lives with his mum. \"Virgin\" comes up 88 times, from 37 different people. Living with your mum or your parents, 113 times. One regular has heard it all year."
+  ],
+  "blocks": [
+   {
+    "ex": {
+     "when": "Feb to Aug",
+     "rows": [
+      [
+       null,
+       "Feb 24"
+      ],
+      [
+       "GimmeALook",
+       "he lives with his mom just like kazm"
+      ],
+      [
+       null,
+       "May 12"
+      ],
+      [
+       "TommyHsu",
+       "kazm get out of your moms basement, plz"
+      ],
+      [
+       null,
+       "Jul 5"
+      ],
+      [
+       "EnTe",
+       "kazm is virgin, lives at his moms home, has no job no education and is french"
+      ],
+      [
+       null,
+       "Aug 25"
+      ],
+      [
+       "KODOFORSAKEN",
+       "kazm did u pay mommy rent this month?"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "Not everyone minds."
+   },
+   {
+    "ex": {
+     "when": "Jun 13",
+     "rows": [
+      [
+       "BACKTOALTAR",
+       "apparently living with mommy at"
+      ],
+      [
+       "BACKTOALTAR",
+       "35+"
+      ],
+      [
+       "BACKTOALTAR",
+       "makes you depressed"
+      ],
+      [
+       "BACKTOALTAR",
+       "i own my own home"
+      ],
+      [
+       "mubarak",
+       "i am 38y/o living with mommy what are u going to do about that?"
+      ],
+      [
+       "mubarak",
+       "zilch"
+      ],
+      [
+       "BACKTOALTAR",
+       "2500 sf"
+      ],
+      [
+       "BACKTOALTAR",
+       "5 bedrooms"
+      ],
+      [
+       "mubarak",
+       "oh we flexing now"
+      ],
+      [
+       "GimmeALook",
+       "muba has more properties than you have bedrooms"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "zoom": "g:3",
+  "leaf": "jihadist runs into",
+  "hl": null,
+  "tag": {
+   "color": "var(--red)",
+   "label": "The world · religion and politics"
+  },
+  "ps": [
+   "Religion and politics start the real fights, often right after a lost game. Compre, a regular in Israel, after a loss with BOAT:"
+  ],
+  "blocks": [
+   {
+    "ex": {
+     "when": "Jul 17",
+     "rows": [
+      [
+       "Compre",
+       "jihadist runs into the wall and bangs his head <"
+      ],
+      [
+       "BOAT",
+       "terrorist jew talking? xD"
+      ],
+      [
+       "Compre",
+       "you are blind as your desire to kill all jews"
+      ],
+      [
+       null,
+       "(Three minutes about the bats)"
+      ],
+      [
+       "BOAT",
+       "but i guess its in ur nature"
+      ],
+      [
+       "Compre",
+       "jihadist irl, jihadist in warcraft"
+      ],
+      [
+       "BOAT",
+       "we comming for u compre"
+      ],
+      [
+       "BOAT",
+       "u cant hide in ur tiny bunker forever"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "Some need no game at all."
+   },
+   {
+    "ex": {
+     "when": "Aug 8",
+     "rows": [
+      [
+       "Magnus",
+       "Muslims are the cancer of the world; did you see how those shitty Moors from Morocco invaded the Spanish city of Ceuta?"
+      ],
+      [
+       "BARD",
+       "its political , not religion"
+      ],
+      [
+       "Magnus",
+       "FU"
+      ],
+      [
+       "myrojpaj",
+       "why is religioni coming up here?"
+      ],
+      [
+       "myrojpaj",
+       "i'm confused"
+      ],
+      [
+       "element",
+       "ye worst argument against muslims ever lol"
+      ],
+      [
+       "element",
+       "bro u're disgrace to nazis community"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "zoom": "time",
+  "ev": "cny",
+  "win": "2026-02-10,2026-02-25",
+  "hl": "holidays",
+  "leaf": "all chinese guys offline",
+  "note": "Feb 16",
+  "tag": null,
+  "ps": [
+   "By date, the detours follow the calendar. Chinese New Year emptied the queue:"
+  ],
+  "blocks": [
+   {
+    "ex": {
+     "rows": [
+      [
+       "fuetti",
+       "no games today"
+      ],
+      [
+       "fuetti",
+       "all chinese guys offline"
+      ],
+      [
+       "fuetti",
+       "new year in china"
+      ],
+      [
+       "fuetti",
+       "year of the horse!"
+      ],
+      [
+       "TunnelVision",
+       "13 min search"
+      ],
+      [
+       "fuetti",
+       "happy new year"
+      ],
+      [
+       "TunnelVision",
+       "happy new year little dicks"
+      ],
+      [
+       "fuetti",
+       "chinese arent that short"
+      ],
+      [
+       "fuetti",
+       "at least the northern ones"
+      ]
+     ],
+     "when": "Feb 16"
+    }
+   }
+  ]
+ },
+ {
+  "zoom": "time",
+  "ev": "ramadan,strikes",
+  "win": "2026-02-18,2026-03-19",
+  "hl": "war,religion",
+  "leaf": "you alive man",
+  "note": "Mar 4",
+  "tag": null,
+  "ps": [
+   "Ramadan started the day after New Year. Ten days in, Iran started firing on Kuwait and Israel, and there were regulars in both. Ten different people asked mubarak, in Kuwait, if he was safe, on eleven different days."
+  ],
+  "blocks": [
+   {
+    "ex": {
+     "when": "Mar 4",
+     "rows": [
+      [
+       "TunnelVision",
+       "mubarak, you alive man !"
+      ],
+      [
+       "mubarak",
+       "heya tunnel all is good thanks for asking <3"
+      ],
+      [
+       "Ser",
+       "muba u fine?"
+      ],
+      [
+       "Sal",
+       "Hey muba all is well ?"
+      ],
+      [
+       "TunnelVision",
+       "did you not have internet yesterday ?"
+      ],
+      [
+       "Ser",
+       "he yesterday not online"
+      ],
+      [
+       "Ser",
+       "i thought something happens"
+      ],
+      [
+       "mubarak",
+       "slept alot yesterday;p"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "zoom": "time",
+  "ev": "ramadan",
+  "win": "2026-03-17,2026-03-23",
+  "hl": "war,religion",
+  "leaf": "woke up to sirens today",
+  "note": "Mar 20: Eid",
+  "tag": null,
+  "ps": [
+   "Ramadan ended on March 19. The next morning, Eid in Kuwait started with sirens:"
+  ],
+  "blocks": [
+   {
+    "ex": {
+     "rows": [
+      [
+       "undeadfaraz",
+       "How is Eid?"
+      ],
+      [
+       "undeadfaraz",
+       "Eid Mubarak"
+      ],
+      [
+       "mubarak",
+       "eid mubarak faraz"
+      ],
+      [
+       "mubarak",
+       "woke up to sirens today"
+      ],
+      [
+       "undeadfaraz",
+       "So you got greetings on the Eid by missiles. :)"
+      ],
+      [
+       "Zombie",
+       "missiles???"
+      ],
+      [
+       "mubarak",
+       "yeah intercepting drones"
+      ],
+      [
+       "mubarak",
+       "as usual"
+      ],
+      [
+       "mubarak",
+       "lol"
+      ]
+     ],
+     "when": "Mar 20"
+    }
+   },
+   {
+    "p": "The same day, Compre in Israel:"
+   },
+   {
+    "ex": {
+     "when": "Mar 20",
+     "rows": [
+      [
+       "Compre",
+       "lucky 0 alarms while playing it"
+      ],
+      [
+       "mubarak",
+       "we got 1 this morning @ compre"
+      ],
+      [
+       "Compre",
+       "no no, alarm can happen any moment"
+      ],
+      [
+       "Compre",
+       "i had 5 already today"
+      ],
+      [
+       "mubarak",
+       "yeah same here its constistant lol"
+      ],
+      [
+       "Compre",
+       "@muba ur a fighter !"
+      ],
+      [
+       "mubarak",
+       "<3"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "zoom": "time",
+  "ev": "wc",
+  "win": "2026-06-11,2026-07-19",
+  "hl": "sport",
+  "leaf": "anyone to win but Argentina",
+  "note": "Jun 29",
+  "tag": null,
+  "ps": [
+   "In June the World Cup started."
+  ],
+  "blocks": [
+   {
+    "ex": {
+     "rows": [
+      [
+       "GosuXtreme",
+       "who do u want to take the world cup joakitowc3?"
+      ],
+      [
+       "Joakitowc3",
+       "Argentina champion"
+      ],
+      [
+       "GosuXtreme",
+       "i want anyone to win but Argentina or Portugal!"
+      ],
+      [
+       "Joakitowc3",
+       "i am argentinian"
+      ],
+      [
+       "GosuXtreme",
+       "oh shit sorry"
+      ],
+      [
+       "Joakitowc3",
+       "no bro"
+      ],
+      [
+       "GosuXtreme",
+       "TEAM ARGENTINA!"
+      ],
+      [
+       null,
+       "A minute later"
+      ],
+      [
+       "Lynfan",
+       "gosu,how much do u bet on world cup"
+      ],
+      [
+       "GosuXtreme",
+       "i dont bet lynfan"
+      ],
+      [
+       "GosuXtreme",
+       "its haram to bet!"
+      ]
+     ],
+     "when": "Jun 29"
+    }
+   }
+  ]
+ },
+ {
+  "zoom": "s:family",
+  "leaf": "sleepwalking",
+  "hl": null,
+  "tag": {
+   "color": "var(--at-purple)",
+   "label": "Home · family"
+  },
+  "ps": [
+   "Lives come out in pieces, to whoever is online. The lobby has new parents, and they play while the baby sleeps. At 2:36am, WOLFBLADE's one-year-old didn't:"
+  ],
+  "blocks": [
+   {
+    "ex": {
+     "rows": [
+      [
+       "WOLFBLADE",
+       "really really sorry guys... baby woke up and was sleepwalking"
+      ],
+      [
+       "WOLFBLADE",
+       "even took tv remote as he does in the mornings"
+      ],
+      [
+       "Noryo",
+       "happens, sorry for your team tho :("
+      ],
+      [
+       "jemjem24",
+       "If 8 people play and we lose because of one person, I think that bastard should be permanently banned"
+      ],
+      [
+       "mubarak",
+       "stfu jemjem"
+      ],
+      [
+       "mubarak",
+       "u just wanted free mmr"
+      ],
+      [
+       null,
+       "Two minutes later"
+      ],
+      [
+       "mubarak",
+       "dont play this game if u have babies to tend to"
+      ],
+      [
+       "jemjem24",
+       "Do you really want to play games while raising a kid?"
+      ]
+     ],
+     "when": "Apr 22"
+    }
+   }
+  ]
+ },
+ {
+  "zoom": "s:family",
+  "leaf": "been divorced 6 years",
+  "hl": null,
+  "tag": {
+   "color": "var(--at-purple)",
+   "label": "Home · family"
+  },
+  "ps": [
+   "Two dads, between games:"
+  ],
+  "blocks": [
+   {
+    "ex": {
+     "when": "Oct 23",
+     "rows": [
+      [
+       "Sportsgamblr",
+       "eh im just always buying juice i got a 9 year old"
+      ],
+      [
+       "gTpKrak0r",
+       "ahaha i get you man i got a 9 year old too. but divorced a few months ago so can finally play w3c ;p"
+      ],
+      [
+       "gTpKrak0r",
+       "it was ok for first few months, then kinda feel sad being alone"
+      ],
+      [
+       "Sportsgamblr",
+       "damn krak0r, you'll find another good 1"
+      ],
+      [
+       "Sportsgamblr",
+       "i think i'm alone for life tbh"
+      ],
+      [
+       "gTpKrak0r",
+       "ty man Sports i dont miss my ex just my kids ;p"
+      ],
+      [
+       "Sportsgamblr",
+       "been divorced 6 years, kid was 3, now hes 9"
+      ],
+      [
+       "gTpKrak0r",
+       "oh sry to hear that we are on the same boat man. gj raissing the kid by yourself could never do that shit"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "zoom": "s:family",
+  "leaf": "jai eu un bebe",
+  "hl": null,
+  "tag": {
+   "color": "var(--at-purple)",
+   "label": "Home · family"
+  },
+  "ps": [
+   "era had a new baby by late August. AlanHarper said congratulations, then corrected his French:"
+  ],
+  "blocks": [
+   {
+    "ex": {
+     "rows": [
+      [
+       "era",
+       "ca va jai eu un bebe",
+       "good, I had a baby"
+      ],
+      [
+       "era",
+       "ca me nique mon micro",
+       "it's wrecking my micro"
+      ],
+      [
+       "AlanHarper",
+       "bsahtek",
+       "congrats"
+      ],
+      [
+       "era",
+       "manque de dodo et de game time haha",
+       "short on sleep and game time haha"
+      ],
+      [
+       "era",
+       "mais c sympa",
+       "but it's nice"
+      ],
+      [
+       "AlanHarper",
+       "ma micro",
+       "it's ma micro"
+      ],
+      [
+       "AlanHarper",
+       "on dit",
+       "is what you say"
+      ],
+      [
+       "AlanHarper",
+       "mon micro c pour parler",
+       "mon micro is the one you talk into"
+      ],
+      [
+       "era",
+       "tu a sorti le becherelle",
+       "you got the grammar book out"
+      ],
+      [
+       "Noryo",
+       "congrats pour le bebe :)",
+       "congrats on the baby :)"
+      ]
+     ],
+     "when": "Aug 25"
+    }
+   },
+   {
+    "p": "ChieFx, between insults, had a suggestion for TunnelVision:"
+   },
+   {
+    "ex": {
+     "rows": [
+      [
+       "ChieFx",
+       "go fuckurself classic4"
+      ],
+      [
+       "ChieFx",
+       "dumb noob"
+      ],
+      [
+       null,
+       "Three minutes later"
+      ],
+      [
+       "ChieFx",
+       "tunnel u should try mini dota"
+      ],
+      [
+       "TunnelVision",
+       "i dont have time for that lol"
+      ],
+      [
+       "ChieFx",
+       "its fun bro"
+      ],
+      [
+       "TunnelVision",
+       "im a dad now"
+      ],
+      [
+       "ChieFx",
+       "congrats man!"
+      ],
+      [
+       "ChieFx",
+       "hell yeah boy or girl?"
+      ]
+     ],
+     "when": "Sep 24"
+    }
+   },
+   {
+    "p": "By September 29 the dads had a club:"
+   },
+   {
+    "ex": {
+     "rows": [
+      [
+       "TunnelVision",
+       "im defending dads now"
+      ],
+      [
+       "TunnelVision",
+       "poop is a dad, in my club"
+      ],
+      [
+       "iPoop4u",
+       "fuetti is the angry knome under the bridge"
+      ],
+      [
+       "TunnelVision",
+       "fuetti, a single incel loser"
+      ],
+      [
+       "TunnelVision",
+       "any tips for a new dad poop ?"
+      ]
+     ],
+     "when": "Sep 29"
+    }
+   }
+  ]
+ },
+ {
+  "zoom": "root",
+  "leaf": "Now 99kg",
+  "hl": null,
+  "tag": null,
+  "ps": [
+   "Outside a war, absences mostly go unnoticed. Regulars disappeared for three weeks or more 168 times, and about eight of those got a \"where is\". Coming back gets about the same."
+  ],
+  "blocks": [
+   {
+    "ex": {
+     "when": "Apr 25, two months away",
+     "rows": [
+      [
+       "Bezoyawc3",
+       "mubarak"
+      ],
+      [
+       "Bezoyawc3",
+       "2k games this season"
+      ],
+      [
+       "Bezoyawc3",
+       "xD"
+      ],
+      [
+       "mubarak",
+       "i thought u were gonna say hi how are u long time"
+      ],
+      [
+       "mubarak",
+       "man this platform full of toxic ppl!"
+      ],
+      [
+       "Bezoyawc3",
+       "2 month off"
+      ],
+      [
+       "Bezoyawc3",
+       "i still remember"
+      ],
+      [
+       "mubarak",
+       "wb beyzo!"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "Now and then a regular comes back to a proper welcome, and has news."
+   },
+   {
+    "ex": {
+     "when": "Apr 18",
+     "rows": [
+      [
+       "GhostGGGL",
+       "HONEYYYYYYY, I'M HOMEEEEEEEEE"
+      ],
+      [
+       null,
+       "Five minutes later"
+      ],
+      [
+       "mubarak",
+       "wb king of kings"
+      ],
+      [
+       "mubarak",
+       "yeah we missed u!"
+      ],
+      [
+       "GhostGGGL",
+       "Busy working, doing construction, and house renovation etc"
+      ],
+      [
+       "GhostGGGL",
+       "136kg"
+      ],
+      [
+       "GhostGGGL",
+       "Now 99kg"
+      ],
+      [
+       "GhostGGGL",
+       "I got that skeletor face lmao"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "zoom": "root",
+  "leaf": "little family",
+  "hl": null,
+  "tag": null,
+  "ps": [
+   "A newcomer once called it the most toxic community in gaming."
+  ],
+  "blocks": [
+   {
+    "ex": {
+     "when": "Jul 26",
+     "rows": [
+      [
+       "CoolGhoul",
+       "This is the msot toxic gaming cummounity in ALL of gaming idk what anyone was expecting"
+      ],
+      [
+       "Lacoste",
+       "Dota 2 is way more toxic CoolGhoul trust me"
+      ],
+      [
+       "Lacoste",
+       "@CoolGhoul, here its a little comminity and trust me its like a little family"
+      ],
+      [
+       "Lacoste",
+       "we are all friends"
+      ],
+      [
+       "Lacoste",
+       "exept some cretins"
+      ],
+      [
+       "Lacoste",
+       "i wont say names"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "zoom": "g:1",
+  "leaf": "i stopped gamble",
+  "hl": null,
+  "tag": {
+   "color": "var(--amber)",
+   "label": "Work and money"
+  },
+  "ps": [
+   "The one they call a virgin who lives with his mum spent four months telling a gambler to stop. He goes by three names: kazm, olobor and AlanHarper."
+  ],
+  "blocks": [
+   {
+    "ex": {
+     "when": "Jul to Nov",
+     "rows": [
+      [
+       null,
+       "Jul 18, as olobor"
+      ],
+      [
+       "olobor",
+       "u love football?"
+      ],
+      [
+       "Ice",
+       "no"
+      ],
+      [
+       "Ice",
+       "i love BET"
+      ],
+      [
+       "olobor",
+       "money games ar ebad"
+      ],
+      [
+       "olobor",
+       "can destroy life"
+      ],
+      [
+       "olobor",
+       "i know peopel who lost everything"
+      ],
+      [
+       "Ice",
+       "i will try to stop to do this, thank you kazm.. i dont want to ruin my life"
+      ],
+      [
+       null,
+       "Jul 24, as AlanHarper"
+      ],
+      [
+       "Ice",
+       "kazm i lose 2k usd last week"
+      ],
+      [
+       "AlanHarper",
+       "i said u"
+      ],
+      [
+       "AlanHarper",
+       "to stop"
+      ],
+      [
+       "AlanHarper",
+       "this shit"
+      ],
+      [
+       null,
+       "Aug 23"
+      ],
+      [
+       "Ice",
+       "i stopped gamble for ~ 1 month"
+      ],
+      [
+       null,
+       "Nov 15"
+      ],
+      [
+       "Ice",
+       "i yesterday bet on him 5k usd"
+      ],
+      [
+       "AlanHarper",
+       "5k wtf"
+      ],
+      [
+       "AlanHarper",
+       "i dont bet its haram"
+      ],
+      [
+       null,
+       "Five minutes later"
+      ],
+      [
+       "AlanHarper",
+       "tod won 18k"
+      ],
+      [
+       "AlanHarper",
+       "with blizzcon"
+      ],
+      [
+       "AlanHarper",
+       "better than bet"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "zoom": "root",
+  "leaf": null,
+  "hl": null,
+  "tag": null,
+  "ps": [
+   "On November 14 he lost a game, a teammate called him a mommyboy, and he told him to uninstall."
+  ],
+  "blocks": []
+ }
+]

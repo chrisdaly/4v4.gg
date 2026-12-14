@@ -82,7 +82,44 @@ const BlamePreview = () => {
   );
 };
 
+/**
+ * A small circle pack: three themes of exchanges in the post's colours, one
+ * ringed in gold - the motif of "What We Talk About When We're Not Talking
+ * About Warcraft"
+ */
+const OffTopicPreview = () => {
+  const themes = [
+    { cx: 112, cy: 82, r: 54, c: "var(--cyan)", dots: [[-22, -18, 13], [12, -24, 10], [24, 8, 14], [-8, 14, 11], [-30, 16, 7], [4, -2, 6], [6, 32, 8]] },
+    { cx: 206, cy: 64, r: 42, c: "var(--amber)", dots: [[-14, -10, 11], [14, -12, 9], [6, 14, 12], [-18, 14, 7], [22, 10, 5]] },
+    { cx: 218, cy: 122, r: 30, c: "var(--red)", dots: [[-8, -6, 9], [10, 4, 8], [-6, 14, 5]] },
+  ];
+  return (
+    <svg viewBox="0 0 320 160" className="bl-card-preview-svg">
+      {themes.map((t) => (
+        <g key={t.c}>
+          <circle cx={t.cx} cy={t.cy} r={t.r} fill="none" stroke="rgb(180,150,90)" strokeOpacity="0.7" />
+          {t.dots.map(([x, y, r], i) => (
+            <circle key={i} cx={t.cx + x} cy={t.cy + y} r={r} fill={t.c} fillOpacity="0.8"
+              stroke={t.c === "var(--cyan)" && i === 2 ? "var(--gold)" : "none"} strokeWidth="2" />
+          ))}
+        </g>
+      ))}
+    </svg>
+  );
+};
+
 export const blogPosts = [
+  {
+    slug: "not-talking-about-warcraft",
+    title: "What We Talk About When We're Not Talking About Warcraft",
+    description:
+      "Nine months of 4v4 lobby chat, read for everything that wasn't the game: the bragging, the virgins, the war, and who notices when you come back.",
+    date: "Nov 18, 2026",
+    tags: ["chat", "community", "dataviz"],
+    type: "component",
+    component: () => import("../pages/blog/NotTalkingAboutWarcraft"),
+    preview: OffTopicPreview,
+  },
   {
     slug: "where-the-demon-hunter-went",
     title: "Where the Demon Hunter Went",
