@@ -8,6 +8,7 @@ import useAdmin from "./lib/useAdmin";
 
 // Homepage loaded eagerly (initial route)
 import Home from "./pages/Home";
+import PlayerGate from "./components/profile/PlayerGate";
 const Observatory = lazy(() => import("./pages/Observatory"));
 
 // Core nav pages - lazy-loaded but preloaded after first paint
@@ -147,7 +148,11 @@ const Router = () => (
                     string is not part of the key: changing it keeps the page. */}
                 <Route
                   path="/player"
-                  render={(props) => <PlayerProfile key={props.location.pathname.toLowerCase()} {...props} />}
+                  render={(props) => (
+                    <PlayerGate key={props.location.pathname.toLowerCase()}>
+                      <PlayerProfile {...props} />
+                    </PlayerGate>
+                  )}
                 />
                 <Route path="/match/:matchId?" component={FinishedGamePage} />
                 <Route exact path="/blog" component={Blog} />

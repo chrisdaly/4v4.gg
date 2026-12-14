@@ -59,19 +59,24 @@ export function alliesSummary({ allAllies = [], allWorstAllies = [], allNemesis 
   return { bestAlly, worstAlly, nemesis, prey };
 }
 
+// W3C's first ladder season (2020). Every timeline starts here so accounts
+// are compared on the same axis, not squashed to their own active span.
+export const W3C_FIRST_SEASON = 1;
+
 /**
- * Games per season from the first season played to the current one, with
- * gaps as zeros so a break reads as a break.
+ * Games per season from W3C's first season to the current one, with seasons
+ * not played as zeros so a late start or a break reads as one.
  */
 export function careerBars(seasonGames, currentSeason) {
   const played = (seasonGames || []).filter((s) => s.games > 0);
   if (played.length === 0) return null;
   const first = Math.min(...played.map((s) => s.season));
+  const start = Math.min(W3C_FIRST_SEASON, first);
   const last = Math.max(currentSeason || 0, ...played.map((s) => s.season));
   const bySeason = new Map(played.map((s) => [s.season, s.games]));
   const bars = [];
   let prevYear = null;
-  for (let s = first; s <= last; s++) {
+  for (let s = start; s <= last; s++) {
     const year = seasonYear(s);
     bars.push({ season: s, games: bySeason.get(s) || 0, yearLabel: year !== prevYear ? `'${String(year).slice(2)}` : null });
     prevYear = year;
@@ -240,6 +245,7 @@ export default function ProfilePreviews({ playstyle, battleTag, stats, statsLoad
                   key={b.season}
                   title={`Season ${b.season}: ${fmt(b.games)} games`}
                   data-current={b.season === currentSeason ? (away ? "away" : "true") : undefined}
+                  data-empty={b.games ? undefined : "true"}
                   style={{ height: b.games ? `${Math.max(4, (b.games / maxGames) * 100)}%` : "1px" }}
                 />
               ))}

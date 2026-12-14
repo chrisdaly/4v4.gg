@@ -344,6 +344,32 @@ export const getPlayerLastSeasonCached = (battleTag) => cache.get(lastSeasonKey(
  * also plays 1v1, so the newest entry is only a candidate: each one is checked
  * for a 4v4 game, newest first. An active player settles on the first check.
  */
+/**
+ * Accounts whose name starts with `name`, from W3C's global search (any
+ * mode, any season), as { battleTag, name, seasons: number[] newest first }.
+ */
+export const searchPlayersByName = async (name) => {
+  const res = await fetch(`${API_BASE}/players/global-search?search=${encodeURIComponent(name)}&pageSize=20`);
+  if (!res.ok) throw new Error(`search ${res.status}`);
+  const rows = await res.json();
+  return (rows || []).map((r) => ({
+    battleTag: r.battleTag,
+    name: r.name,
+    seasons: (r.seasons || []).map((s) => s.id).filter((id) => id > 0).sort((a, b) => b - a),
+  }));
+};
+
+/** true / false when W3C knows / does not know the battletag, null when unsure (network) */
+export const playerExists = async (battleTag) => {
+  try {
+    const res = await fetch(`${API_BASE}/players/${encodeURIComponent(battleTag)}`);
+    if (res.status === 404) return false;
+    return res.ok ? true : null;
+  } catch {
+    return null;
+  }
+};
+
 /** Every season the player has a W3C game in (any mode), newest first */
 export const getPlayerSeasonIds = async (battleTag) => {
   const url = `${API_BASE}/players/${encodeURIComponent(battleTag)}`;

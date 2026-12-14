@@ -1668,35 +1668,62 @@ a.pb-country:hover {
   color: var(--grey-light);
 }
 
-.pb-season-grid {
+/* One dot per season since W3C began: gold where played, ringed where viewing */
+.pb-season-strip,
+.pb-season-years {
   display: grid;
-  grid-template-columns: repeat(13, 26px);
-  gap: 3px;
+  grid-auto-flow: column;
+  grid-auto-columns: 14px;
+  gap: 2px;
 }
-
 .pb-season {
-  height: 24px;
+  position: relative;
+  height: 20px;
   padding: 0;
-  border: 1px solid #3a4157;
-  border-radius: 2px;
-  background: rgba(11, 15, 26, 0.7);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: #dfe3ea;
+  border: 0;
+  background: none;
   cursor: pointer;
 }
-.pb-season:hover {
-  border-color: var(--gold);
-}
-.pb-season[data-empty] {
-  border-color: transparent;
-  background: rgba(11, 15, 26, 0.45);
-  color: #5a6178;
-}
-.pb-season[data-active] {
-  border-color: var(--gold);
+.pb-season::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  top: 4px;
+  height: 12px;
+  border-radius: 2px;
   background: var(--gold);
-  color: #0b0f1a;
+  box-shadow: 0 0 6px rgba(var(--gold-muted-rgb), 0.6);
+}
+.pb-season[data-empty]::before {
+  background: rgba(58, 65, 87, 0.55);
+  box-shadow: none;
+}
+.pb-season:hover::before {
+  outline: 1px solid var(--gold);
+  outline-offset: 1px;
+}
+.pb-season[data-active]::before {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.pb-season:focus-visible {
+  outline: none;
+}
+.pb-season:focus-visible::before {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.pb-season-years > span {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--text-xxxs);
+  color: var(--grey-light);
+  white-space: nowrap;
+  overflow: visible;
+}
+.pb-seasons-viewing {
+  color: var(--gold);
 }
 
 /* Strip */
@@ -1818,6 +1845,20 @@ a.pb-country:hover {
   font-size: var(--text-xs);
   color: #dfe3ea;
 }
+/* The AT team the rating belongs to, under its row */
+.ps-rt-team {
+  grid-column: 2 / -1;
+  margin-top: -4px;
+  font-size: var(--text-xxs);
+  color: var(--grey-light);
+}
+.ps-rt-team a {
+  font-family: var(--font-display);
+  color: var(--gold);
+  text-decoration: none;
+}
+.ps-rt-team a:hover { text-decoration: underline; }
+.ps-rt-teams { color: var(--grey-light); }
 .ps-rt--head {
   margin-bottom: -4px;
 }
@@ -1911,8 +1952,9 @@ a.pb-country:hover {
     align-items: stretch;
     width: 100%;
   }
-  .pb-season-grid {
-    grid-template-columns: repeat(13, minmax(0, 1fr));
+  .pb-season-strip,
+  .pb-season-years {
+    grid-auto-columns: minmax(0, 1fr);
   }
 }
 
@@ -2054,6 +2096,12 @@ a.pb-country:hover {
   border-radius: 1px 1px 0 0;
 }
 .pv-bars > span[data-current="true"] { background: var(--gold); }
+/* The current season's games all came before the break: outlined, not lit */
+/* Seasons not played: a faint tick on the baseline, so the active ones carry the shape */
+.pv-bars > span[data-empty="true"]:not([data-current]) {
+  background: var(--grey-dark);
+  opacity: 0.4;
+}
 /* The current season's games all came before the break: outlined, not lit */
 .pv-bars > span[data-current="away"] {
   background: transparent;
@@ -2414,3 +2462,128 @@ a.pb-country:hover {
 .pss-surprise-row img { width: 22px; height: 22px; border-radius: var(--radius-sm); }
 /* Beside the map, heroes and army are icons only */
 .pbd--sheet .pbd-pair-name { display: none; }
+
+/* Player gate: full-bleed splash screens. Searching (plain frame),
+   pick list (Shadow Hunter), not found (Demon Hunter). */
+.pg-splash {
+  position: relative;
+  isolation: isolate;
+  min-height: calc(100vh - 120px);
+  padding: var(--space-4) max(var(--space-4), 6vw) var(--space-12);
+  overflow: hidden;
+}
+/* Each state fades in (opacity only: movement here felt nauseating) */
+.pg-fade { animation: pg-fade 0.5s ease-out both; }
+@keyframes pg-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pg-fade { animation: none; } }
+
+/* No art of its own: the site theme shows through, so the background never changes between states */
+.pg-splash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.2) 70%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.4), transparent 30%, rgba(0, 0, 0, 0.85));
+}
+
+.pg-title {
+  margin: var(--space-2) 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: clamp(40px, 6vw, 84px);
+  line-height: 1.02;
+  color: #fff;
+  text-wrap: balance;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.9);
+}
+.pg-sub {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  color: var(--grey-light);
+  text-shadow: 0 1px 4px #000;
+}
+.pg-name { font-family: var(--font-display); color: var(--gold); }
+.pg-line {
+  margin: 0;
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: clamp(22px, 2.6vw, 34px);
+  color: var(--gold);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+}
+.pg-line q { quotes: "\201C" "\201D"; }
+.pg-who {
+  margin-left: var(--space-3);
+  font: var(--text-xs) var(--font-mono);
+  font-style: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--grey-light);
+}
+
+.pg-hero {
+  display: flex;
+  align-items: center;
+  gap: clamp(var(--space-6), 4vw, var(--space-12));
+  margin: clamp(var(--space-8), 8vh, 96px) 0 var(--space-8);
+}
+.pg-portrait {
+  width: clamp(140px, 16vw, 220px);
+  image-rendering: -webkit-optimize-contrast;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  border: var(--border-thick) solid var(--gold);
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.6), 0 0 60px rgba(var(--gold-muted-rgb), 0.35), 0 20px 60px rgba(0, 0, 0, 0.8);
+}
+.pg-portrait--sm { width: clamp(110px, 12vw, 170px); }
+/* Demon Hunter: fel-green glow instead of gold */
+.pg-splash--missing .pg-portrait {
+  box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.6), 0 0 70px rgba(80, 255, 120, 0.28), 0 20px 60px rgba(0, 0, 0, 0.8);
+}
+
+.pg-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 900px;
+  display: grid;
+  gap: var(--space-3);
+}
+.pg-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid var(--grey-mid);
+  border-radius: var(--radius-md);
+  background: rgba(8, 10, 16, 0.82);
+  backdrop-filter: blur(4px);
+  text-decoration: none;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.pg-row:hover { border-color: var(--gold); transform: translateX(4px); }
+.pg-row--likely { border-color: var(--gold); box-shadow: 0 0 30px rgba(var(--gold-muted-rgb), 0.2); }
+.pg-row .pg-name { font-size: var(--text-lg); }
+.pg-tag { font-family: var(--font-mono); font-size: var(--text-base); color: var(--grey-light); }
+.pg-strip { display: flex; gap: 3px; margin-left: auto; }
+.pg-strip i { width: 9px; height: 9px; border-radius: 1px; background: var(--grey-dark); }
+.pg-strip i[data-on] { background: var(--gold); box-shadow: 0 0 6px rgba(var(--gold-muted-rgb), 0.6); }
+.pg-seasons {
+  min-width: 10em;
+  text-align: right;
+  font: var(--text-xs) var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--grey-light);
+}
+
+@media (max-width: 760px) {
+  .pg-hero { flex-direction: column; align-items: flex-start; }
+  .pg-strip { display: none; }
+  .pg-seasons { margin-left: auto; min-width: 0; }
+  .pg-row { padding: var(--space-3) var(--space-4); }
+}
