@@ -920,9 +920,26 @@ for key, label, hi in (('heroKills', 'hero kills', True), ('goldMined', 'gold mi
     outs.append({'name': ps[-1]['name'], 'team': team[ps[-1]['name']], 'good': False, 'text': f"{fmt(ps[-1][key])} {label}, least" if hi else f"{fmt(ps[-1][key])} {label}, most"})
 for m in lastf['roster']['missing']:
     outs.append({'name': m['name'], 'team': team[m['name']], 'good': False, 'text': 'missed the final fight'})
-arc.append({'kind': 'why', 'standouts': outs, 'title': f"Why {wn} won", 't0': ins['durationSec'], 't1': ins['durationSec'], 'text': ' '.join(why[:1]),
-            'whyRows': rows_w, 'note': ' '.join(why[1:]),
-            'heroKills': {p['name']: p['heroKills'] for p in mk['players']}})
+# why they won, told on the scoreboard: one step per line of the board, the rest dimmed
+at_final = {n: n not in [m['name'] for m in lastf['roster']['missing']] for n in names}
+ins['board'] = [{'name': p['name'], 'team': team[p['name']], 'race': p['race'], 'heroKills': p['heroKills'], 'xp': p['xp'],
+                 'goldMined': p['goldMined'], 'woodMined': p['woodMined'], 'upkeepLost': p['upkeepLost'], 'kills': p['kills'],
+                 'largestArmy': p['largestArmy'], 'final': at_final[p['name']]} for p in mk['players']]
+best = lambda k, hi=True: (max if hi else min)(mk['players'], key=lambda p: p[k])['name']
+T_ = ins['durationSec']
+B = []
+hw = f"{wn} won the hero war: {hk[W]} hero kills to {hk[Lz]}" + (f", and {round(100 * (xp[W] / xp[Lz] - 1))}% more hero XP." if xp[W] > xp[Lz] * 1.05 else ".") if hk[W] > hk[Lz] else f"{ln} killed more heroes ({hk[Lz]} to {hk[W]}), so the heroes didn't decide it."
+B.append({'title': 'Heroes', 'rows': ['heroKills', 'xp'], 'focus': [best('heroKills')], 'text': hw + f" {best('heroKills')} killed the most: {max(p['heroKills'] for p in mk['players'])}."})
+eco = (f"Mining was even: {k_(gold[1])} to {k_(gold[2])} gold and wood." if 'gold and wood mined' in evn else
+       f"{TN[1 if gold[1] > gold[2] else 2]} mined more: {k_(max(gold.values()))} to {k_(min(gold.values()))} gold and wood.")
+if upk[Lz] > upk[W] * 1.2: eco += f" {ln} lost {k_(upk[Lz] - upk[W])} more to upkeep, so the same mining bought them less."
+B.append({'title': 'Economy', 'rows': ['goldMined', 'woodMined', 'upkeepLost'], 'focus': [best('goldMined'), best('upkeepLost')], 'text': eco + f" {best('goldMined')} mined the most gold; {best('upkeepLost')} lost the most to upkeep."})
+arm = (f"{ln} actually killed more units ({uk[Lz]} to {uk[W]}), so they traded armies fine" + (" but kept losing heroes." if hk[W] > hk[Lz] else ".")) if uk[Lz] > uk[W] else f"{wn} also won the army trades: {uk[W]} units killed to {uk[Lz]}."
+B.append({'title': 'Armies', 'rows': ['kills', 'largestArmy'], 'focus': [best('kills'), best('largestArmy')], 'text': arm + f" Largest army: {best('largestArmy')}."})
+if missing:
+    B.append({'title': 'The final fight', 'rows': ['final'], 'focus': missing, 'text': f"{join(missing)} {verb(missing)} elsewhere when it started, so {wn} went in {len(lastf['roster']['present'][W])}v{len(lastf['roster']['present'][Lz])}."})
+for k_i, b in enumerate(B):
+    arc.append({'kind': 'board', 't0': T_, 't1': T_, **b, 'title': f"Why {wn} won: {b['title'].lower()}", 'sub': k_i > 0})
 # spawns: lane matchups by MMR, and arranged teams (AT members share one team MMR)
 MMR = {p['name']: p['mmr'] for p in mk['players']}
 for st in arc:

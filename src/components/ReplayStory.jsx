@@ -46,13 +46,72 @@ const itemSrc = (id) => (ITEM_ICON[id] ? `/hotkeys/icons/${ITEM_ICON[id]}.webp` 
 // a sold item: its icon, reddened and crossed out
 function SoldIcon({ id, t }) {
   return (
-    <span className="kit" title={`sold ${id === "stwp" ? "the free Town Portal" : "an item"} at ${mmss(t)}`}>
+    <span className="soldwrap" title={`sold ${id === "stwp" ? "the free Town Portal" : "an item"} at ${mmss(t)}`}>
       <span className="it soldit">
         <img src={itemSrc(id) || ""} alt="sold Town Portal" />
-        <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 5L23 23M23 5L5 23" stroke="#ff4d3d" strokeWidth="3.5" strokeLinecap="round" /></svg>
+        <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 4L24 24" stroke="#ff4d3d" strokeWidth="2.5" strokeLinecap="round" /></svg>
       </span>
-      <em>sold {mmss(t)}</em>
+      <span className="soldlbl">sold TP {mmss(t)}</span>
     </span>
+  );
+}
+// the scoreboard, pinned where the map was: the lines a step talks about stay lit, the rest dim
+const BOARD_ROWS = [
+  ["heroKills", "Heroes killed", (v) => v],
+  ["xp", "Hero XP", (v) => `${(v / 1000).toFixed(1)}k`],
+  ["goldMined", "Gold mined", (v) => `${(v / 1000).toFixed(1)}k`],
+  ["woodMined", "Wood mined", (v) => `${(v / 1000).toFixed(1)}k`],
+  ["upkeepLost", "Lost to upkeep", (v) => `${(v / 1000).toFixed(1)}k`, true],
+  ["kills", "Units killed", (v) => v],
+  ["largestArmy", "Largest army", (v) => v],
+  ["final", "At final fight", (v) => (v ? "yes" : "no")],
+];
+function Board({ board, step }) {
+  const cols = [1, 2].map((t) => board.filter((p) => p.team === t));
+  const lit = new Set(step.rows || []);
+  const focus = new Set(step.focus || []);
+  return (
+    <BoardBox>
+      <table>
+        <thead>
+          <tr>
+            <th />
+            {cols.map((ps, k) => ps.map((p, i) => (
+              <th key={p.name} className={`${i === 0 ? "gap" : ""} ${focus.has(p.name) ? "fo" : ""}`} style={{ color: TEAM_HEX[k + 1] }}>
+                <img src={raceSrc(p.race)} alt={p.race} /><span>{p.name}</span>
+              </th>
+            )))}
+            <th className="gap tot" style={{ color: TEAM_HEX[1] }}>Blue</th>
+            <th className="tot" style={{ color: TEAM_HEX[2] }}>Red</th>
+          </tr>
+        </thead>
+        <tbody>
+          {BOARD_ROWS.map(([key, label, fmt, low]) => {
+            const vals = board.map((p) => (typeof p[key] === "boolean" ? (p[key] ? 1 : 0) : p[key]));
+            const top = low ? Math.min(...vals) : Math.max(...vals);
+            const sum = (t) => board.filter((p) => p.team === t).reduce((a, p) => a + (typeof p[key] === "boolean" ? (p[key] ? 1 : 0) : p[key]), 0);
+            const tot = [sum(1), sum(2)];
+            const win = key === "largestArmy" ? null : low ? (tot[0] < tot[1] ? 0 : 1) : (tot[0] > tot[1] ? 0 : 1);
+            return (
+              <tr key={key} className={lit.has(key) ? "lit" : "dim"}>
+                <td className="lbl">{label}</td>
+                {cols.map((ps) => ps.map((p, i) => {
+                  const v = typeof p[key] === "boolean" ? (p[key] ? 1 : 0) : p[key];
+                  return (
+                    <td key={p.name} className={`${i === 0 ? "gap" : ""} ${v === top && lit.has(key) && key !== "final" ? "fo" : ""} ${v === top && key !== "final" ? "top" : ""} ${key === "final" && !p[key] ? "bad" : ""}`}>
+                      {fmt(p[key])}
+                    </td>
+                  );
+                }))}
+                {key === "final" || key === "largestArmy" ? <><td className="gap tot" /><td className="tot" /></> : tot.map((v, k) => (
+                  <td key={k} className={`${k === 0 ? "gap" : ""} tot ${win === k ? "win" : ""}`}>{fmt(v)}</td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </BoardBox>
   );
 }
 function ItemIcon({ it }) {
@@ -491,6 +550,7 @@ export default function ReplayStory({ data, mapId }) {
   return (
     <Wrap>
       <Pin>
+        {s.kind === "board" && data.board ? <Board board={data.board} step={s} /> : <>
         <MapFrame style={{ aspectRatio: `${V} / ${vh}` }}>
           <svg viewBox={`0 ${vy} ${V} ${vh}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
             <defs>
@@ -548,11 +608,12 @@ export default function ReplayStory({ data, mapId }) {
           {s.kind === "why" && <span><Dot2 /> one hero kill</span>}
           {s.kind === "towers" && <span>◆ tower, ◇ Undead ziggurat outside the main, ring = in the main</span>}
         </Legend>
+        </>}
       </Pin>
       <Steps>
         {steps.map((st, i) => (
           <Step key={i} data-i={i} ref={(el) => { refs.current[i] = el; }} $on={i === active} $kind={st.kind}>
-            <StepTime>{st.span ? `${mmss(st.span[0])} - ${mmss(st.span[1])}` : st.kind === "openings" ? "0:00 - 7:00" : st.kind === "shopping" ? "whole game" : st.kind === "spawns" ? "0:00" : st.kind === "why" ? `end ${mmss(st.t0)}` : `${mmss(st.t0)} - ${mmss(st.t1)}`}</StepTime>
+            <StepTime>{st.kind === "board" ? "end of game" : st.span ? `${mmss(st.span[0])} - ${mmss(st.span[1])}` : st.kind === "openings" ? "0:00 - 7:00" : st.kind === "shopping" ? "whole game" : st.kind === "spawns" ? "0:00" : st.kind === "why" ? `end ${mmss(st.t0)}` : `${mmss(st.t0)} - ${mmss(st.t1)}`}</StepTime>
             <StepTitle>{st.title}</StepTitle>
             <StepText>{st.text}</StepText>
             {st.kind === "openings" && st.openings?.some((r) => r.items?.length || r.shop) && (
@@ -871,13 +932,33 @@ const RouteList = styled.ol`
   .t { font-family: var(--font-mono); color: var(--grey-light); }
   em { font-style: normal; color: var(--grey-light); }
 `;
+const BoardBox = styled.div`
+  overflow-x: auto; background: rgba(11, 10, 8, 0.7); border: 1px solid var(--grey-mid); border-radius: var(--radius-md); padding: var(--space-3);
+  table { border-collapse: collapse; width: 100%; font-family: var(--font-mono); font-size: var(--text-xs); }
+  th { font: var(--text-xxs) var(--font-display); padding: 4px 3px; vertical-align: bottom; max-width: 64px; }
+  th img { width: 18px; height: 18px; display: block; margin: 0 auto 3px; }
+  th span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  td { text-align: center; padding: 7px 3px; color: #fff; transition: opacity 0.3s; font-size: var(--text-xxs); }
+  td.lbl { text-align: left; color: var(--grey-light); font-size: var(--text-xxs); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+  .gap { border-left: 1px solid rgba(255, 255, 255, 0.15); }
+  .tot { font-weight: 700; }
+  tr.dim td { opacity: 0.18; }
+  tr.lit td { background: rgba(255, 255, 255, 0.04); }
+  tr.lit td.top { color: var(--green); font-weight: 700; }
+  tr.lit td.win { color: var(--green); }
+  tr.lit td.bad { color: var(--red); font-weight: 700; }
+  td.fo { outline: 2px solid var(--gold); outline-offset: -2px; }
+  th.fo span { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 3px; }
+`;
 const Bought = styled.div`
   display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-3);
   > div { display: grid; grid-template-columns: 120px 84px 1fr; align-items: center; gap: 4px 6px; border-left: 2px solid; padding-left: 8px; }
   .nm { font-family: var(--font-display); color: var(--gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .its { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-  .soldit img { filter: grayscale(0.6) sepia(1) hue-rotate(-40deg) saturate(3) brightness(0.75); border-color: #ff4d3d; }
+  .soldwrap { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; }
+  .soldit img { opacity: 0.75; border-color: #ff4d3d; }
   .soldit svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .soldlbl { font: var(--text-xxs) var(--font-mono); color: #ff8a7a; }
   .kit { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
   .kit em { font: var(--text-xxxs) var(--font-mono); font-style: normal; color: var(--grey-light); }
   @media (max-width: 600px) { > div { grid-template-columns: 96px 70px 1fr; } }

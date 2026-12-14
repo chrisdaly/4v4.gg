@@ -40,9 +40,10 @@ const facts = {
     player: r.name, fastShopAt: r.shop != null ? mm(r.shop) : undefined,
     bought: (r.items || []).map((it) => it.name), sold: (r.sold || []).map((x) => `${x.what === 'Town Portal' ? 'free Town Portal' : 'an item'} at ${mm(x.t)}`),
   }))),
-  laming: step('raids').map((s) => ({
+  laming: step('raids').filter((s) => s.leg === undefined).map((s) => ({
     text: `${s.title}: ${s.text}`, effects: s.signs,
     kit: (s.gear || []).map((it) => `${it.name} at ${mm(it.t)}`),
+    route: (s.marks || []).map((m) => `${mm(m.t)} ${m.label}${m.note ? ` (${m.note})` : ''}`),
     sold: (s.sales || []).map((x) => `${x.what === 'Town Portal' ? 'free Town Portal' : 'an item'} at the ${x.shop}, ${mm(x.t)}`),
   })),
   fights: ins.fights.map((f) => ({ minute: f.min, place: f.place, size: f.size })),
@@ -54,7 +55,7 @@ const facts = {
   redCamps: step('reds').map((s) => s.text),
   heroesAndArmies: step('heroes').map((s) => s.text),
   towers: step('towers').map((s) => s.text),
-  whyRuleText: step('why').map((s) => s.text),
+  whyRuleText: step('board').map((s) => `${s.title}: ${s.text}`),
 };
 
 const SECTIONS = [
@@ -97,7 +98,7 @@ const pick = (kind, re) => step(kind, re)[0];
 const scene = {
   spawns: pick('spawns'), openings: pick('openings'), expansions: pick('expos'), thirds: pick('expos', /Third/), laming: pick('raids'),
   skirmishes: step('fight').find((s) => s.decisive && !s.sub) || step('fight').find((s) => !/^Final|^Meanwhile/.test(s.title)), lostBases: pick('expos', /Late|Third/),
-  finalFight: pick('fight', /^Final/), why: pick('why'), leaders: pick('why'),
+  finalFight: pick('fight', /^Final/), why: pick('board'), leaders: pick('board'),
 };
 ins.storyLlm = out.sections.filter((s) => s.text && scene[s.key]).map((s) => ({ ...scene[s.key], title: s.title, text: s.text, llm: true }));
 ins.storyLlmModel = MODEL;
