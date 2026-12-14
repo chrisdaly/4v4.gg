@@ -13,6 +13,8 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { getLoungeAround, getQueuedReplayStories, getReplayStory, requeueRunningStories, setReplayStoryStatus } from './db.js';
 import { recordReplayDownload } from './replayImporter.js';
+import config from './config.js';
+import { llmRewriteStory } from './storyLlm.js';
 
 const W3C_API = 'https://website-backend.w3champions.com/api';
 const CODE = join(dirname(fileURLToPath(import.meta.url)), '..', 'story');
@@ -97,6 +99,21 @@ function withLounge(storyText) {
   }
 }
 
+// An LLM recap written from the finished story (Haiku, about a third of a cent per game). The rule story is
+// already saved, so a failed or slow recap never blocks it; the page offers the recap only when it exists.
+const RECAP_MODEL = process.env.STORY_RECAP_MODEL || 'claude-haiku-5-5';
+async function addRecap(id, storyText) {
+  if (!config.ANTHROPIC_API_KEY || process.env.STORY_RECAP === 'false') return;
+  try {
+    const ins = JSON.parse(storyText);
+    const r = await llmRewriteStory(ins, { apiKey: config.ANTHROPIC_API_KEY, model: RECAP_MODEL });
+    ins.storyLlm = r.storyLlm; ins.storyLlmModel = r.model;
+    setReplayStoryStatus(id, 'ready', { story: JSON.stringify(ins) });
+  } catch (e) {
+    console.error('[story] recap failed:', id, e.message);
+  }
+}
+
 // Remove this match's replay and intermediate files; the story itself lives in the database.
 function cleanup(matchId) {
   for (const dir of [PENDING, join(WORK, 'replays'), join(WORK, 'out')]) {
@@ -127,7 +144,11 @@ async function drain() {
         if (dl !== 'ok') { setReplayStoryStatus(id, dl === 'no_replay' ? 'no_replay' : 'failed', { error: dl }); cleanup(id); continue; }
       }
       const r = await runPipeline(id, replay);
-      if (r.code === 0) setReplayStoryStatus(id, 'ready', { story: withLounge(r.story) });
+      if (r.code === 0) {
+        const story = withLounge(r.story);
+        setReplayStoryStatus(id, 'ready', { story });
+        await addRecap(id, story);
+      }
       else if (r.code === 3) setReplayStoryStatus(id, 'unsupported', { error: 'no map data for this map' });
       else setReplayStoryStatus(id, 'failed', { error: r.error });
       cleanup(id);

@@ -315,6 +315,7 @@ function Feeding({ data }) {
 
 export default function ReplayInsights({ matchId, mapId, profilePics, playerCountries, scoreboard }) {
   const { status, data, analyze } = useReplayStory(matchId);
+  const [recap, setRecap] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("story") === "llm");
   if (status === "loading") return null;
   if (!data) return <AnalyzePanel status={status} supported={STORY_MAPS.has(cleanMap(mapId))} onAnalyze={analyze} />;
   return (
@@ -331,8 +332,13 @@ export default function ReplayInsights({ matchId, mapId, profilePics, playerCoun
               <PanelTitle>The game on the map</PanelTitle>
               <PanelNote>Scroll to play it</PanelNote>
             </PanelHead>
-            {/* ?story=llm previews the LLM-written version when the fixture has one */}
-            <ReplayStory data={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("story") === "llm" && data.storyLlm ? { ...data, story: data.storyLlm } : data} mapId={mapId} profilePics={profilePics} playerCountries={playerCountries} scoreboard={scoreboard} />
+            {data.storyLlm && (
+              <Toggle role="tablist" aria-label="Story view">
+                <button type="button" role="tab" aria-selected={!recap} className={!recap ? "on" : ""} onClick={() => setRecap(false)}>Step by step</button>
+                <button type="button" role="tab" aria-selected={recap} className={recap ? "on" : ""} onClick={() => setRecap(true)}>Short recap</button>
+              </Toggle>
+            )}
+            <ReplayStory key={recap ? "recap" : "steps"} data={recap && data.storyLlm ? { ...data, story: data.storyLlm } : data} mapId={mapId} profilePics={profilePics} playerCountries={playerCountries} scoreboard={scoreboard} />
           </Panel>
         )}
         <TechTimeline data={data} />
@@ -351,6 +357,12 @@ const Section = styled.section`
 const Head = styled.div`
   text-align: center;
   margin-bottom: var(--space-6);
+`;
+const Toggle = styled.div`
+  display: inline-flex; gap: 4px; margin-bottom: var(--space-3);
+  button { font: var(--text-xxs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--grey-light);
+    background: transparent; border: 1px solid var(--grey-mid); border-radius: var(--radius-sm); padding: 4px 10px; cursor: pointer; }
+  button.on { color: #0b0a08; background: var(--gold); border-color: var(--gold); }
 `;
 const BetaTag = styled.span`
   font: 700 var(--text-xxs) var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase;
