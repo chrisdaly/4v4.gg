@@ -822,6 +822,7 @@ if und:
 for n in names:
     ex_t = [o for o in towers if o['name'] == n and o['where'] == 'expo' and not o['zig']]
     if len(ex_t) >= 8: tx.append(f"{n} put {len(ex_t)} towers at expansions.")
+AURA_HERO = {'Archmage', 'Death Knight', 'Tauren Chieftain', 'Paladin', 'Priestess of the Moon', 'Keeper of the Grove', 'Dreadlord', 'Lich', 'Far Seer'}
 # teamwork: who creeped together, who held while a lane partner lamed, whose armies overlapped, who fed whom
 hst = next((a for a in arc if a['kind'] == 'heroes'), None)
 if hst:
@@ -847,6 +848,12 @@ if hst:
             un = next(u['unit'] for r in rows_t for u in r['army'] if u['id'] == i)
             bits.append(f"{join(who_)} all built {plural(2, un)}, so their armies overlapped")
         if not shared and len(rows_t) >= 3: bits.append("no two players built the same main unit")
+        # same hero twice on one side: auras don't stack and the two compete for the same items and role
+        hc = Counter(h['hero'] for r in hst['heroRows'] if r['team'] == t for h in r['heroes'][:1])
+        for h_, c in hc.items():
+            if c >= 2:
+                who_ = [r['name'] for r in hst['heroRows'] if r['team'] == t and r['heroes'] and r['heroes'][0]['hero'] == h_]
+                bits.append(f"{join(who_)} both opened {h_}" + (f", and two {h_} auras don't stack" if h_ in AURA_HERO else ''))
         sent = sum(tr['gold'] + tr['lumber'] for p_ in dump['players'] if team.get(p_['name'].split('#')[0]) == t for tr in p_['transfers'])
         if sent >= 500: bits.append(f"they sent each other {sent / 1000:.1f}k gold and wood")
         if bits: tw_lines.append(f"{TN[t]}: " + '; '.join(bits) + '.')

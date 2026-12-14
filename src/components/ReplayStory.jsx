@@ -201,6 +201,7 @@ function LeadStrip({ data, st }) {
 const LeadBox = styled.div`
   margin-top: var(--space-2);
   .lg { display: block; font: var(--text-xxxs) var(--font-mono); color: var(--grey-light); margin-top: 2px; }
+  @media (max-width: 900px) { .lg { display: none; } svg { max-height: 16vh; } }
 `;
 const data_won = (board, t) => board.some((p) => p.team === t && p.won);
 // the page's own scoreboard, shrunk to fit the pinned column; rows the step isn't about are dimmed
@@ -434,7 +435,8 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
   useEffect(() => {
     const io = new IntersectionObserver(
       (entries) => entries.forEach((e) => { if (e.isIntersecting) setActive(Number(e.target.dataset.i)); }),
-      { rootMargin: "-45% 0px -45% 0px" },
+      // on a phone the map is pinned over the top half, so the step that counts is the one in the lower part of the screen
+      { rootMargin: typeof window !== "undefined" && window.matchMedia("(max-width: 900px)").matches ? "-66% 0px -24% 0px" : "-45% 0px -45% 0px" },
     );
     refs.current.forEach((el) => el && io.observe(el));
     return () => io.disconnect();
@@ -739,7 +741,7 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
             </ScoreDim>
           </FitScale>
         ) : s.kind === "board" && data.board ? <Board board={data.board} step={s} /> : <>
-        <MapFrame style={{ aspectRatio: `${V} / ${vh}`, width: `min(100%, calc((100vh - 360px) * ${(V / vh).toFixed(3)}))`, alignSelf: "center" }}>
+        <MapFrame style={{ aspectRatio: `${V} / ${vh}`, "--ar": (V / vh).toFixed(3), alignSelf: "center" }}>
           <svg viewBox={`0 ${vy} ${V} ${vh}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
             <defs>
               {[1, 2].map((t) => (
@@ -1035,14 +1037,20 @@ const Pin = styled.div`
   align-self: start;
   position: sticky;
   top: 80px;
-  @media (max-width: 900px) { position: static; }
+  z-index: 2;
+  @media (max-width: 900px) {
+    top: 56px; background: #0b0a08; padding: 4px 0 6px; margin: 0 -4px;
+    box-shadow: 0 8px 12px -6px rgba(0, 0, 0, 0.8);
+  }
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 `;
 const MapFrame = styled.div`
   position: relative;
-  width: 100%;
+  /* shrink on short windows so map, legend and strip all stay in view */
+  width: min(100%, calc((100vh - 360px) * var(--ar)));
+  @media (max-width: 900px) { width: min(100%, calc(32vh * var(--ar))); }
   border: 1px solid var(--grey-mid);
   border-radius: var(--radius-md);
   overflow: hidden;
