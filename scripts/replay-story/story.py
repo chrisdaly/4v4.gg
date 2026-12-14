@@ -289,14 +289,15 @@ early = [r for r in lv[lead_t] if r['lv3'] < first3[3 - lead_t]]
 RACE = {p['name']: p['race'] for p in mk['players']}
 RN = {'orc': 'Orc', 'human': 'Human', 'undead': 'Undead', 'nightelf': 'Night Elf'}
 odd = [r for r in rows if r['harass']]
-txt = "Standard openings: everyone creeped their own expansion camp or a green camp"
+txt = ("Standard openings: everyone creeped their own expansion camp or a green camp" if len(odd) <= 1
+       else "Everyone else creeped their own expansion camp or a green camp")
 if odd:
     parts = []
     for r in odd:
         buys = sorted({it['name'] for it in r['items']})
         parts.append(f"{r['name']}, whose {r['hero']} " + (f"bought {join([b.lower() for b in buys])} and " if buys else '') +
                      f"went straight to harass {r['harass']['target']} at {mm(r['harass']['first'])}" + (f" (level 3 only at {mm(r['lv3'])})" if r['lv3'] else ''))
-    txt += ", except " + '; '.join(parts)
+    txt = (txt + ", except " + '; '.join(parts)) if len(odd) <= 1 else (f"{len(odd)} players opened with harass: " + '; '.join(parts) + '. ' + txt)
 duo = [(a, b) for i, a in enumerate(rows) for b in rows[i + 1:] if a['team'] == b['team'] and a['first'] and b['first']
        and dist((a['first']['x'], a['first']['y']), (b['first']['x'], b['first']['y'])) < 0.1 and abs(a['first']['t'] - b['first']['t']) < 60]
 for a, b in duo:
@@ -417,7 +418,7 @@ for lo, title in ((0, 'Third bases'), (1, 'Later bases')):
         live = [c for c in firstb.values() if c]
         if live:
             a = min(live, key=lambda c: c['t']); b = firstb[3 - a['team']]
-            head = (f"{a['name']} took the game's first {a['label']} base at {mm(a['t'])}" + (' with a Tiny Great Hall' if 'Tiny' in a['label'] else '') + f", {a['site']}"
+            head = (f"First of these: {a['name']}'s {a['label']} base at {mm(a['t'])}" + (' with a Tiny Great Hall' if 'Tiny' in a['label'] else '') + f", {a['site']}"
                     + (": behind an ally, so safer than a base out in the open." if 'natural' in a['site'] else '.')
                     + (f" {TN[b['team']]}'s first new base came {gap(b['t'] - a['t'])} later ({b['name']}'s {b['label']} at {mm(b['t'])}, {b['site']})." if b else f" {TN[3 - a['team']]} took none before 15:00."))
             tinies = [c for c in chips if 'Tiny' in c['label'] and c is not a]
@@ -444,7 +445,7 @@ if held:
     win_t = 1 if after > 0 else 2
     note = f"From here Team {win_t} stayed ahead on gold and wood spent until the end."
 again = [f for f in fs[1:] if f['title'] == turn['title']]
-if again: note += f" Team {att} attacked the same base again at {join([mm(f['t0']) for f in again])}."
+if again and att: note += f" Team {att} attacked the same base again at {join([mm(f['t0']) for f in again])}."
 place_t = turn['title'].replace('Fight at ', '')
 arc.append({**turn, 'title': f"Team {att} attacks {place_t}" if att else f"First big fight: {place_t}", 'note': note.strip()})
 # the turning point: the fight with the biggest swing, not just the first or the last one.
@@ -465,7 +466,7 @@ if key is not None and key is not fs[0] and key is not fs[-1]:
     _, g, dl = swing(key)
     up = 1 if g[1] - g[2] + dl / 1500 > 0 else 2
     arc.append({**key, 'title': 'Turning point: ' + key['title'].replace('Fight at ', 'fight at '), 'decisive': True,
-                'note': f"The biggest swing of the game. Counting every hero on both teams over this fight and the 90 seconds after, Team {up} gained {nn(g[up], 'hero level')} to {g[3 - up]}" + (f", and the spend lead moved {abs(round(dl / 100) * 100):,} their way over the next two minutes." if abs(dl) >= 500 and (dl > 0) == (up == 1) else '.')})
+                'note': f"Picked as the turning point: the biggest swing of any fight, counting hero levels and spending over the fight and the 90 seconds after" + (f", and the spend lead moved {abs(round(dl / 100) * 100):,} their way over the next two minutes." if abs(dl) >= 500 and (dl > 0) == (up == 1) else '.')})
 elif key is not None:
     key['decisive'] = True
 last = fs[-1]; end = next(s for s in steps if s['kind'] == 'end')
@@ -473,7 +474,15 @@ if last is turn: arc[:] = [a for a in arc if a.get('t0') != turn['t0'] or a.get(
 import re as _re
 _w3c = json.load(open(f'out/match-{M}.json'))['match'].get('durationInSeconds')
 if _w3c: end['text'] = _re.sub(r'won at \d+:\d+', f"won at {mm(_w3c)}", end['text'])
-arc.append({**last, 'title': (f"Final fight: Team {attacker(last)} pushes into {last['title'].replace('Fight at ', '')}" if attacker(last) else f"Final fight: {last['title'].replace('Fight at ', 'in ')}"), 'note': end['text']})
+end['text'] = _re.sub(r"fought into (?![^ ]+'s )", "fought at the ", end['text'])
+arc.append({**last, 'title': (f"Final fight: Team {attacker(last)} pushes into {last['title'].replace('Fight at ', '')}" if attacker(last) else f"Final fight, {last['title'].replace('Fight at ', '')}"), 'note': end['text']})
+shown_t = {a['t0'] for a in arc if a['kind'] == 'fight'}
+other_f = [f for f in fs if f['t0'] not in shown_t and f is not last]
+if other_f:
+    def ftxt(f):
+        p_ = f['roster']['present']; return f"{mm(f['t0'])} at {f['title'].replace('Fight at ', '')} ({len(p_[1])}v{len(p_[2])})"
+    arc.append({'kind': 'fightlist', 'title': 'Other fights', 't0': other_f[0]['t0'] + 1, 't1': other_f[-1]['t1'],
+                'text': 'Smaller fights the story skips: ' + '; '.join(ftxt(f) for f in other_f) + '.', 'span': [other_f[0]['t0'], other_f[-1]['t1']]})
 HN = {'Ucrl': 'Crypt Lord', 'Udea': 'Death Knight', 'Ulic': 'Lich', 'Udre': 'Dreadlord', 'Nplh': 'Pit Lord', 'Hamg': 'Archmage', 'Hmkg': 'Mountain King', 'Hpal': 'Paladin', 'Hblm': 'Blood Mage', 'Obla': 'Blademaster', 'Oshd': 'Shadow Hunter', 'Otch': 'Tauren Chieftain', 'Ofar': 'Far Seer', 'Ekee': 'Keeper of the Grove', 'Edem': 'Demon Hunter', 'Emoo': 'Priestess of the Moon', 'Ewar': 'Warden', 'Nbrn': 'Dark Ranger', 'Npbm': 'Pandaren Brewmaster', 'Nbst': 'Beastmaster', 'Ntin': 'Tinker', 'Nalc': 'Goblin Alchemist', 'Nfir': 'Firelord', 'Nngs': 'Naga Sea Witch'}
 def hero_levels(n, t):
     p = next(p for p in dump['players'] if p['name'].split('#')[0] == n)
@@ -538,7 +547,7 @@ for p in dump['players']:
     pm = next(q for q in mk['players'] if q['name'] == n)
     UN = {'otbk': 'Troll Berserker', 'ohun': 'Troll Headhunter'}
     # the army that defined their game: spend in the first 15 minutes, before everyone converges on tier 3
-    au = [e for e in pm['events'] if e['k'] == 'unit' and e['id'][0].islower() and e['name'] not in WORKER and e['ms'] < 900000]
+    au = [{**e, 'id': 'ohun' if e['id'] == 'otbk' else e['id']} for e in pm['events'] if e['k'] == 'unit' and e['id'][0].islower() and e['name'] not in WORKER and e['ms'] < 900000]
     cu, cv = Counter(e['id'] for e in au), Counter()
     for e in au: cv[e['id']] += e['g'] + e['w']
     nm = {e['id']: UN.get(e['id'], e['name'].split('/')[0]) for e in au}
@@ -635,7 +644,8 @@ for r in [r for r in rows if r['name'] in lead_raider.values()]:
         if len(rebuilt) >= 3 and len(rebuilt) - base >= 3:
             cost['workers'] += len(rebuilt)
             signs.append(f"{v} re-made {len(rebuilt)} workers after visits ({mm(rebuilt[0])}-{mm(rebuilt[-1])}), unraided teammates {round(base)}")
-    lateLv = [x for x in rows if x['team'] != team[n] and x['lv3'] and x['name'] in victims and x['lv3'] >= max(y['lv3'] or 0 for y in rows if y['team'] != team[n])]
+    vcount = Counter(v for _, v in visits)
+    lateLv = [x for x in rows if x['team'] != team[n] and x['lv3'] and vcount.get(x['name'], 0) >= 3 and x['lv3'] >= max(y['lv3'] or 0 for y in rows if y['team'] != team[n])]
     for x in lateLv: signs.append(f"{x['name']}'s {x['hero']} was {TN[3 - team[n]]}'s last hero to level 3 ({mm(x['lv3'])})")
     TOW = {'uzg1', 'uzg2', 'hgtw', 'hctw', 'hatw', 'owtw', 'etrp'}
     tw = {v: [e for e in next(p for p in mk['players'] if p['name'] == v)['events'] if e['id'] in TOW and visits[0][0] <= e['ms'] / 1000 <= visits[-1][0] + 60] for v in victims}
@@ -664,7 +674,7 @@ for r in [r for r in rows if r['name'] in lead_raider.values()]:
     CONSUM = {'plcl', 'hslv', 'phea', 'pman', 'stwp', 'shea', 'pnvl', 'skul', 'dust', 'sreg', 'rnec', 'tret', 'spro', 'mcri', 'pinv', 'rej1', 'rej2', 'oli2', 'sneg', 'tgrh'}
     gear = [it for it in bought(n, 0, visits[-1][0] + 60) if it['id'] not in CONSUM]
     sales = [x for x in sold(n, 0, visits[-1][0] + 60) if x['what'] == 'Town Portal']
-    if gear: txt += f" Bought {join([it['name'] for it in gear])} for it."
+    if gear: txt += f" Bought {join([it['name'] for it in gear])} for the raids."
     if sales:
         tp = [x for x in sales if x['what'] == 'Town Portal']
         rest_s = [x for x in sales if x['what'] != 'Town Portal']
@@ -727,6 +737,9 @@ for r in [r for r in rows if r['name'] in lead_raider.values()]:
     staffs = [e_ for e_ in evs if e_['kind'] == 'staff']
     for r_ in route:
         if any(0 <= e_['t'] - r_['t'] <= 30 and r_['at'] in (e_['to'], 'home') for e_ in staffs): continue  # the Staff landing is the stop
+        ally_ground = r_['at'] == 'home' or any(f"{x}'s" in r_['at'] for x in names if team[x] == team[n])
+        hq0 = track[n][r_['t'] // 30]
+        if ally_ground and not next((f for f in fights if f['t0'] <= r_['t'] < f['t1'] + 30 and hq0 and dist(hq0, (f['x'], f['y'])) < 0.28), None): continue
         lab = 'home' if r_['at'] == 'home' else r_['at']
         hq = track[n][r_['t'] // 30]
         enemy_ground = any(x in r_['at'] for x in names if team[x] != team[n])
@@ -741,6 +754,10 @@ for r in [r for r in rows if r['name'] in lead_raider.values()]:
             + (["in the team fight"] if fx else []) + ([f"+{nn(lv1 - lv0, 'hero level')}"] if lv1 > lv0 else [])
         r_['note'] = ', '.join(bits)
         if hq: r_['x'], r_['y'] = round(hq[0], 3), round(hq[1], 3); r_['show'] = True
+        own = next((x for x in names if r_['at'] == f"{x}'s base"), None)
+        if own: r_['x'], r_['y'] = sp[own]['x'], sp[own]['y']
+        ex_ = next((e for e in expos if r_['at'] == f"{e['name']}'s {ordinal(e)}"), None)
+        if ex_: r_['x'], r_['y'] = ex_['x'], ex_['y']
         stops.append((r_['t'], f"{mm(r_['t'])} {lab}" + (f" ({r_['note']})" if bits else '')))
     for e_ in evs:
         if e_['kind'] == 'staff': stops.append((e_['t'], f"{mm(e_['t'])} Staff to {e_['to']}"))
@@ -750,7 +767,7 @@ for r in [r for r in rows if r['name'] in lead_raider.values()]:
     cost['chase'] = sum(1 for r_ in route if r_.get('show') and r_['met']); cost['stops'] = sum(1 for r_ in route if r_.get('show'))
     if held:
         o, k = held.most_common(1)[0]
-        signs.insert(0, f"{join([f'{x} ({mm(c * 30)})' for x, c in held.most_common()])} spent time chasing {n} instead of creeping")
+        signs.insert(0, f"{join([x for x, _ in held.most_common()])} came after him instead of creeping")
     lvl = lambda x, t: sum(1 for h in next(p for p in dump['players'] if p['name'].split('#')[0] == x)['heroes'][:1] for o_ in h['order'] if o_.get('type') == 'ability' and o_['time'] / 1000 <= t)
     cut_t = min(visits[-1][0], 720)
     opp = [x for x in names if team[x] != team[n]]
@@ -768,6 +785,7 @@ for r in [r for r in rows if r['name'] in lead_raider.values()]:
     for k_, m in enumerate(marks): m['i'] = k_ + 1
     legs, cur_ = [], []
     for m in marks:
+        if cur_ and m['t'] - cur_[-1]['t'] > 150: legs.append(cur_); cur_ = []
         cur_.append(m)
         if m['kind'] == 'staff': legs.append(cur_); cur_ = []
     if cur_: legs.append(cur_)
@@ -778,7 +796,7 @@ for r in [r for r in rows if r['name'] in lead_raider.values()]:
         hit = [m['label'] for m in lg if m['kind'] == 'stop' and any(x in m['label'] for x in names if team[x] != team[n])]
         lt = (f"Raided {join(list(dict.fromkeys(hit)))}." if hit else "Away from the enemy.") + (f" {join(met_)} came to meet him." if met_ else " Nobody came to meet him.")
         cr_ = [m for m in lg if 'creeped' in m['note']]
-        if cr_: lt += f" Creeped on the way ({join([m['label'] for m in cr_])})."
+        if cr_: lt += f" Creeped on the way ({join(list(dict.fromkeys(m['label'] for m in cr_)))})."
         if lg[-1]['kind'] == 'staff': lt += f" Then {lg[-1]['label'].replace('Staff', 'the Staff', 1).replace(' to home', ' took him home', 1).replace(' to ', ' took him to ', 1)} at {mm(lg[-1]['t'])}."
         leg_steps.append({'kind': 'raids', 'sub': True, 'leg': k_, 'legT': [a_, b_], 'span': [a_, b_], 'title': f"{n}'s raids, trip {k_ + 1}", 'text': lt})
     raid_cost[n] = cost
@@ -846,7 +864,7 @@ if hst:
         for i in shared:
             who_ = [r['name'] for r in rows_t if any(u['id'] == i for u in r['army'][:2])]
             un = next(u['unit'] for r in rows_t for u in r['army'] if u['id'] == i)
-            bits.append(f"{join(who_)} all built {plural(2, un)}, so their armies overlapped")
+            bits.append(f"{join(who_)} {every(len(who_))} built {plural(2, un)}, so their armies overlapped")
         if not shared and len(rows_t) >= 3: bits.append("no two players built the same main unit")
         # same hero twice on one side: auras don't stack and the two compete for the same items and role
         hc = Counter(h['hero'] for r in hst['heroRows'] if r['team'] == t for h in r['heroes'][:1])
@@ -917,7 +935,7 @@ for st in arc:
                 miss = next((x for x in st['roster']['missing'] if x['name'] == n), None)
                 where = miss['where'] if miss else ''
                 if where and not where.startswith(('raiding', 'at ', 'in ')): where = 'at ' + where
-                ret = f", back at the fight by {miss['back']}" if miss and miss.get('back') else ", never joined the fight"
+                ret = f", reached the fight at {miss['back']}" if miss and miss.get('back') else ", never joined the fight"
                 AIR = {'ufro', 'ugar', 'ubsp', 'hgry', 'hdhw', 'owyv', 'otbr', 'ehip', 'echm', 'efdr'}
                 AA = {'hgyr', 'hrif', 'ohun', 'otbk', 'ucry', 'earc', 'edry', 'ehip', 'otbr', 'owyv', 'ugar', 'hdhw', 'efdr'}
                 if m and m[0]['id'] in AIR and not g['fight']:
@@ -929,6 +947,8 @@ for st in arc:
                 parts.append(f"{n}" + (f" ({m[0]['n']} {plural(m[0]['n'], m[0]['unit'])})" if m else '') + (f" {where}" if where else '') + ret + '.')
             casts = [u for p_ in dump['players'] if p_['name'].split('#')[0] in ppl for ms, c in p_.get('ults', []) if st['t0'] - 20 <= ms / 1000 <= st['t1'] + 60
                      for u in [{'name': p_['name'].split('#')[0], 'team': team[p_['name'].split('#')[0]], 'code': c, 'ult': ULT_NAME.get(c, c), 't': round(ms / 1000)}]]
+            if g['blue'] and g['red']:
+                parts = [f"A second fight at the same time: {join(g['blue'])} v {join(g['red'])}."] + [x.replace(', never joined the fight', '') for x in parts]
             subs.append({**st, 'title': f"Meanwhile at {g['place']}", 'text': ' '.join(parts), 'focusGroup': gi, 'sub': True, 'note': None, 'ults': casts})
 arc = subs
 # fight text: who came, who held, who turned up late, and who was elsewhere
@@ -1027,10 +1047,11 @@ ins['board'] = [{'name': p['name'], 'team': team[p['name']], 'race': p['race'], 
 best = lambda k, hi=True: (max if hi else min)(mk['players'], key=lambda p: p[k])['name']
 T_ = ins['durationSec']
 B = []
-hw = f"{wn} won the hero war: {hk[W]} hero kills to {hk[Lz]}" + (f", and {round(100 * (xp[W] / xp[Lz] - 1))}% more hero XP." if xp[W] > xp[Lz] * 1.05 else ".") if hk[W] > hk[Lz] else (f"Hero kills were level: {hk[W]} each." if hk[W] == hk[Lz] else f"{ln} killed more heroes ({hk[Lz]} to {hk[W]}), so the heroes didn't decide it.")
+EDGE0 = lambda a, b, tol: 0 if abs(a - b) < tol * max(a, b, 1) else (1 if a > b else 2)
+hw = f"Hero kills were close: {hk[W]} to {hk[Lz]}." if EDGE0(hk[1], hk[2], 0.2) == 0 else f"{wn} won the hero war: {hk[W]} hero kills to {hk[Lz]}" + (f", and {round(100 * (xp[W] / xp[Lz] - 1))}% more hero XP." if xp[W] > xp[Lz] * 1.05 else ".") if hk[W] > hk[Lz] else (f"Hero kills were level: {hk[W]} each." if hk[W] == hk[Lz] else f"{ln} killed more heroes ({hk[Lz]} to {hk[W]}), so the heroes didn't decide it.")
 kxp = best('heroKills'); mates_ = [p for p in mk['players'] if team[p['name']] == team[kxp]]
 xp_note = (f" {kxp} killed the most ({max(p['heroKills'] for p in mk['players'])}) but had the least hero XP on {TN[team[kxp]]}: XP also comes from creeping" + (', and they spent the early game raiding instead.' if kxp in lead_raider.values() else '.') if min(mates_, key=lambda p: p['xp'])['name'] == kxp
-           else f" {kxp} killed the most: {max(p['heroKills'] for p in mk['players'])}.")
+           else f" Most hero kills: {join([p['name'] for p in mk['players'] if p['heroKills'] == max(q['heroKills'] for q in mk['players'])])} ({max(p['heroKills'] for p in mk['players'])}).")
 # each step says who actually had the edge on it: only the winner's edges are titled "Why X won"
 EDGE = lambda a, b, tol: 0 if abs(a - b) < tol * max(a, b, 1) else (1 if a > b else 2)
 B.append({'title': 'Heroes', 'edge': EDGE(hk[1], hk[2], 0.2), 'rows': ['heroKills', 'xp'], 'focus': [kxp], 'text': hw + xp_note})
@@ -1054,7 +1075,7 @@ if wood_big:
     eco += f" Wood was lopsided: {TN[wlo]} cut {round(100 * (1 - wd[wlo] / wd[3 - wlo]))}% less ({k_(wd[wlo])} to {k_(wd[3 - wlo])})."
 B.append({'title': 'Economy', 'edge': EDGE(net[1], net[2], 0.05), 'rows': ['goldMined', 'upkeepLost', 'netGold'] + (['woodMined'] if wood_big else []), 'focus': [best('goldMined'), best('upkeepLost')], 'text': eco + f" {best('goldMined')} mined the most gold; {best('upkeepLost')} lost the most to upkeep."})
 arm = (f"{ln} actually killed more units ({uk[Lz]} to {uk[W]}), so they traded armies fine" + (" but kept losing heroes." if hk[W] > hk[Lz] else ".")) if uk[Lz] > uk[W] else f"{wn} also won the army trades: {uk[W]} units killed to {uk[Lz]}."
-B.append({'title': 'Armies', 'edge': EDGE(uk[1], uk[2], 0.08), 'rows': ['kills', 'largestArmy'], 'focus': [best('kills'), best('largestArmy')], 'text': arm + f" Largest army: {best('largestArmy')}."})
+B.append({'title': 'Armies', 'edge': EDGE(uk[1], uk[2], 0.08), 'rows': ['kills', 'largestArmy'], 'focus': [best('kills'), best('largestArmy')], 'text': arm + f" Largest army: {best('largestArmy')} ({TN[team[best('largestArmy')]]})."})
 # laming: what the raids cost the side being raided, and what each side spent on towers.
 # The replay has no kill events, so these are the traces raids leave: workers re-made right after a visit,
 # expansions re-ordered, enemy hero time spent chasing the raider instead of creeping.
@@ -1097,14 +1118,16 @@ if since is not None and lastf['t0'] / 60 - since >= 8:
     pk = max(range(len(Ld)), key=lambda i: Ld[i] * sgn)
     decided_note = (f" It was probably decided well before this: {wn} had led on gold and wood spent every minute since {since}:00,"
                     f" by up to {abs(Ld[pk]):,} at {pk}:00.")
-if allmiss:
-    pw, pl = len(lastf['roster']['present'][W]), len(lastf['roster']['present'][Lz])
+pw, pl = len(lastf['roster']['present'][W]), len(lastf['roster']['present'][Lz])
+if allmiss and pw != pl:
     B.append({'title': 'The final fight', 'edge': W if pw > pl else Lz if pl > pw else 0, 'rows': ['final'], 'focus': allmiss,
               'text': f"{join(allmiss)} {verb(allmiss)} elsewhere when it started, so it began {wn} {pw} v {ln} {pl}."
                       + (f" {wn} won it outnumbered." if pl > pw else '') + decided_note})
 for k_i, b in enumerate(B):
     ed = b.get('edge', 0)
     lose_ph = f"{ln} had more players there" if b['title'] == 'The final fight' else f"{ln} came out ahead"
+    if b['title'] == 'Laming' and ed == 0 and max(hurt.values()) < 3:
+        arc.append({'kind': 'board', 't0': T_, 't1': T_, **b, 'title': 'Laming: little effect', 'sub': k_i > 0}); continue
     ttl = f"Why {wn} won: {b['title'].lower()}" if ed == W else f"{b['title']}: {lose_ph}" if ed == Lz else f"{b['title']}: even"
     arc.append({'kind': 'board', 't0': T_, 't1': T_, **b, 'title': ttl, 'sub': k_i > 0})
 # spawns: lane matchups by MMR, and arranged teams (AT members share one team MMR)
@@ -1133,7 +1156,7 @@ for st in arc:
 edges = {b['title']: b.get('edge', 0) for b in B}
 why_s = []
 if edges.get('Heroes') == W: why_s.append(f"{wn} killed {hk[W]} heroes to {hk[Lz]}")
-if edges.get('Economy') == W: why_s.append(f"had {k_(net[W] - net[Lz])} more gold after upkeep")
+if edges.get('Economy') == W: why_s.append(("" if why_s else f"{wn} ") + f"had {k_(net[W] - net[Lz])} more gold after upkeep")
 if edges.get('Laming') == W and lead_raider.get(W): why_s.append(f"{lead_raider[W]}'s laming kept {TN[Lz]} busy")
 arm_s = {0: 'while the armies traded about evenly', Lz: f"even though {TN[Lz]} killed more units", W: "and won the army trades too"}[edges.get('Armies', 0)]
 if edges.get('Armies') == W and not why_s: why_s.append(f"{wn} won the army trades ({uk[W]} units killed to {uk[Lz]})"); arm_s = ''
