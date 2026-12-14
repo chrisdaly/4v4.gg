@@ -21,6 +21,7 @@ else
   cp mapdata/$MAP.json out/mapdata-$M.json
   python3 -c "import json;d=json.load(open('out/mapdata-$M.json'));json.dump(d['cal'],open('out/cal-$M.json','w'));json.dump(d['camps'],open('out/camps-$M.json','w'))"
 fi
+python3 fill_starts.py $M
 python3 gen_insights.py $M ../../src/lib/data/replayInsights/$M.json
 python3 positions.py $M
 python3 openings.py $M
