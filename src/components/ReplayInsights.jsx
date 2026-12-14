@@ -70,7 +70,7 @@ function AnalyzePanel({ status, supported, onAnalyze }) {
   return (
     <Section>
       <Head>
-        <Title>From the replay</Title>
+        <Title>From the replay <BetaTag>Beta</BetaTag></Title>
         <Sub>{msg}</Sub>
       </Head>
       {(status === "none" || status === "failed") && supported && <Button $primary onClick={onAnalyze}>Analyze this game</Button>}
@@ -320,8 +320,8 @@ export default function ReplayInsights({ matchId, mapId, profilePics, playerCoun
   return (
     <Section>
       <Head>
-        <Title>From the replay</Title>
-        <Sub>Built from the W3C replay. Replays record orders, so a cancelled build still counts.</Sub>
+        <Title>From the replay <BetaTag>Beta</BetaTag></Title>
+        <Sub>Built automatically from the W3C replay, so it can get things wrong: replays record orders, not what happened to them.</Sub>
       </Head>
       <Grid>
         {!data.story && <KeyMoments data={data} />}
@@ -351,6 +351,10 @@ const Section = styled.section`
 const Head = styled.div`
   text-align: center;
   margin-bottom: var(--space-6);
+`;
+const BetaTag = styled.span`
+  font: 700 var(--text-xxs) var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase;
+  color: #0b0a08; background: var(--gold); border-radius: var(--radius-sm); padding: 2px 6px; vertical-align: middle; margin-left: 6px;
 `;
 const Title = styled.h2`
   font-family: var(--font-display);
