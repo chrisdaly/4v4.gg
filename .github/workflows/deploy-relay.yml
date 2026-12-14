@@ -1,0 +1,90 @@
+name: Deploy relay
+
+# The one way the chat relay (server/) reaches Fly. Sessions and people merge
+# to main; this ships it, once a day in the quiet window, only when server/
+# changed since what is live. Every relay restart costs ~15 min of downtime
+# (Litestream re-copies the database, see server/OPERATIONS.md), so batching
+# the day's merges into one deploy is the point.
+#
+# Run it by hand from the Actions tab ("Run workflow") for an urgent fix;
+# tick "force" to deploy even when server/ looks unchanged.
+#
+# Needs the FLY_API_TOKEN secret: an app-scoped deploy token,
+#   fly tokens create deploy -a 4v4gg-chat-relay -x 8760h | gh secret set FLY_API_TOKEN
+
+on:
+  schedule:
+    # 12:00 UTC: the start of chat's quietest hours (server/DB_SPLIT_PLAN.md)
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Deploy even if server/ is unchanged since the live commit"
+        type: boolean
+        default: false
+
+# Never two deploys at once; a second run waits for the first
+concurrency:
+  group: relay-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HEALTH_URL: https://4v4gg-chat-relay.fly.dev/api/health
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: What is live, and did server/ change since
+        id: plan
+        run: |
+          live=$(curl -fsS --max-time 20 "$HEALTH_URL" | jq -r '.commit // empty' || true)
+          head=$(git rev-parse HEAD)
+          echo "live=${live:-unknown} head=$head"
+          deploy=false
+          if [ "${{ inputs.force }}" = "true" ]; then
+            deploy=true; why="forced by hand"
+          elif [ -z "$live" ] || ! git cat-file -e "${live%-unmerged}^{commit}" 2>/dev/null || [ "$live" != "${live%-unmerged}" ]; then
+            deploy=true; why="live commit unknown or not on main ($live)"
+          elif ! git diff --quiet "$live" HEAD -- server; then
+            deploy=true; why="server/ changed since $live"
+            git log --oneline "$live..HEAD" -- server
+          else
+            why="server/ unchanged since $live"
+          fi
+          echo "$why"
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+          echo "### Relay: $why" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: superfly/flyctl-actions/setup-flyctl@1.5
+        if: steps.plan.outputs.deploy == 'true'
+
+      - name: Deploy
+        if: steps.plan.outputs.deploy == 'true'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: ./server/deploy.sh --remote-only
+
+      # The relay reports healthy within a minute, then stalls for ~15 while
+      # Litestream copies the database; wait it out so a red run means the
+      # relay really is not back.
+      - name: Wait until the new commit is live and answering
+        if: steps.plan.outputs.deploy == 'true'
+        run: |
+          head=$(git rev-parse HEAD)
+          for i in $(seq 1 60); do
+            live=$(curl -fsS --max-time 10 "$HEALTH_URL" | jq -r '.commit // empty' || true)
+            if [ "$live" = "$head" ]; then
+              sleep 60
+              if curl -fsS --max-time 10 "$HEALTH_URL" >/dev/null; then
+                echo "Relay is up on $head"; echo "Live: \`$head\`" >> "$GITHUB_STEP_SUMMARY"; exit 0
+              fi
+            fi
+            sleep 30
+          done
+          echo "Relay did not come back on $head within 30 minutes" >&2
+          exit 1

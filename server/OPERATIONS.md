@@ -10,9 +10,14 @@ Runbook for the `4v4gg-chat-relay` Fly app (single machine, region `ewr`, SQLite
 
 ## Deploying
 
+**Merge to main; the Deploy relay workflow ships it.** `.github/workflows/deploy-relay.yml` runs every day at 12:00 UTC, the start of chat's quiet window. It compares the live commit (`commit` in `/api/health`) with main and deploys only if `server/` changed, so one day's merges go out in one restart. For an urgent fix, run it by hand from the Actions tab ("Run workflow", tick force to deploy regardless). The run stays open until the new commit answers on `/api/health`, through the Litestream stall, so a red run means the relay did not come back. It uses the `FLY_API_TOKEN` repo secret (an app-scoped deploy token, set 2026-12-14, expires after a year; renew with `fly tokens create deploy -a 4v4gg-chat-relay -x 8760h | gh secret set FLY_API_TOKEN -R chrisdaly/4v4.gg`).
+
+Sessions and worktrees do not deploy. `fly deploy` uploads the local folder, so a deploy from a feature branch or a checkout with local edits rolls back whatever other sessions merged. `server/deploy.sh` refuses unless `server/` matches `origin/main` exactly; `ALLOW_UNMERGED_DEPLOY=1 ./server/deploy.sh` overrides that for an emergency and marks the live commit `<sha>-unmerged`, which the next workflow run replaces with main.
+
+By hand, from a clean checkout of main:
+
 ```bash
-cd server
-fly deploy . --config fly.toml -a 4v4gg-chat-relay --ha=false
+./server/deploy.sh
 ```
 
 Four things that have each failed a deploy:
