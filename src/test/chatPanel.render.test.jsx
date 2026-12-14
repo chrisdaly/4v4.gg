@@ -721,70 +721,72 @@ describe('ChatPanel hour jump', () => {
   });
 });
 
-describe('ChatPanel filter', () => {
+describe('ChatPanel search', () => {
   const field = () => within(document.querySelector('[data-chat-header]')).getByLabelText('Search messages or players');
-  const groups = () => [...document.querySelectorAll('[data-variant="feed"]')].map((el) => el.querySelector('[data-local-time], a, button').textContent);
+  const stream = () => document.querySelector('[data-chat-scroller]').parentElement;
+  const searchCalls = () => globalThis.fetch.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('/api/chat/search?'));
 
   beforeEach(() => {
     window.history.replaceState(null, '', '/chat');
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => ({
+      ok: true,
+      json: async () => (String(url).includes('/api/chat/search')
+        ? { total: 1, results: [{ id: 'old1', user_name: 'Moon', battle_tag: 'Moon#2', message: 'hola from yesterday', received_at: '2026-09-26 19:40:57' }] }
+        : {}),
+    }));
   });
   afterEach(() => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('filters the stream by author name or text, counts the hits, hides system rows, and clears from the × or Esc', () => {
+  it('searches the archive in place of the stream, keeps the stream mounted, and clears from the × or Esc', async () => {
     renderPanel();
     expect(document.querySelectorAll('[data-variant="feed"]').length).toBe(3);
 
-    fireEvent.change(field(), { target: { value: 'HOLA' } });
-    expect(screen.getByRole('search', { name: 'Filter messages' })).toHaveAttribute('data-search-active', 'true');
-    expect(document.querySelector('[data-found-count]')).toHaveTextContent('1 found');
-    expect(groups()).toEqual(['Moon']);
-    expect(screen.queryByText('Connected to channel')).toBeNull();
-    expect(screen.getByText('hola')).toBeInTheDocument();
-    // one day divider for the remaining rows, still the sticky bar
-    expect(screen.getAllByText('Today')).toHaveLength(2);
-    expect(globalThis.fetch.mock.calls.some((c) => /\/api\/chat\/search/.test(String(c[0])))).toBe(false);
-
-    // by name, matching the whole group (both of Grubby's lines)
-    fireEvent.change(field(), { target: { value: 'grub' } });
-    expect(document.querySelector('[data-found-count]')).toHaveTextContent('1 found');
-    expect(document.getElementById('msg-a1')).not.toBeNull();
-    expect(document.getElementById('msg-a2')).not.toBeNull();
-    expect(document.getElementById('msg-b1')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
-    expect(field()).toHaveValue('');
-    expect(document.querySelector('[data-found-count]')).toBeNull();
+    fireEvent.change(field(), { target: { value: 'hola' } });
+    expect(screen.getByRole('search', { name: 'Search chat' })).toHaveAttribute('data-search-active', 'true');
+    expect(document.querySelector('[data-archive-search]')).not.toBeNull();
+    // the stream is hidden, not gone, so the reader lands back where they were
+    expect(stream().style.visibility).toBe('hidden');
     expect(document.querySelectorAll('[data-variant="feed"]').length).toBe(3);
 
+    await screen.findByText(/1 line for "hola"/);
+    const [url] = searchCalls();
+    expect(url).toContain('q=hola');
+    expect(url).toContain('since=24h');
+    expect(url).toContain('fields=all');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(field()).toHaveValue('');
+    expect(document.querySelector('[data-archive-search]')).toBeNull();
+    expect(stream().style.visibility).toBe('');
+
     fireEvent.change(field(), { target: { value: 'zzz' } });
-    expect(document.querySelector('[data-found-count]')).toHaveTextContent('0 found');
-    expect(screen.getByText('No messages match')).toBeInTheDocument();
-    expect(screen.queryByTestId('virtuoso')).toBeNull();
+    expect(document.querySelector('[data-archive-search]')).not.toBeNull();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(field()).toHaveValue('');
-    expect(screen.queryByText('No messages match')).toBeNull();
+    expect(document.querySelector('[data-archive-search]')).toBeNull();
   });
 
-  it('pages older history from the button only while a query is set', async () => {
-    const loadOlder = vi.fn(async () => ({ added: 0 }));
-    renderPanel({ loadOlder });
+  it('offers the wider windows only in admin mode', async () => {
+    renderPanel();
     fireEvent.change(field(), { target: { value: 'hola' } });
-    scrollUp(); // reaching the head pages nothing while a query is set
-    expect(loadOlder).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('Load earlier messages'));
-    await waitFor(() => expect(loadOlder).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
-    scrollTo(90);
-    await waitFor(() => expect(loadOlder).toHaveBeenCalledTimes(2));
+    await screen.findByText(/1 line for "hola"/);
+    expect(screen.queryByRole('button', { name: 'All time' })).toBeNull();
+    cleanup();
+    localStorage.setItem('admin_api_key', 'k');
+    renderPanel();
+    fireEvent.change(field(), { target: { value: 'hola' } });
+    await screen.findByText(/1 line for "hola"/);
+    expect(screen.getByRole('button', { name: 'All time' })).toBeTruthy();
+    expect(searchCalls().some((u) => u.includes('since=7d'))).toBe(true);
   });
 
-  it('seeds the field from ?q= (the old /search links), then drops the query from the address bar', () => {
+  it('seeds the field from ?q= (the /search redirect), then drops the query from the address bar', () => {
     window.history.replaceState(null, '', '/chat?q=gg&since=all');
     renderPanel();
     expect(field()).toHaveValue('gg');
-    expect(document.querySelector('[data-found-count]')).toHaveTextContent('0 found');
+    expect(document.querySelector('[data-archive-search]')).not.toBeNull();
     expect(window.location.search).toBe('');
     expect(searchToggle).not.toHaveBeenCalled();
     cleanup();
@@ -802,7 +804,7 @@ describe('ChatPanel filter', () => {
     expect(row).not.toBeNull();
     fireEvent.change(within(row).getByLabelText('Search messages or players'), { target: { value: 'hola' } });
     expect(field()).toHaveValue('hola');
-    expect(within(row).getByText('1 found')).toBeInTheDocument();
+    expect(document.querySelector('[data-archive-search]')).not.toBeNull();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(searchToggle).toHaveBeenLastCalledWith(false);
     expect(document.querySelector('[data-mobile-search]')).toBeNull();

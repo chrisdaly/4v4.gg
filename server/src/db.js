@@ -1844,6 +1844,22 @@ export function countMessages(filters) {
   return db.prepare(`SELECT COUNT(*) AS n FROM messages ${where}`).get(...params).n;
 }
 
+// The newest line by `player` (battleTag exact, or user_name) that contains
+// `text`, case-insensitive. LIKE wildcards in the text are escaped.
+export function locateMessage(text, player) {
+  const like = `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const byTag = player.includes('#');
+  return db.prepare(`
+    SELECT id, received_at
+    FROM messages
+    WHERE deleted = 0
+      AND message LIKE ? ESCAPE '\\'
+      AND ${byTag ? 'battle_tag = ? COLLATE NOCASE' : 'user_name = ? COLLATE NOCASE'}
+    ORDER BY received_at DESC
+    LIMIT 1
+  `).get(like, player) || null;
+}
+
 // fields: 'all' matches message + user_name + battle_tag (legacy public chat
 // search); 'message' matches message text only (admin search has a separate
 // player mode)

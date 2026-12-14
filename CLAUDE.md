@@ -85,7 +85,7 @@ Main user-facing routes (see `src/Router.jsx` for the full list, including inter
 | `/news` | News | News/digest feed |
 | `/blog`, `/blog/:slug` | Blog, BlogPost | Blog listing and articles |
 | `/chat` | Chat | W3C chat (via relay) |
-| `/search` | ChatSearch | Chat archive search (relay `/api/chat/search`) |
+| `/search` | ChatSearch | Retired: redirects to `/chat?q=` (search lives in /chat's field) |
 | `/clips` | Clips | Video clips |
 | `/hotkeys` | Hotkeys | Hotkey editor, exports CustomKeys.txt (data: `scripts/hotkeys/`, neutrals cut to the 4v4 pool) |
 | `/replay`, `/replay-lab` | Replay, ReplayLab | Replay analysis tools |
@@ -174,7 +174,7 @@ Chat components live in `src/components/chat/`:
 - `QuoteBlock` - "Speaker: text" strings grouped by speaker, rendered through the quote variant
 - `GamesPanel` - live games and recent finishes in the /chat middle column. Game events are deliberately NOT in the message stream: it carries messages only, so it stays readable. Rows open the existing game card.
 
-Reading the stream is the point of /chat, so: message lines are serif (`--font-body`), the "new" marker is seeded from `lib/chat/lastRead.js` (per-browser localStorage), and `/search` searches the whole archive while the stream's own field only filters what is loaded.
+Reading the stream is the point of /chat, so: message lines are serif (`--font-body`), the "new" marker is seeded from `lib/chat/lastRead.js` (per-browser localStorage), and the stream's search field searches the archive (`components/chat/ChatArchiveSearch`, relay `/api/chat/search`): its results replace the stream while a query is set, and the stream stays mounted underneath. Public search only reaches back 24h; 7d / 30d / all need the admin key, and the relay enforces that (403 without it). The home page's quote link uses `/api/chat/locate` instead, which returns only an id.
 
 **The stream is deliberately not virtualized.** react-virtuoso was removed because a virtual list has to guess the height of rows it has not rendered, then correct a paint later, and that correction is the jumpy scrolling. Two pieces replace it:
 - `src/lib/chat/useStreamScroll.js` - records the row at the top of the viewport and its `offsetTop`, then after any change (older history above, a link card landing, an image decoding) moves `scrollTop` by exactly how far that row moved. Day dividers are excluded from anchoring: they belong ahead of the first row of their day, so older history from that day moves them up on purpose.

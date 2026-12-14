@@ -56,13 +56,13 @@ describe('quoteOfTheDay', () => {
     expect(quoteOfTheDay({ ...digest, week_start: '2026-09-15' }).label).toBe('QUOTE OF THE WEEK');
   });
 
-  it('finds the message behind a quote through the relay search, retrying with the first four words', async () => {
+  it('finds the message behind a quote through the relay locate endpoint, retrying with the first four words', async () => {
     const calls = [];
     const fetcher = vi.fn(async (url) => {
       calls.push(url);
       const sp = new URLSearchParams(url.split('?')[1]);
-      const hit = sp.get('q') === 'when u enter 4s' ? [{ id: 'm77', received_at: '2026-09-24 11:00:00' }] : [];
-      return { ok: true, json: async () => ({ results: hit }) };
+      if (sp.get('q') !== 'when u enter 4s') return { ok: false, json: async () => ({}) };
+      return { ok: true, json: async () => ({ id: 'm77', received_at: '2026-09-24 11:00:00' }) };
     });
     const quote = { text: 'when u enter 4s u entering a zoo', speaker: 'GosuXtreme', battleTag: null };
     expect(await findQuoteMessage(quote, fetcher)).toEqual({ id: 'm77', receivedAt: '2026-09-24 11:00:00' });
@@ -70,7 +70,7 @@ describe('quoteOfTheDay', () => {
     const first = new URLSearchParams(calls[0].split('?')[1]);
     expect(first.get('q')).toBe('when u enter 4s u entering a zoo');
     expect(first.get('player')).toBe('GosuXtreme');
-    expect(first.get('since')).toBe('all');
+    expect(calls[0].startsWith('/api/chat/locate?')).toBe(true);
     expect(await findQuoteMessage({ text: 'nothing', speaker: 'x' }, async () => ({ ok: false }))).toBeNull();
     expect(await findQuoteMessage(null, fetcher)).toBeNull();
   });
