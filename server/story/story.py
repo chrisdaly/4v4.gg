@@ -1153,9 +1153,11 @@ for st in arc:
     txt = ''
     if abs(big['blue'] - big['red']) >= 150:
         txt += f"The {big['lane']} lane was the mismatch: Blue {big['blue']} v Red {big['red']} average MMR."
+    else:
+        txt += "Both lanes were even on MMR: " + ', '.join(f"{l['lane']} {l['blue']} v {l['red']}" for l in lanes) + "."
     for a in ats:
         txt += f" {join(a['names'])} queued together as an arranged team."
-    st['text'] = st['text'].split(' ' + LANE_TXT)[0] + ' ' + txt
+    st['text'] = (st['text'].split(' ' + LANE_TXT)[0] + ' ' + txt.strip()).strip()
 edges = {b['title']: b.get('edge', 0) for b in B}
 why_s = []
 if edges.get('Heroes') == W: why_s.append(f"{wn} killed {hk[W]} heroes to {hk[Lz]}")
