@@ -35,7 +35,7 @@
 
 /* Hero styling in stats section */
 .heroes-row .hero-cell {
-  vertical-align: middle;
+  vertical-align: top;
 }
 
 .heroes-wrapper {

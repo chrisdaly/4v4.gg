@@ -957,7 +957,7 @@ for m in lastf['roster']['missing']:
 # why they won, told on the scoreboard: one step per line of the board, the rest dimmed
 at_final = {n: n not in [m['name'] for m in lastf['roster']['missing']] for n in names}
 ins['board'] = [{'name': p['name'], 'team': team[p['name']], 'race': p['race'], 'heroKills': p['heroKills'], 'xp': p['xp'],
-                 'won': p['won'], 'goldMined': p['goldMined'], 'woodMined': p['woodMined'], 'upkeepLost': p['upkeepLost'], 'kills': p['kills'],
+                 'won': p['won'], 'goldMined': p['goldMined'], 'netGold': p['goldMined'] - p['upkeepLost'], 'woodMined': p['woodMined'], 'upkeepLost': p['upkeepLost'], 'kills': p['kills'],
                  'largestArmy': p['largestArmy'], 'final': at_final[p['name']],
                  'heroes': [{'icon': next((v for kk, v in ICON.items() if HN.get(kk) == h['hero']), None), 'hero': h['hero'], 'lv': h['lv']} for h in hero_levels(p['name'], ins['durationSec'])]} for p in mk['players']]
 best = lambda k, hi=True: (max if hi else min)(mk['players'], key=lambda p: p[k])['name']
@@ -968,10 +968,25 @@ kxp = best('heroKills'); mates_ = [p for p in mk['players'] if team[p['name']] =
 xp_note = (f" {kxp} killed the most ({max(p['heroKills'] for p in mk['players'])}) but had the least hero XP on {TN[team[kxp]]}: XP also comes from creeping" + (', and they spent the early game raiding instead.' if kxp in lead_raider.values() else '.') if min(mates_, key=lambda p: p['xp'])['name'] == kxp
            else f" {kxp} killed the most: {max(p['heroKills'] for p in mk['players'])}.")
 B.append({'title': 'Heroes', 'rows': ['heroKills', 'xp'], 'focus': [kxp], 'text': hw + xp_note})
-eco = (f"Mining was even: {k_(gold[1])} to {k_(gold[2])} gold and wood." if 'gold and wood mined' in evn else
-       f"{TN[1 if gold[1] > gold[2] else 2]} mined more: {k_(max(gold.values()))} to {k_(min(gold.values()))} gold and wood.")
-if upk[Lz] > upk[W] * 1.2: eco += f" {ln} lost {k_(upk[Lz] - upk[W])} more to upkeep, so the same mining bought them less."
-B.append({'title': 'Economy', 'rows': ['goldMined', 'woodMined', 'upkeepLost'], 'focus': [best('goldMined'), best('upkeepLost')], 'text': eco + f" {best('goldMined')} mined the most gold; {best('upkeepLost')} lost the most to upkeep."})
+# gold decides most games; wood only gets a mention when one team was clearly short of it.
+# Net gold = mined minus what upkeep took: the gold a team actually had to spend.
+gm = {t: TM(t, 'goldMined') for t in (1, 2)}; wd = {t: TM(t, 'woodMined') for t in (1, 2)}
+net = {t: gm[t] - upk[t] for t in (1, 2)}
+hiG = 1 if gm[1] >= gm[2] else 2; hiN = 1 if net[1] >= net[2] else 2
+eco = (f"Gold mined was even ({k_(gm[1])} to {k_(gm[2])})" if abs(gm[1] - gm[2]) < 0.05 * max(gm.values())
+       else f"{TN[hiG]} mined more gold ({k_(gm[hiG])} to {k_(gm[3 - hiG])})")
+if abs(upk[1] - upk[2]) >= 1500:
+    hiU = 1 if upk[1] > upk[2] else 2
+    eco += f", but {TN[hiU]} lost {k_(upk[hiU] - upk[3 - hiU])} more to upkeep, so " + (
+        f"after upkeep both had about the same to spend ({k_(net[1])} to {k_(net[2])})." if abs(net[1] - net[2]) < 1000 else
+        f"after upkeep {TN[hiN]} had {k_(net[hiN] - net[3 - hiN])} more gold to spend ({k_(net[hiN])} to {k_(net[3 - hiN])}).")
+else:
+    eco += '.'
+wlo = 1 if wd[1] < wd[2] else 2
+wood_big = wd[3 - wlo] > 1.25 * wd[wlo]
+if wood_big:
+    eco += f" Wood was lopsided: {TN[wlo]} cut {round(100 * (1 - wd[wlo] / wd[3 - wlo]))}% less ({k_(wd[wlo])} to {k_(wd[3 - wlo])})."
+B.append({'title': 'Economy', 'rows': ['goldMined', 'upkeepLost', 'netGold'] + (['woodMined'] if wood_big else []), 'focus': [best('goldMined'), best('upkeepLost')], 'text': eco + f" {best('goldMined')} mined the most gold; {best('upkeepLost')} lost the most to upkeep."})
 arm = (f"{ln} actually killed more units ({uk[Lz]} to {uk[W]}), so they traded armies fine" + (" but kept losing heroes." if hk[W] > hk[Lz] else ".")) if uk[Lz] > uk[W] else f"{wn} also won the army trades: {uk[W]} units killed to {uk[Lz]}."
 B.append({'title': 'Armies', 'rows': ['kills', 'largestArmy'], 'focus': [best('kills'), best('largestArmy')], 'text': arm + f" Largest army: {best('largestArmy')}."})
 if missing:

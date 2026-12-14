@@ -63,6 +63,7 @@ const BOARD_ROWS = [
   ["goldMined", "Gold mined", (v) => `${(v / 1000).toFixed(1)}k`],
   ["woodMined", "Wood mined", (v) => `${(v / 1000).toFixed(1)}k`],
   ["upkeepLost", "Lost to upkeep", (v) => `${(v / 1000).toFixed(1)}k`, true],
+  ["netGold", "Gold after upkeep", (v) => `${(v / 1000).toFixed(1)}k`],
   ["kills", "Units killed", (v) => v],
   ["largestArmy", "Largest army", (v) => v],
   ["final", "At final fight", (v) => (v ? "yes" : "no")],
