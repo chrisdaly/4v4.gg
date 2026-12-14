@@ -627,12 +627,12 @@ for r in [r for r in rows if r['harass']]:
     CONSUM = {'plcl', 'hslv', 'phea', 'pman', 'stwp', 'shea', 'pnvl', 'skul', 'dust', 'sreg', 'rnec', 'tret', 'spro', 'mcri', 'pinv', 'rej1', 'rej2', 'oli2', 'sneg', 'tgrh'}
     gear = [it for it in bought(n, 0, visits[-1][0] + 60) if it['id'] not in CONSUM]
     sales = sold(n, 0, visits[-1][0] + 60)
-    if gear: txt += f" Kit: {join([f'{it['name']} ({mm(it['t'])})' for it in gear])}."
+    if gear: txt += f" Bought {join([it['name'] for it in gear])} for it."
     if sales:
         tp = [x for x in sales if x['what'] == 'Town Portal']
         rest_s = [x for x in sales if x['what'] != 'Town Portal']
         bits = ([f"the free Town Portal at {mm(tp[0]['t'])}"] if tp else []) + ([f"{nn(len(rest_s), 'item')} at the {join(sorted({x['shop'] for x in rest_s}))}"] if rest_s else [])
-        txt += f" Sold {join(bits)} for gold."
+        txt += f" Sold {join(bits)}."
     # expansions hit: a hall ordered again soon after means it died; no new order means it stood
     for e in [e for e in expos if e['name'] in victims and not e.get('tiny')]:
         hits = [t for t, x, y in P[n] if e['t'] - 10 <= t <= visits[-1][0] + 60 and dist((x, y), (e['x'], e['y'])) < 0.045]
@@ -645,8 +645,76 @@ for r in [r for r in rows if r['harass']]:
         again = [t for t in e['times'][1:] if h0 <= t <= h1 + 180]
         if again: signs.append(f"{e['name']} had to re-order their {ordinal(e)} at {mm(again[0])} after {n} hit it ({mm(h0)}-{mm(h1)})")
         else: signs.append(f"{n} hit {e['name']}'s {ordinal(e)} at {mm(h0)}-{mm(h1)}" + (f" and {len(win) - 1} more time{'s' if len(win) > 2 else ''}" if len(win) > 1 else '') + (", while it was still going up" if h0 < e['t'] + 90 else '') + ", but it was never re-ordered, so it most likely stood")
+    # route: where the raider was every 30s, so you can follow the hero between visits
+    route = []
+    for i in range(visits[0][0] // 30, visits[-1][0] // 30 + 1):
+        q = track[n][i] if i < len(track[n]) else None
+        if not q: continue
+        w = place(q, n, i * 30)
+        if w.startswith(TN[team[n]]) or w == 'home': pass
+        if route and route[-1]['at'] == w: route[-1]['t1'] = i * 30 + 30; continue
+        foes = [o for o in names if team[o] != team[n] and i < len(track[o]) and track[o][i] and dist(track[o][i], q) < 0.12]
+        route.append({'t': i * 30, 't1': i * 30 + 30, 'at': w, 'met': foes})
+    for i, r_ in enumerate(route):  # who came to meet the raider at each stop
+        i0, i1 = r_['t'] // 30, r_['t1'] // 30
+        q0 = track[n][i0]
+        r_['met'] = sorted({o for j in range(i0, i1) for o in names if team[o] != team[n] and j < len(track[o]) and track[o][j] and track[n][j] and dist(track[o][j], track[n][j]) < 0.12})
+    # the trip on the map: 30s positions, plus Staff of Teleportation jumps, shop stops and sales along the way
+    i_a, i_b = visits[0][0] // 30 - 1, min(visits[-1][0] // 30 + 1, len(track[n]) - 1)
+    path = [[i * 30, round(track[n][i][0], 3), round(track[n][i][1], 3)] for i in range(max(0, i_a), i_b + 1) if track[n][i]]
+    pl = next(p for p in dump['players'] if p['name'].split('#')[0] == n)
+    stel_t = next((it['t'] for it in bought(n, 0, 99999) if it['id'] == 'stel'), None)
+    evs = []
+    home_q = (sp[n]['x'], sp[n]['y'])
+    for ms, slot, kind, ux, uy in pl.get('uses', []):
+        t = ms / 1000
+        if kind != 'unit' or ux is None or stel_t is None or t < stel_t or not (path[0][0] <= t <= path[-1][0] + 30): continue
+        q = (C['kx'] * ux + C['bx'], C['ky'] * uy + C['by'])
+        prev = next((track[n][j] for j in range(int(t // 30) - 1, -1, -1) if j < len(track[n]) and track[n][j]), None)
+        mine_side = min(sp.values(), key=lambda b: dist(q, (b['x'], b['y'])))
+        # a unit-target item use far from the hero, landing on own team's ground, is the Staff carrying them there
+        if prev and dist(prev, q) > 0.3 and mine_side['team'] == team[n] and not any(e_['kind'] == 'staff' and t - e_['t'] < 45 for e_ in evs):
+            evs.append({'t': round(t), 'kind': 'staff', 'x': round(q[0], 3), 'y': round(q[1], 3), 'from': [round(prev[0], 3), round(prev[1], 3)],
+                        'to': 'home' if dist(q, home_q) < 0.16 else place(q, n, t)})
+    for it in bought(n, path[0][0], path[-1][0] + 30):
+        q = pos(n, it['t'] // 30)
+        # only purchases made at a sale away from home: that pins the hero to a Goblin Merchant on the map
+        if q and dist(q, home_q) > 0.16 and any(abs(x['t'] - it['t']) < 20 for x in sales): evs.append({'t': it['t'], 'kind': 'shop', 'x': round(q[0], 3), 'y': round(q[1], 3), 'id': it['id'], 'name': it['name']})
+    for x in sales:
+        q = pos(n, x['t'] // 30)
+        if q and path[0][0] <= x['t'] <= path[-1][0] + 30: evs.append({'t': x['t'], 'kind': 'sell', 'x': round(q[0], 3), 'y': round(q[1], 3), 'shop': x['shop']})
+    # stops in order, for the step text: where they went, who came to meet them, and the jumps
+    stops = []
+    staffs = [e_ for e_ in evs if e_['kind'] == 'staff']
+    for r_ in route:
+        if any(0 <= e_['t'] - r_['t'] <= 30 and r_['at'] in (e_['to'], 'home') for e_ in staffs): continue  # the Staff landing is the stop
+        lab = 'home' if r_['at'] == 'home' else r_['at']
+        hq = track[n][r_['t'] // 30]
+        enemy_ground = any(x in r_['at'] for x in names if team[x] != team[n])
+        cr = [] if enemy_ground else [c for c in op[n]['camps'] if r_['t'] - 15 <= c['t'] < r_['t1'] + 30 and hq and dist(hq, (c['x'], c['y'])) < 0.15]
+        bits = ([f"{join(r_['met'])} came"] if r_['met'] else []) + ([f"creeped {nn(len(cr), 'camp')}"] if cr else [])
+        r_['note'] = ', '.join(bits)
+        if hq: r_['x'], r_['y'] = round(hq[0], 3), round(hq[1], 3); r_['show'] = True
+        stops.append((r_['t'], f"{mm(r_['t'])} {lab}" + (f" ({r_['note']})" if bits else '')))
+    for e_ in evs:
+        if e_['kind'] == 'staff': stops.append((e_['t'], f"{mm(e_['t'])} Staff to {e_['to']}"))
+    stops.sort()
+    # camping: enemy heroes pulled into the raider's path, and what it did to their creeping
+    held = Counter(o for r_ in route for o in r_['met'] for _ in range((r_['t1'] - r_['t']) // 30))
+    if held:
+        o, k = held.most_common(1)[0]
+        signs.insert(0, f"{join([f'{x} ({mm(c * 30)})' for x, c in held.most_common()])} spent time chasing {n} instead of creeping")
+    lvl = lambda x, t: sum(1 for h in next(p for p in dump['players'] if p['name'].split('#')[0] == x)['heroes'][:1] for o_ in h['order'] if o_.get('type') == 'ability' and o_['time'] / 1000 <= t)
+    cut_t = min(visits[-1][0], 720)
+    opp = [x for x in names if team[x] != team[n]]
+    lv_at = {x: lvl(x, cut_t) for x in opp}
+    camps7 = {x: len(op[x]['camps']) for x in opp}
+    low = min(opp, key=lambda x: (lv_at[x], camps7[x]))
+    others = [x for x in opp if x != low]
+    if lv_at[low] < min(lv_at[x] for x in others):
+        signs.append(f"{low}'s first hero was level {lv_at[low]} at {mm(cut_t)}, behind every teammate ({', '.join(f'{x} {lv_at[x]}' for x in others)}), with {nn(camps7[low], 'camp')} creeped before 7:00")
     txt += f" What it did to {TN[3 - team[n]]}:" if signs else f" No sign it cost {TN[3 - team[n]]} anything: no expansion had to be rebuilt."
-    arc.append({'kind': 'raids', 'gear': gear, 'sales': sales, 'title': f"{n}'s raids", 't0': visits[0][0] + 1, 't1': visits[-1][0], 'text': txt,
+    arc.append({'kind': 'raids', 'gear': gear, 'sales': sales, 'route': route, 'path': path, 'events': evs, 'stops': [x for _, x in stops], 'title': f"{n}'s raids", 't0': visits[0][0] + 1, 't1': visits[-1][0], 'text': txt,
                 'signs': signs, 'raider': n, 'visits': [{'t': t, 'target': v} for t, v in visits], 'icon': r['icon'], 'unit': mix[0] if mix else None})
 # towers: where and when. Towers at an expansion are normal; towers in the main early mean the main felt unsafe.
 TW = json.load(open(f'out/towers-{M}.json'))

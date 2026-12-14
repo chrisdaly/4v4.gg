@@ -15,6 +15,7 @@ const ULT = { 852093: 'AHmt', 852086: 'AHav', 852094: 'AHre', 852489: 'AHpx', 85
 const ults = {}; // playerId -> [[ms, abilityCode]]
 // selling: an item given (0x13) to a shop. 0x19 (subgroup select) names each selected object's type, which is how shops are recognised.
 const otype = {}; const gives = [];
+const uses = {}; // playerId -> [[ms, slot, 'none'|'point'|'unit', x, y]] item uses (inventory slot orders 852008-852013)
 const SHOP = new Set(['utom', 'ovln', 'hvlt', 'eden', 'ngme', 'nmrk', 'ntav']);
 parser.on('gamedatablock', (block) => {
   if (block.id !== 0x1f && block.id !== 0x1e) return;
@@ -23,6 +24,10 @@ parser.on('gamedatablock', (block) => {
     for (const a of cmd.actions || []) {
       if (a.id === 0x19) otype[String(a.object)] = String.fromCharCode(...a.itemId).split('').reverse().join('');
       if (a.id === 0x13 && a.unit) gives.push([cmd.playerId, elapsed, String(a.unit), String(a.item)]);
+      if (a.id >= 0x10 && a.id <= 0x12 && Array.isArray(a.orderId) && a.orderId[2] === 0x0d && a.orderId[3] === 0 && a.orderId[1] === 0 && a.orderId[0] >= 0x28 && a.orderId[0] <= 0x2d) {
+        const tg = a.target && Number.isFinite(a.target[0]) && Math.abs(a.target[0]) < 20000 ? a.target.map(Math.round) : [null, null];
+        (uses[cmd.playerId] ||= []).push([elapsed, a.orderId[0] - 0x27, a.id === 0x10 ? 'none' : a.id === 0x11 ? 'point' : 'unit', ...tg]);
+      }
       if (a.id >= 0x10 && a.id <= 0x14 && Array.isArray(a.orderId) && a.orderId[2] === 0x0d && a.orderId[3] === 0) {
         const code = ULT[a.orderId[0] + a.orderId[1] * 256 + 0x0d0000];
         const last = (ults[cmd.playerId] || []).at(-1);
@@ -51,6 +56,7 @@ const res = {
     pointsCount: (pts[p.id] || []).length,
     ults: ults[p.id] || [],
     sells: sells[p.id] || [],
+    uses: uses[p.id] || [],
   })),
   chat: r.chat,
   leave: r.leaveEvents?.length,

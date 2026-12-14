@@ -43,6 +43,14 @@ const ULT_ICON = {
   AEme: "btnmetamorphosis", AEtq: "btntranquility", AEsf: "btnstarfall", ANdo: "btndoom",
 };
 const itemSrc = (id) => (ITEM_ICON[id] ? `/hotkeys/icons/${ITEM_ICON[id]}.webp` : null);
+// numbered stops for a raider's trip: positions where they stopped, plus Staff of Teleportation landings
+function raidMarks(s) {
+  const ms = [
+    ...(s.route || []).filter((r) => r.show).map((r) => ({ kind: "stop", t: r.t, x: r.x, y: r.y, label: r.at, note: r.note })),
+    ...(s.events || []).filter((e) => e.kind === "staff").map((e) => ({ kind: "staff", t: e.t, x: e.x, y: e.y, from: e.from, label: `Staff to ${e.to}` })),
+  ].sort((a, b) => a.t - b.t);
+  return ms.map((m, i) => ({ ...m, i: i + 1 }));
+}
 function ItemIcon({ it }) {
   const src = itemSrc(it.id);
   return (
@@ -293,6 +301,40 @@ export default function ReplayStory({ data, mapId }) {
         );
       });
     }
+    if (s.kind === "raids" && s.path?.length) {
+      const home = data.spawns.find((p) => p.name === s.raider);
+      const col = TEAM_HEX[home.team];
+      const marks = raidMarks(s);
+      // break the walking path at each Staff jump, so a teleport is not drawn as a walk across the map
+      const segs = [[]];
+      s.path.forEach((q, i) => {
+        if (i && marks.some((m) => m.kind === "staff" && m.t > s.path[i - 1][0] && m.t <= q[0] + 30)) segs.push([]);
+        segs[segs.length - 1].push(q);
+      });
+      return (
+        <>
+          {segs.map((sg, k) => (
+            <polyline key={k} points={sg.map((q) => `${q[1] * V},${q[2] * V}`).join(" ")} fill="none" stroke={col} strokeWidth="4" strokeOpacity="0.75" strokeDasharray="10 7" strokeLinejoin="round" />
+          ))}
+          {marks.filter((m) => m.kind === "staff").map((m) => {
+            const [x0, y0] = [m.from[0] * V, m.from[1] * V], [x1, y1] = [m.x * V, m.y * V];
+            const cx = (x0 + x1) / 2, cy = Math.min(y0, y1) - 90;
+            return <path key={`s${m.t}`} d={`M${x0},${y0} Q${cx},${cy} ${x1},${y1}`} fill="none" stroke="#fcdb33" strokeWidth="3" strokeDasharray="3 7" strokeOpacity="0.9" />;
+          })}
+          {(s.events || []).filter((e) => e.kind === "sell").map((e) => (
+            <text key={`c${e.t}`} x={e.x * V + 22} y={e.y * V - 20} fontSize="22" fill="#ffb4a8" stroke="#0b0a08" strokeWidth="5" paintOrder="stroke" fontFamily="var(--font-mono)">$</text>
+          ))}
+          {marks.map((m) => (
+            <g key={`m${m.t}`}>
+              {m.kind === "staff" && itemSrc("stel") && <image href={itemSrc("stel")} x={m.x * V - 18} y={m.y * V - 50} width="36" height="36" />}
+              <circle cx={m.x * V} cy={m.y * V} r="17" fill={m.kind === "staff" ? "#fcdb33" : col} stroke="#0b0a08" strokeWidth="3" />
+              <text x={m.x * V} y={m.y * V + 7} textAnchor="middle" fontSize="19" fontWeight="700" fill="#0b0a08" fontFamily="var(--font-mono)">{m.i}</text>
+            </g>
+          ))}
+          {!ghost && s.icon && <HeroImg icon={s.icon} x={home.x * V - 22} y={home.y * V - 120} size={44} stroke={col} />}
+        </>
+      );
+    }
     if (s.kind === "raids") {
       const home = data.spawns.find((p) => p.name === s.raider);
       const [hx, hy] = P(home);
@@ -542,6 +584,18 @@ export default function ReplayStory({ data, mapId }) {
               </Bought>
             )}
             {st.race && <Race race={st.race} cut={st.raceCut === undefined ? 240 : st.raceCut} />}
+            {st.kind === "raids" && st.path?.length > 0 && (
+              <RouteList>
+                <GroupHead>Where {st.raider} went</GroupHead>
+                {raidMarks(st).map((m) => (
+                  <li key={m.t}>
+                    <b style={{ background: m.kind === "staff" ? "#fcdb33" : TEAM_HEX[data.players.find((p) => p.name === st.raider)?.team || 1] }}>{m.i}</b>
+                    <span className="t">{mmss(m.t)}</span>
+                    <span>{m.label}{m.note ? <em> · {m.note}</em> : null}</span>
+                  </li>
+                ))}
+              </RouteList>
+            )}
             {st.kind === "raids" && (st.gear?.length > 0 || st.sales?.length > 0) && (
               <Bought>
                 <GroupHead>{st.raider}&apos;s kit</GroupHead>
@@ -819,6 +873,13 @@ const Ults = styled.div`
   img { width: 30px; height: 30px; border: 1px solid var(--gold); border-radius: 2px; }
   b { font-family: var(--font-display); color: var(--gold); font-weight: normal; }
   em { font: var(--text-xxs) var(--font-mono); font-style: normal; color: #aaa; }
+`;
+const RouteList = styled.ol`
+  list-style: none; margin: var(--space-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px;
+  li { display: grid; grid-template-columns: 26px 48px 1fr; align-items: baseline; gap: 8px; font-size: var(--text-xs); color: #ddd; }
+  b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #0b0a08; font: 700 12px var(--font-mono); }
+  .t { font-family: var(--font-mono); color: var(--grey-light); }
+  em { font-style: normal; color: var(--grey-light); }
 `;
 const Bought = styled.div`
   display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-3);
