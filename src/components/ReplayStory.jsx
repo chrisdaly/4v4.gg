@@ -93,6 +93,12 @@ function FitScale({ children }) {
 }
 const ScoreDim = styled.div`
   pointer-events: none;
+  /* tint each half in its story colour: Team 1 (left) is Blue, Team 2 (right) is Red. On the scoreboard's own
+     box, which is wider than this wrapper (its padding sits outside the 860px table) */
+  > div { position: relative; }
+  > div::before, > div::after { content: ""; position: absolute; top: 0; bottom: 0; width: 44%; z-index: 1; pointer-events: none; }
+  > div::before { left: 0; background: linear-gradient(90deg, rgba(77, 166, 255, 0.16), rgba(77, 166, 255, 0.05)); border-top: 4px solid rgba(77, 166, 255, 0.8); }
+  > div::after { right: 0; background: linear-gradient(270deg, rgba(239, 68, 68, 0.16), rgba(239, 68, 68, 0.05)); border-top: 4px solid rgba(239, 68, 68, 0.8); }
   tr.game-stat-row { transition: opacity 0.3s; }
   tr.game-stat-row${(p) => p.$lit.map((x) => `:not([data-stat="${x}"])`).join("")} { opacity: 0.15; }
   ${(p) => p.$lit.map((x) => `tr[data-stat="${x}"] td { background: rgba(252, 219, 51, 0.07); }`).join("\n")}
