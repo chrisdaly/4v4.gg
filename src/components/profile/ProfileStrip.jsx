@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import MmrRangeBar from "../MmrRangeBar";
 import { Skeleton } from "../ui";
 
@@ -34,7 +35,7 @@ export function skillCallout(playerData, soloStats) {
 function ratingRows(playerData, soloStats) {
   const rows = [];
   if (playerData.arrangedOnly) {
-    rows.push({ key: "at", label: "4v4 AT", mmr: playerData.mmr, games: playerData.wins + playerData.losses, color: "var(--at-purple)" });
+    rows.push({ key: "at", label: "4v4 AT", mmr: playerData.mmr, games: playerData.wins + playerData.losses, color: "var(--at-purple)", team: playerData.atTeam });
   } else {
     rows.push({ key: "4v4", label: "4v4", mmr: playerData.mmr, games: playerData.wins + playerData.losses, color: "var(--gold)" });
   }
@@ -45,7 +46,7 @@ function ratingRows(playerData, soloStats) {
     rows.push({ key: "twos", label: "2v2", mmr: playerData.twos.mmr, games: playerData.twos.games, color: "var(--blue)" });
   }
   if (!playerData.arrangedOnly && playerData.at?.games > 0) {
-    rows.push({ key: "at", label: "4v4 AT", mmr: playerData.at.mmr, games: playerData.at.games, color: "var(--at-purple)" });
+    rows.push({ key: "at", label: "4v4 AT", mmr: playerData.at.mmr, games: playerData.at.games, color: "var(--at-purple)", team: playerData.atTeam });
   }
   return rows;
 }
@@ -139,6 +140,18 @@ export default function ProfileStrip({ playerData, ladderStanding, soloStats, se
             </span>
             <span className="ps-rt-mmr" style={{ color: r.color }}>{fmt(r.mmr)}</span>
             <span className="ps-rt-games">{r.season ? `${r.games} in S${r.season}` : `${fmt(r.games)} games`}</span>
+            {r.team?.mates?.length > 0 && (
+              <span className="ps-rt-team">
+                with{" "}
+                {r.team.mates.map((m, i) => (
+                  <React.Fragment key={m.battleTag}>
+                    {i > 0 && ", "}
+                    <Link to={`/player/${encodeURIComponent(m.battleTag)}`}>{m.name}</Link>
+                  </React.Fragment>
+                ))}
+                {r.team.teams > 1 && <span className="ps-rt-teams"> · highest of {r.team.teams} teams</span>}
+              </span>
+            )}
           </div>
         ))}
       </div>

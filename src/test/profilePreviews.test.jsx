@@ -21,11 +21,13 @@ describe('allies summary', () => {
 });
 
 describe('career bars', () => {
-  it('runs from the first season to the current one, with gaps as zeros', () => {
+  it("runs from W3C's first season to the current one, with unplayed seasons as zeros", () => {
     const c = careerBars([{ season: 22, games: 30 }, { season: 24, games: 10 }, { season: 23, games: 0 }], 25);
-    expect(c.bars.map((b) => b.games)).toEqual([30, 0, 10, 0]);
+    expect(c.bars[0].season).toBe(1);
+    expect(c.bars.slice(-4).map((b) => b.games)).toEqual([30, 0, 10, 0]);
+    expect(c.bars.slice(0, 21).every((b) => b.games === 0)).toBe(true);
     expect(c).toMatchObject({ since: 2025, seasons: 2, games: 40 });
-    expect(c.bars.map((b) => b.yearLabel)).toEqual(["'25", "'26", null, null]);
+    expect(c.bars.filter((b) => b.yearLabel).map((b) => b.yearLabel)).toEqual(["'20", "'21", "'22", "'23", "'24", "'25", "'26"]);
   });
 
   it('maps seasons to the year they opened', () => {

@@ -195,8 +195,11 @@ export default function ProfileBanner({
 
         {seasonChips ? (
           <nav className="pb-seasons" aria-label="Seasons played">
-            <span className="pb-seasons-label">Seasons played · {playedSeasons.length}</span>
-            <span className="pb-season-grid">
+            <span className="pb-seasons-label">
+              Seasons played · {playedSeasons.length}
+              {selectedSeason != null && <span className="pb-seasons-viewing"> · viewing S{selectedSeason}</span>}
+            </span>
+            <span className="pb-season-strip">
               {seasonChips.map((id) => {
                 const played = playedSeasons.includes(id);
                 return (
@@ -207,13 +210,17 @@ export default function ProfileBanner({
                     data-active={id === selectedSeason ? "true" : undefined}
                     data-empty={played ? undefined : "true"}
                     aria-current={id === selectedSeason ? "true" : undefined}
+                    aria-label={`Season ${id}`}
                     title={played ? `Season ${id}` : `Season ${id}: no games`}
                     onClick={() => onPickSeason(id)}
-                  >
-                    {id}
-                  </button>
+                  />
                 );
               })}
+            </span>
+            <span className="pb-season-years" aria-hidden="true">
+              {seasonChips.map((id, i) => (
+                <span key={id}>{i === 0 || id % 5 === 0 || (i === seasonChips.length - 1 && id % 5 > 2) ? id : ""}</span>
+              ))}
             </span>
           </nav>
         ) : (

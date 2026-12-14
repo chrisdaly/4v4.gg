@@ -622,6 +622,11 @@ const PlayerProfile = () => {
       solo: toModeStats(pickModeRow(stats, GAME_MODE.ONE_V_ONE)),
       twos: toModeStats(pickModeRow(stats, GAME_MODE.TWO_V_TWO)),
       at: fourVsFourStats.arrangedOnly ? null : toModeStats(bestAt),
+      // Who the rated AT team is, and how many teams the player has queued in
+      atTeam: bestAt ? {
+        mates: (bestAt.playerIds || []).filter((p) => p.battleTag?.toLowerCase() !== battleTag.toLowerCase()),
+        teams: atTeams.length,
+      } : null,
     };
     // No solo standing this season: fall back to last season's, labelled as
     // such. One extra request, only for players without a current solo row.
