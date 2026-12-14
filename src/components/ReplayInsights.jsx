@@ -245,7 +245,7 @@ function Feeding({ data }) {
   );
 }
 
-export default function ReplayInsights({ matchId, mapId, profilePics, playerCountries }) {
+export default function ReplayInsights({ matchId, mapId, profilePics, playerCountries, scoreboard }) {
   const data = getReplayInsights(matchId);
   if (!data) return null;
   return (
@@ -263,7 +263,7 @@ export default function ReplayInsights({ matchId, mapId, profilePics, playerCoun
               <PanelNote>Scroll to play it</PanelNote>
             </PanelHead>
             {/* ?story=llm previews the LLM-written version when the fixture has one */}
-            <ReplayStory data={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("story") === "llm" && data.storyLlm ? { ...data, story: data.storyLlm } : data} mapId={mapId} profilePics={profilePics} playerCountries={playerCountries} />
+            <ReplayStory data={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("story") === "llm" && data.storyLlm ? { ...data, story: data.storyLlm } : data} mapId={mapId} profilePics={profilePics} playerCountries={playerCountries} scoreboard={scoreboard} />
           </Panel>
         )}
         <TechTimeline data={data} />

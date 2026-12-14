@@ -1,3 +1,4 @@
+import Game from "./Game";
 import React, { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import { getMapImageUrl } from "../lib/formatters";
@@ -67,6 +68,35 @@ const BOARD_ROWS = [
   ["final", "At final fight", (v) => (v ? "yes" : "no")],
 ];
 const data_won = (board, t) => board.some((p) => p.team === t && p.won);
+// the page's own scoreboard, shrunk to fit the pinned column; rows the step isn't about are dimmed
+const BOARD_STAT = { heroKills: "heroesKilled", xp: "expGained", goldMined: "goldCollected", upkeepLost: "goldUpkeepLost", kills: "unitsKilled", largestArmy: "largestArmy" };
+function FitScale({ children }) {
+  const outer = React.useRef(null), inner = React.useRef(null);
+  const [k, setK] = React.useState(1), [h, setH] = React.useState(0);
+  React.useLayoutEffect(() => {
+    const fit = () => {
+      if (!outer.current || !inner.current) return;
+      const w = inner.current.scrollWidth || 1;
+      const sc = Math.min(1, outer.current.clientWidth / w);
+      setK(sc); setH(inner.current.scrollHeight * sc);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(outer.current); ro.observe(inner.current);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={outer} style={{ width: "100%", height: h || undefined, overflow: "hidden" }}>
+      <div ref={inner} style={{ width: 860, transform: `scale(${k})`, transformOrigin: "top left" }}>{children}</div>
+    </div>
+  );
+}
+const ScoreDim = styled.div`
+  pointer-events: none;
+  tr.game-stat-row { transition: opacity 0.3s; }
+  tr.game-stat-row${(p) => p.$lit.map((x) => `:not([data-stat="${x}"])`).join("")} { opacity: 0.15; }
+  ${(p) => p.$lit.map((x) => `tr[data-stat="${x}"] td { background: rgba(252, 219, 51, 0.07); }`).join("\n")}
+`;
 function Board({ board, step }) {
   const cols = [1, 2].map((t) => board.filter((p) => p.team === t));
   const lit = new Set(step.rows || []);
@@ -255,7 +285,7 @@ function Race({ race, cut = 240 }) {
   );
 }
 
-export default function ReplayStory({ data, mapId, profilePics = {}, playerCountries = {} }) {
+export default function ReplayStory({ data, mapId, profilePics = {}, playerCountries = {}, scoreboard = null }) {
   const steps = data.story;
   const [active, setActive] = useState(0);
   const refs = useRef([]);
@@ -561,7 +591,13 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
   return (
     <Wrap>
       <Pin>
-        {s.kind === "board" && data.board ? <Board board={data.board} step={s} /> : <>
+        {s.kind === "board" && scoreboard ? (
+          <FitScale>
+            <ScoreDim $lit={(s.rows || []).map((r) => BOARD_STAT[r]).filter(Boolean)}>
+              <Game playerData={scoreboard.playerData} metaData={scoreboard.metaData} profilePics={profilePics} playerCountries={playerCountries} sessionData={scoreboard.sessionData} showStats mapInCenter />
+            </ScoreDim>
+          </FitScale>
+        ) : s.kind === "board" && data.board ? <Board board={data.board} step={s} /> : <>
         <MapFrame style={{ aspectRatio: `${V} / ${vh}` }}>
           <svg viewBox={`0 ${vy} ${V} ${vh}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
             <defs>

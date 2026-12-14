@@ -186,7 +186,7 @@ const Game = ({ playerData: rawPlayerData, metaData, profilePics, playerCountrie
         }
 
         return (
-          <tr key={statName} className="game-stat-row">
+          <tr key={statName} className="game-stat-row" data-stat={statName}>
             {renderTableCells(scoreType, statName, 0, percentiles)}
             <td className="th-center stat-label">
               {keyDisplayNameMapping[statName] || statName}
