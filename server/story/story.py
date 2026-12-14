@@ -13,6 +13,8 @@ from collections import Counter
 M = sys.argv[1]; F = os.environ.get('STORY_OUT') or f'out/insights-{M}.json'
 ins = json.load(open(F)); track = json.load(open(f'out/track-{M}.json'))
 halls = json.load(open(f'out/halls-{M}.json')); dump = json.load(open(f'out/{M}.json')); mk = json.load(open(f'out/mock-{M}.json'))
+_end = max(p['timePlayed'] for p in dump['players']) / 1000
+LEFT_AT = {p['name'].split('#')[0]: p['timePlayed'] / 1000 for p in dump['players'] if _end - p['timePlayed'] / 1000 > 60}  # quit early
 # w3gjs leaves some heroes without an id (seen with AHpa/ANcp/AHcr/AUa2 abilities); skip them rather than guess
 NHERO = {_p['name'].split('#')[0]: sum(1 for h in _p['heroes'] if any(o.get('type') == 'ability' for o in h['order'])) for _p in dump['players']}
 for _p in dump['players']: _p['heroes'] = [h for h in _p['heroes'] if h.get('id')]
@@ -135,6 +137,7 @@ for g in groups:
         if here: present[team[n]].append(n); continue
         back = next((i for i in range(i0 + 1, i1 + 1) if track[n][i] and dist(track[n][i], loc) < 0.28), None)
         w = place(pos(n, i0), n, f['min'] * 60).replace(f"{n}'s ", 'own '); w = 'at home' if w == 'home' else w
+        if LEFT_AT.get(n, 1e9) < f['min'] * 60: w = 'had left the game'
         missing.append({'name': n, 'team': team[n], 'where': w, 'back': mm(back * 30) if back else None})
     where = place(loc, None, f['min'] * 60)
     fights.append({'t0': f['min'] * 60, 't1': g[-1]['min'] * 60 + 60, 'place': where, 'x': f['x'], 'y': f['y'],
@@ -980,7 +983,9 @@ def fight_text(st):
         byt = {}
         for m in late: byt.setdefault(m['back'], []).append(m['name'])
         if late: out += '; ' + '; '.join(f"{join(v)} joined at {k}" for k, v in byt.items())
-        if gone: out += '; ' + join([f"{m['name']} was {m['where'] if m['where'].startswith(('raiding', 'at ', 'in ')) else 'at ' + m['where']}" for m in gone]) + ' and never came'
+        quit_ = [m for m in gone if m['where'] == 'had left the game']; away = [m for m in gone if m not in quit_]
+        if away: out += '; ' + join([f"{m['name']} was {m['where'] if m['where'].startswith(('raiding', 'at ', 'in ')) else 'at ' + m['where']}" for m in away]) + ' and never came'
+        if quit_: out += '; ' + join([m['name'] for m in quit_]) + (' had' if len(quit_) > 1 else ' had') + ' already left the game'
         return out
     n1, n2 = len(pres.get(1, pres.get('1', []))), len(pres.get(2, pres.get('2', [])))
     there = set(pres.get(1, []) + pres.get(2, []))
@@ -1169,6 +1174,18 @@ for st in arc:
     for a in ats:
         txt += f" {join(a['names'])} queued together as an arranged team."
     st['text'] = (st['text'].split(' ' + LANE_TXT)[0] + ' ' + txt.strip()).strip()
+end_t = max(p['timePlayed'] for p in dump['players']) / 1000
+leavers = sorted([(p['name'].split('#')[0], round(p['timePlayed'] / 1000)) for p in dump['players'] if end_t - p['timePlayed'] / 1000 > 60], key=lambda x: x[1])
+ins['leavers'] = [{'name': n, 'team': team[n], 't': t, 'early': round(end_t - t)} for n, t in leavers]
+if leavers:
+    lt = []
+    for t_ in (1, 2):
+        ls = [(n, t) for n, t in leavers if team[n] == t_]
+        if not ls: continue
+        left_n = sum(1 for n in names if team[n] == t_) - len(ls)
+        lt.append(f"{join([f'{n} at {mm(t)}' for n, t in ls])} left {TN[t_]} early" + (f", so {TN[t_]} played the last {gap(round(end_t - ls[-1][1]))} {left_n}v{sum(1 for n in names if team[n] != t_) - sum(1 for n, _ in leavers if team[n] != t_)}" if left_n else ''))
+    lv_step = {'kind': 'leave', 'title': 'Leavers', 't0': leavers[0][1], 't1': round(end_t), 'text': '. '.join(lt) + '.'}
+    arc.insert(next((i for i, a_ in enumerate(arc) if a_['kind'] == 'board' or a_['t0'] > lv_step['t0']), len(arc)), lv_step)
 edges = {b['title']: b.get('edge', 0) for b in B}
 why_s = []
 if edges.get('Heroes') == W: why_s.append(f"{wn} killed {hk[W]} heroes to {hk[Lz]}")
@@ -1180,7 +1197,10 @@ against = ([f"{TN[Lz]} killing more heroes"] if edges.get('Heroes') == Lz else [
 short = f"In short: {wn} won. " + ((join(why_s) + (f", {arm_s}" if arm_s else '') + '.') if why_s else
                                     (f"{wn} won despite {join(against)}." if against else "No single stat on the board explains it."))
 if against and why_s: short += f" That was despite {join(against)}." 
-if allmiss and edges.get('The final fight') == W: short += f" {join(allmiss)} {verb(allmiss)} missing from the final fight, so it was {len(lastf['roster']['present'][W])}v{len(lastf['roster']['present'][Lz])}."
+am_ = [n for n in allmiss if n not in LEFT_AT]
+if allmiss and edges.get('The final fight') == W: short += (f" {join(am_)} {verb(am_)} missing from the final fight" if am_ else " The final fight") + (", and " + join([n for n in allmiss if n in LEFT_AT]) + " had already left" if len(am_) < len(allmiss) and am_ else (" came after " + join([n for n in allmiss if n in LEFT_AT]) + " had left" if not am_ else '')) + f", so it was {len(lastf['roster']['present'][W])}v{len(lastf['roster']['present'][Lz])}."
+ls_lose = [n for n, _ in leavers if team[n] == Lz]
+if ls_lose: short += f" {join(ls_lose)} left before the end." if any(n not in allmiss for n in ls_lose) else ''
 if decided_note and since >= 5: short += f" {wn} led on spending every minute from {since}:00 on."
 arc.insert(0, {'kind': 'summary', 'title': 'In short', 't0': 0, 't1': ins['durationSec'], 'text': short.replace('In short: ', '')})
 ins['mapName'] = json.load(open(f'out/match-{M}.json'))['match'].get('mapName')
