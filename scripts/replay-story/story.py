@@ -853,7 +853,21 @@ if hst:
         for h_, c in hc.items():
             if c >= 2:
                 who_ = [r['name'] for r in hst['heroRows'] if r['team'] == t and r['heroes'] and r['heroes'][0]['hero'] == h_]
-                bits.append(f"{join(who_)} both opened {h_}" + (f", and two {h_} auras don't stack" if h_ in AURA_HERO else ''))
+                # same hero is only a clash if they built it the same way; a different first skill means a different job
+                ABIL = json.load(open('out/abil.json'))
+                first_sk = {}
+                for x in who_:
+                    pp = next(p_ for p_ in dump['players'] if p_['name'].split('#')[0] == x)
+                    ab = [o['value'] for o in pp['heroes'][0]['order'] if o.get('type') == 'ability']
+                    first_sk[x] = ABIL.get(ab[0], ab[0]).split(':')[-1] if ab else '?'
+                JOB = {'Mirror Image': 'creeping', 'Wind Walk': 'harass', 'Critical Strike': 'damage'}
+                same_lane = len({lane.get(x) for x in who_}) == 1
+                if len(set(first_sk.values())) > 1:
+                    bits.append(f"{join(who_)} both opened {h_} but built it differently ("
+                                + ', '.join(f"{x} {first_sk[x]}" + (f" for {JOB[first_sk[x]]}" if first_sk[x] in JOB else '') for x in who_) + ")")
+                else:
+                    bits.append(f"{join(who_)} both opened {h_} with {first_sk[who_[0]]}" + (" in the same lane" if same_lane else '')
+                                + (f"; two {h_} auras don't stack" if h_ in AURA_HERO else '') + ", so they doubled up rather than covering for each other")
         sent = sum(tr['gold'] + tr['lumber'] for p_ in dump['players'] if team.get(p_['name'].split('#')[0]) == t for tr in p_['transfers'])
         if sent >= 500: bits.append(f"they sent each other {sent / 1000:.1f}k gold and wood")
         if bits: tw_lines.append(f"{TN[t]}: " + '; '.join(bits) + '.')
