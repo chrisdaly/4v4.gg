@@ -1246,6 +1246,18 @@ if allmiss and edges.get('The final fight') == W: short += (f" {join(am_)} {verb
 ls_lose = [n for n, _ in leavers if team[n] == Lz]
 if ls_lose: short += f" {join(ls_lose)} left before the end." if any(n not in allmiss for n in ls_lose) else ''
 if decided_note and since >= 5: short += f" {wn} led on spending every minute from {since}:00 on."
+# MVP: the site's own rule (src/lib/matchNotes.js computeMvp: rank-sum over five stats, first player wins ties),
+# so the badge on the scoreboard and the story agree; the reason is the stats they led and the fights they were in.
+MVPK = [('heroKills', 'hero kills', lambda v: str(v)), ('xp', 'hero XP', lambda v: f"{v:,}"), ('goldMined', 'gold mined', lambda v: f"{v:,}"),
+        ('kills', 'units killed', lambda v: str(v)), ('largestArmy', 'largest army', lambda v: str(v))]
+ranksum = lambda p: sum(sum(1 for o in mk['players'] if o[k] <= p[k]) for k, _, _ in MVPK)
+mvp = max(mk['players'], key=ranksum)
+led = [f"most {lab} ({f(mvp[k])})" for k, lab, f in MVPK if mvp[k] == max(o[k] for o in mk['players']) and mvp[k] > 0]
+bigf = [a_ for a_ in arc if a_['kind'] == 'fight' and not a_.get('sub')]
+inf = sum(1 for a_ in bigf if mvp['name'] in a_['roster']['present'].get(team[mvp['name']], []) + [m['name'] for m in a_['roster']['missing'] if m.get('back')])
+why_mvp = led[:2] + ([f"at {inf} of {len(bigf)} big fights"] if bigf else []) + ([f"the team's lamer"] if mvp['name'] in lead_raider.values() else [])
+short += f" MVP: {mvp['name']} ({TN[team[mvp['name']]]}): {join(why_mvp)}." if why_mvp else f" MVP: {mvp['name']}."
+ins['mvp'] = {'name': mvp['name'], 'team': team[mvp['name']], 'why': why_mvp}
 arc.insert(0, {'kind': 'summary', 'title': 'In short', 't0': 0, 't1': ins['durationSec'], 'text': short.replace('In short: ', '')})
 _m = json.load(open(f'out/match-{M}.json'))['match']
 ins['mapName'] = _m.get('mapName'); ins['startTime'] = _m.get('startTime'); ins['endTime'] = _m.get('endTime')
