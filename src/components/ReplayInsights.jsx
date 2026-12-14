@@ -255,7 +255,7 @@ export default function ReplayInsights({ matchId, mapId, profilePics, playerCoun
         <Sub>Built from the W3C replay. Replays record orders, so a cancelled build still counts.</Sub>
       </Head>
       <Grid>
-        <KeyMoments data={data} />
+        {!data.story && <KeyMoments data={data} />}
         {data.story && (
           <Panel>
             <PanelHead>

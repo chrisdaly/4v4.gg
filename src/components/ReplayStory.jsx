@@ -95,6 +95,8 @@ function BoardBars({ board, rows }) {
 const BarsBox = styled.div`
   display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-3);
   .hd { font: var(--text-xxs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--grey-light); margin-bottom: 6px; }
+  .split { position: relative; }
+  .split::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 2px dashed rgba(255, 255, 255, 0.7); }
   .split { display: flex; height: 30px; border-radius: 2px; overflow: hidden; margin-bottom: 8px; }
   .split span { display: flex; align-items: center; padding: 0 6px; font: 700 var(--text-xxs) var(--font-mono); color: #0b0a08; white-space: nowrap; overflow: hidden; }
   .split span:last-child { justify-content: flex-end; }
@@ -106,9 +108,8 @@ const BarsBox = styled.div`
 `;
 // what laming cost each side: each bar is the damage a team took (lower is better), towers are spend
 function LameBars({ lame }) {
-  const fmtT = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   const rows = [
-    ["chase", "Hero time chasing raiders", fmtT],
+    ["chase", "Lamer's stops where enemy heroes came", (v) => v],
     ["workers", "Workers re-made after raids", (v) => v],
     ["rebuilt", "Expansions rebuilt", (v) => v],
     ["towers", "Gold spent on towers", (v) => `${(v / 1000).toFixed(1)}k`],
@@ -120,7 +121,7 @@ function LameBars({ lame }) {
         const share = a / ((a + b) || 1);
         return (
           <div key={k} className="blk">
-            <div className="hd">{label}{k !== "towers" ? " (suffered)" : ""}</div>
+            <div className="hd">{label}{k !== "towers" ? " (against each team)" : ""}</div>
             <div className="split">
               {a > 0 && <span style={{ width: `${share * 100}%`, background: TEAM_HEX[1], minWidth: 34 }}>{fmt(a)}</span>}
               {b > 0 && <span style={{ width: `${(1 - share) * 100}%`, background: TEAM_HEX[2], minWidth: 34 }}>{fmt(b)}</span>}
@@ -131,6 +132,41 @@ function LameBars({ lame }) {
     </BarsBox>
   );
 }
+// the Key moments chart folded into the story: spend lead per minute, fights shaded, this step's time lit
+function LeadStrip({ data, st }) {
+  const W = 600, H = 84, L = 8, R = 8, zero = 42;
+  const dur = data.durationSec / 60;
+  const X = (m) => L + (m / dur) * (W - L - R);
+  const maxAbs = Math.max(...data.lead.map(Math.abs), 1000);
+  const Y = (v) => zero - (v / maxAbs) * 34;
+  const pts = data.lead.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`);
+  const line = `M${pts.join(" L")}`;
+  const area = `${line} L${X(data.lead.length - 1).toFixed(1)},${zero} L${L},${zero} Z`;
+  const whole = st.kind === "board" || st.kind === "spawns";
+  const a = whole ? 0 : (st.span ? st.span[0] : st.t0) / 60, b = whole ? dur : Math.max((st.span ? st.span[1] : st.t1) / 60, a + 0.4);
+  return (
+    <LeadBox>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Spend lead per minute">
+        <defs>
+          <clipPath id="ls-up"><rect x="0" y="0" width={W} height={zero} /></clipPath>
+          <clipPath id="ls-dn"><rect x="0" y={zero} width={W} height={H} /></clipPath>
+        </defs>
+        {data.fights.map((f) => <rect key={f.min} x={X(f.min - 1)} y="6" width={X(f.min) - X(f.min - 1)} height={H - 12} fill="#fcdb33" fillOpacity="0.07" />)}
+        <path d={area} fill={TEAM_HEX[1]} fillOpacity="0.35" clipPath="url(#ls-up)" />
+        <path d={area} fill={TEAM_HEX[2]} fillOpacity="0.35" clipPath="url(#ls-dn)" />
+        <line x1={L} x2={W - R} y1={zero} y2={zero} stroke="#fff" strokeOpacity="0.2" />
+        <path d={line} fill="none" stroke="#fff" strokeOpacity="0.8" strokeWidth="1.5" />
+        <rect x={X(a)} y="2" width={Math.max(3, X(b) - X(a))} height={H - 4} fill="#fcdb33" fillOpacity="0.16" stroke="#fcdb33" strokeOpacity="0.7" />
+        <text x={L + 2} y="13" fill={TEAM_HEX[1]} fontSize="11" fontFamily="var(--font-mono)">BLUE AHEAD</text>
+        <text x={L + 2} y={H - 4} fill={TEAM_HEX[2]} fontSize="11" fontFamily="var(--font-mono)">RED AHEAD</text>
+        <text x={W - R} y="13" textAnchor="end" fill="#999" fontSize="11" fontFamily="var(--font-mono)">gold + wood spent lead, per minute</text>
+      </svg>
+    </LeadBox>
+  );
+}
+const LeadBox = styled.div`
+  margin-top: var(--space-2);
+`;
 const data_won = (board, t) => board.some((p) => p.team === t && p.won);
 // the page's own scoreboard, shrunk to fit the pinned column; rows the step isn't about are dimmed
 const BOARD_STAT = { heroKills: "heroesKilled", xp: "expGained", goldMined: "goldCollected", upkeepLost: "goldUpkeepLost", kills: "unitsKilled", largestArmy: "largestArmy" };
@@ -726,6 +762,7 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
           {s.kind === "towers" && <span>◆ tower, ◇ Undead ziggurat outside the main, ring = in the main</span>}
         </Legend>
         </>}
+        {data.lead && <LeadStrip data={data} st={s} />}
       </Pin>
       <Steps>
         {steps.map((st, i) => (

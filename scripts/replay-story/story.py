@@ -741,7 +741,7 @@ for r in [r for r in rows if r['name'] in lead_raider.values()]:
     stops.sort()
     # camping: enemy heroes pulled into the raider's path, and what it did to their creeping
     held = Counter(o for r_ in route for o in r_['met'] for _ in range((r_['t1'] - r_['t']) // 30))
-    cost['chase'] = sum(held.values()) * 30
+    cost['chase'] = sum(1 for r_ in route if r_['met']); cost['stops'] = len(route)
     if held:
         o, k = held.most_common(1)[0]
         signs.insert(0, f"{join([f'{x} ({mm(c * 30)})' for x, c in held.most_common()])} spent time chasing {n} instead of creeping")
@@ -1011,20 +1011,28 @@ if raid_cost:
     for rn, c in raid_cost.items():
         v = 3 - team[rn]
         bits = ([f"{nn(c['workers'], 'worker')} re-made"] if c['workers'] else []) + ([f"{join(c['rebuilt'])} rebuilt"] if c['rebuilt'] else []) \
-            + ([f"{mm(c['chase'])} of {TN[v]} hero time spent chasing instead of creeping"] if c['chase'] else [])
-        parts.append(f"{rn}'s raids cost {TN[v]}: " + (join(bits) if bits else 'nothing the replay can show') + '.')
+            + ([f"{TN[v]} heroes came after him at {c['chase']} of his {c['stops']} stops instead of creeping"] if c['chase'] else [])
+        parts.append(f"{rn}'s laming cost {TN[v]}: " + (join(bits) if bits else 'nothing the replay can show') + '.')
     hiT = 1 if tow[1] > tow[2] else 2
     parts.append(f"Towers: {TN[1]} spent {k_(tow[1])}, {TN[2]} {k_(tow[2])}" + (f", {k_(tow[hiT] - tow[3 - hiT])} more gold {TN[hiT]} didn't put into army." if abs(tow[1] - tow[2]) >= 1000 else '.'))
-    hurt = {t: lame[t]['chase'] / 60 + lame[t]['workers'] + 3 * len(lame[t]['rebuilt']) for t in (1, 2)}  # rough: minutes, workers, bases
+    hurt = {t: lame[t]['chase'] + lame[t]['workers'] + 3 * len(lame[t]['rebuilt']) for t in (1, 2)}  # stops answered, workers, bases  # rough: minutes, workers, bases
     B.append({'title': 'Laming', 'edge': EDGE(hurt[2], hurt[1], 0.3) if max(hurt.values()) >= 3 else 0, 'rows': [], 'focus': list(raid_cost), 'text': ' '.join(parts),
               'lame': {'chase': [lame[1]['chase'], lame[2]['chase']], 'workers': [lame[1]['workers'], lame[2]['workers']],
                        'rebuilt': [len(lame[1]['rebuilt']), len(lame[2]['rebuilt'])], 'towers': [tow[1], tow[2]]}})
 allmiss = [m['name'] for m in lastf['roster']['missing']]
+# was it over before the final fight? the spend lead stayed with the winner from some minute on
+Ld = ins['lead']; sgn = 1 if W == 1 else -1
+since = next((i for i in range(len(Ld)) if all(v * sgn > 0 for v in Ld[i:])), None)
+decided_note = ''
+if since is not None and lastf['t0'] / 60 - since >= 8:
+    pk = max(range(len(Ld)), key=lambda i: Ld[i] * sgn)
+    decided_note = (f" It was probably decided well before this: {wn} had led on gold and wood spent every minute since {since}:00,"
+                    f" by up to {abs(Ld[pk]):,} at {pk}:00.")
 if allmiss:
     pw, pl = len(lastf['roster']['present'][W]), len(lastf['roster']['present'][Lz])
     B.append({'title': 'The final fight', 'edge': W if pw > pl else Lz if pl > pw else 0, 'rows': ['final'], 'focus': allmiss,
               'text': f"{join(allmiss)} {verb(allmiss)} elsewhere when it started, so it began {wn} {pw} v {ln} {pl}."
-                      + (f" {wn} won it outnumbered." if pl > pw else '')})
+                      + (f" {wn} won it outnumbered." if pl > pw else '') + decided_note})
 for k_i, b in enumerate(B):
     ed = b.get('edge', 0)
     lose_ph = f"{ln} had more players there" if b['title'] == 'The final fight' else f"{ln} came out ahead"
