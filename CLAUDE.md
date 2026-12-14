@@ -6,6 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 4v4.gg is a React-based real-time spectator and analytics web application for Warcraft III 4v4 competitive matches. It consumes data from the W3Champions API to display live ongoing matches, finished game statistics, player MMR trends, and ladder rankings.
 
+## Feature tracking
+
+Features are tracked in the Notion database **4v4.gg Backlog** (https://app.notion.com/p/436127f7d7d681a9b6f6f1f881a2d21c, data source `collection://436127f7-d7d6-815c-b3d0-000bc0a9c6a9`): one row per feature with Status (Idea / Next / In progress / Shipped / Dropped), Area, a "Needs relay deploy" checkbox, PR and plan links. Add a row when you start a feature, set the PR when you open one, and set Shipped once it is live (for relay changes: once the relay is deployed, not when merged). Plan detail stays in plan pages under the 4v4.gg Notion project page.
+
 ## Development Commands
 
 ```bash
