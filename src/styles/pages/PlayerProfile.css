@@ -2103,6 +2103,12 @@ a.pb-country:hover {
   opacity: 0.4;
 }
 /* The current season's games all came before the break: outlined, not lit */
+/* Seasons not played: a faint tick on the baseline, so the active ones carry the shape */
+.pv-bars > span[data-empty="true"]:not([data-current]) {
+  background: var(--grey-dark);
+  opacity: 0.4;
+}
+/* The current season's games all came before the break: outlined, not lit */
 .pv-bars > span[data-current="away"] {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--gold);
