@@ -11,7 +11,7 @@ import { execFile } from 'child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { getQueuedReplayStories, getReplayStory, requeueRunningStories, setReplayStoryStatus } from './db.js';
+import { getLoungeAround, getQueuedReplayStories, getReplayStory, requeueRunningStories, setReplayStoryStatus } from './db.js';
 import { recordReplayDownload } from './replayImporter.js';
 
 const W3C_API = 'https://website-backend.w3champions.com/api';
@@ -70,6 +70,33 @@ function runPipeline(matchId, replay) {
   });
 }
 
+// What the match's players said in the lounge in the 20 minutes before and after the game. "Before" can be
+// about their previous game; the page says only when it was said. Commands (!...) and links are left out.
+const LOUNGE_MIN = 20;
+function withLounge(storyText) {
+  try {
+    const ins = JSON.parse(storyText);
+    const tags = (ins.players || []).map((p) => p.tag).filter(Boolean);
+    const start = Date.parse(ins.startTime), end = Date.parse(ins.endTime);
+    if (!tags.length || !start || !end) return storyText;
+    const pick = (a, b) => getLoungeAround(tags, new Date(a).toISOString(), new Date(b).toISOString())
+      .filter((m) => !/^[!/]/.test(m.message) && !/https?:\/\//.test(m.message) && m.message.trim().length > 1)
+      .map((m) => ({ tag: m.battle_tag, name: m.user_name, team: (ins.players.find((p) => p.tag === m.battle_tag) || {}).team, text: m.message.slice(0, 200), t: m.sent_at }));
+    const before = pick(start - LOUNGE_MIN * 60000, start).slice(-8);
+    const after = pick(end, end + LOUNGE_MIN * 60000).slice(0, 10);
+    const steps = ins.story || [];
+    if (before.length) {
+      const at = Math.max(0, steps.findIndex((s) => s.kind === 'spawns')) + 1;
+      steps.splice(at, 0, { kind: 'lounge', title: 'In the lounge before', t0: 0, t1: 0, text: 'What the players said in the W3C 4v4 lounge in the 20 minutes before the game (it can be about their previous game).', lines: before });
+    }
+    if (after.length) steps.push({ kind: 'lounge', title: 'In the lounge after', t0: ins.durationSec, t1: ins.durationSec, text: 'What they said in the lounge after the game ended.', lines: after });
+    ins.lounge = { before: before.length, after: after.length };
+    return JSON.stringify(ins);
+  } catch {
+    return storyText;
+  }
+}
+
 // Remove this match's replay and intermediate files; the story itself lives in the database.
 function cleanup(matchId) {
   for (const dir of [PENDING, join(WORK, 'replays'), join(WORK, 'out')]) {
@@ -100,7 +127,7 @@ async function drain() {
         if (dl !== 'ok') { setReplayStoryStatus(id, dl === 'no_replay' ? 'no_replay' : 'failed', { error: dl }); cleanup(id); continue; }
       }
       const r = await runPipeline(id, replay);
-      if (r.code === 0) setReplayStoryStatus(id, 'ready', { story: r.story });
+      if (r.code === 0) setReplayStoryStatus(id, 'ready', { story: withLounge(r.story) });
       else if (r.code === 3) setReplayStoryStatus(id, 'unsupported', { error: 'no map data for this map' });
       else setReplayStoryStatus(id, 'failed', { error: r.error });
       cleanup(id);

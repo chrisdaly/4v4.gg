@@ -1,4 +1,5 @@
 import Game from "./Game";
+import ChatMessage from "./chat/ChatMessage";
 import React, { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import { getMapImageUrl } from "../lib/formatters";
@@ -152,7 +153,7 @@ function LeadStrip({ data, st }) {
     { key: "s", label: "Income", sub: "gold + wood", icon: "btnchestofgold", vals: data.lead || [], fmt: (v) => `${v > 0 ? "+" : ""}${(v / 1000).toFixed(1)}k` },
   ].filter((r) => r.vals.length);
   const H = rows.length * (rowH + gap) + axis;
-  const whole = ["board", "spawns", "summary"].includes(st.kind);
+  const whole = ["board", "spawns", "summary", "lounge"].includes(st.kind);
   const a = (st.span ? st.span[0] : st.t0) / 60, b = Math.max((st.span ? st.span[1] : st.t1) / 60, a + 0.4);
   return (
     <LeadBox>
@@ -202,6 +203,19 @@ const LeadBox = styled.div`
   margin-top: var(--space-2);
   .lg { display: block; font: var(--text-xxxs) var(--font-mono); color: var(--grey-light); margin-top: 2px; }
   @media (max-width: 900px) { .lg { display: none; } svg { max-height: 16vh; } }
+`;
+// lounge chat around the game, in the site's own transcript rows; consecutive lines from one player grouped
+function Lounge({ lines }) {
+  const groups = [];
+  lines.forEach((l, i) => {
+    const g = groups[groups.length - 1];
+    if (g && g.author.battleTag === l.tag) g.lines.push({ id: `${i}`, text: l.text, sentAt: l.t });
+    else groups.push({ id: `${i}`, author: { battleTag: l.tag, userName: l.name }, lines: [{ id: `${i}`, text: l.text, sentAt: l.t }] });
+  });
+  return <LoungeBox>{groups.map((g) => <ChatMessage key={g.id} variant="transcript" group={g} />)}</LoungeBox>;
+}
+const LoungeBox = styled.div`
+  display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3);
 `;
 const data_won = (board, t) => board.some((p) => p.team === t && p.won);
 // the page's own scoreboard, shrunk to fit the pinned column; rows the step isn't about are dimmed
@@ -808,10 +822,11 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
       <Steps>
         {steps.map((st, i) => (
           <Step key={i} data-i={i} ref={(el) => { refs.current[i] = el; }} $on={i === active} $kind={st.kind}>
-            <StepTime>{st.kind === "board" || st.kind === "summary" ? "" : st.span ? `${mmss(st.span[0])} - ${mmss(st.span[1])}` : st.kind === "openings" ? "0:00 - 7:00" : st.kind === "shopping" ? "whole game" : st.kind === "spawns" ? "0:00" : st.kind === "why" ? `end ${mmss(st.t0)}` : `${mmss(st.t0)} - ${mmss(st.t1)}`}</StepTime>
+            <StepTime>{st.kind === "board" || st.kind === "summary" ? "" : st.kind === "lounge" ? (st.t0 ? "after the game" : "before the game") : st.span ? `${mmss(st.span[0])} - ${mmss(st.span[1])}` : st.kind === "openings" ? "0:00 - 7:00" : st.kind === "shopping" ? "whole game" : st.kind === "spawns" ? "0:00" : st.kind === "why" ? `end ${mmss(st.t0)}` : `${mmss(st.t0)} - ${mmss(st.t1)}`}</StepTime>
             <StepTitle>{st.title}</StepTitle>
             <StepText>{st.text}</StepText>
             {st.kind === "board" && data.board && <BoardBars board={data.board} rows={st.rows || []} />}
+            {st.kind === "lounge" && <Lounge lines={st.lines || []} />}
             {st.kind === "board" && st.lame && <LameBars lame={st.lame} />}
             {st.kind === "openings" && st.openings?.some((r) => r.items?.length || r.shop) && (
               <Bought>

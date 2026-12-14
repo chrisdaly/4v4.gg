@@ -3444,3 +3444,15 @@ export function getQueuedReplayStories(limit = 20) {
 export function requeueRunningStories() {
   return db.prepare(`UPDATE replay_stories SET status = 'queued' WHERE status = 'running'`).run().changes;
 }
+
+// Lounge chat from a match's players in a time window, oldest first. Uses the sent_at index (ISO strings
+// compare in time order), then filters by battle tag, so it stays cheap on the large messages table.
+export function getLoungeAround(battleTags, sinceIso, untilIso, limit = 80) {
+  if (!battleTags.length) return [];
+  const placeholders = battleTags.map(() => '?').join(',');
+  return db.prepare(`
+    SELECT battle_tag, user_name, message, sent_at FROM messages
+    WHERE sent_at >= ? AND sent_at <= ? AND deleted = 0 AND battle_tag IN (${placeholders})
+    ORDER BY sent_at ASC LIMIT ?
+  `).all(sinceIso, untilIso, ...battleTags, limit);
+}

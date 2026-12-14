@@ -1203,7 +1203,8 @@ ls_lose = [n for n, _ in leavers if team[n] == Lz]
 if ls_lose: short += f" {join(ls_lose)} left before the end." if any(n not in allmiss for n in ls_lose) else ''
 if decided_note and since >= 5: short += f" {wn} led on spending every minute from {since}:00 on."
 arc.insert(0, {'kind': 'summary', 'title': 'In short', 't0': 0, 't1': ins['durationSec'], 'text': short.replace('In short: ', '')})
-ins['mapName'] = json.load(open(f'out/match-{M}.json'))['match'].get('mapName')
+_m = json.load(open(f'out/match-{M}.json'))['match']
+ins['mapName'] = _m.get('mapName'); ins['startTime'] = _m.get('startTime'); ins['endTime'] = _m.get('endTime')
 # gold mines from the map file: some minimap images are bare terrain, so the page draws them
 ins['mines'] = [[round(x, 3), round(y, 3)] for x, y in MINES]
 # strength we can measure exactly: team hero levels (sum of every hero's level), Blue minus Red, per minute
