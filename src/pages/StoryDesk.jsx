@@ -101,7 +101,7 @@ function Compose({ candidate, slot, draft, onChange, adminKey, weekStart, weekEn
         sp.set("after", `${weekStart}T00:00:00`);
         sp.set("before", `${weekEnd}T23:59:59`);
       }
-      const res = await fetch(`${RELAY_URL}/api/chat/search?${sp}`);
+      const res = await fetch(`${RELAY_URL}/api/chat/search?${sp}`, { headers: { "X-API-Key": adminKey } });
       const data = res.ok ? await res.json() : { results: [], total: 0 };
       const rows = (data.results || []).map((m) => ({
         at: m.received_at, name: m.user_name, tag: m.battle_tag, text: m.message,
@@ -331,7 +331,7 @@ function QuoteOfWeek({ quotes, chosen, onChoose, weekStart, weekEnd, adminKey })
         q: query.trim(), limit: "30", since: "all",
         after: `${weekStart}T00:00:00`, before: `${weekEnd}T23:59:59`,
       });
-      const res = await fetch(`${RELAY_URL}/api/chat/search?${sp}`);
+      const res = await fetch(`${RELAY_URL}/api/chat/search?${sp}`, { headers: { "X-API-Key": adminKey } });
       const data = res.ok ? await res.json() : { results: [] };
       setFound((data.results || []).map((m) => ({
         id: `s:${m.id}`, at: m.received_at, name: m.user_name, tag: m.battle_tag, text: m.message,

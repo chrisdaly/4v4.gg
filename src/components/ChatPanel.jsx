@@ -8,6 +8,7 @@ import { formatTimeAgo } from "../lib/formatters";
 import { linkifyMessage } from "../lib/chatExtras";
 import PlayerHoverCard from "./PlayerHoverCard";
 import ChatMessage from "./chat/ChatMessage";
+import ChatArchiveSearch from "./chat/ChatArchiveSearch";
 import UnfurlCard from "./chat/UnfurlCard";
 import { findWatchedMentions, splitByMentions, nameIndex } from "../lib/chat/mentions";
 import { detectUnfurl } from "../lib/chat/unfurl";
@@ -146,27 +147,6 @@ const SearchBox = styled.div`
 
 
 
-
-const FoundCount = styled.span`
-  font-family: var(--font-mono);
-  font-size: var(--text-xxs);
-  color: var(--grey-light);
-  white-space: nowrap;
-`;
-
-/* "N found · whole archive ↗": the field only filters what is loaded, so
-   when it comes up short the whole archive is one click away (/search) */
-const ArchiveLink = styled(Link)`
-  font-family: var(--font-mono);
-  font-size: var(--text-xxs);
-  color: var(--gold);
-  text-decoration: none;
-  white-space: nowrap;
-
-  &:hover {
-    text-decoration: underline;
-  }
-`;
 
 
 
@@ -666,14 +646,6 @@ const NewDividerLabel = styled.span`
   color: var(--red);
 `;
 
-const NoMatch = styled.div`
-  padding: var(--space-6) var(--space-4);
-  text-align: center;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--grey-light);
-`;
-
 // /chat?...&hl=<words>: the search that led here, marked in the lines
 function readHighlightUrl() {
   try {
@@ -707,7 +679,7 @@ function markTerm(node, term) {
   return node;
 }
 
-// /chat?q= (the old /search redirect, shared links) seeds the filter field
+// /chat?q= (the /search redirect, shared links) seeds the search field
 function readQueryUrl() {
   try {
     const sp = new URLSearchParams(window.location.search);
@@ -891,9 +863,11 @@ const FeedRow = React.memo(function FeedRow({ row, showNewMarker, ctx }) {
  * The /chat message stream (Chat v3). Only messages: games live in the
  * game activity panel, so nothing interrupts the reading. Its header holds
  * the 4v4.GG home link with the relay dot and an always-visible search
- * field that filters the loaded stream by author name or text ("N found",
- * a link to the whole archive, clear ×); system lines hide while a query
- * is set. The Stats toggle lives in the map panel header and comes in as a
+ * field that searches the chat archive (ChatArchiveSearch: text, author
+ * name or battleTag; the last 24h for everyone, wider windows in admin
+ * mode). The results take the body's place while a query is set, the
+ * stream stays mounted underneath, and following a hit clears the query and
+ * jumps the stream to that line. The Stats toggle lives in the map panel header and comes in as a
  * controlled prop.
  *
  * At and below 768px the header is gone (the page's top bar has the logo
@@ -959,8 +933,8 @@ export default function ChatPanel({
   const visible = useDocumentVisible();
   const hiddenUnread = useUnreadCount(messages, visible);
   // Expanded game rows, per event id (not persisted)
-  // The filter query; seeded from /chat?q= so the old /search links land
-  // on a filtered stream
+  // The search query; seeded from /chat?q= so old /search links land on
+  // the same search
   const [query, setQuery] = useState(readQueryUrl);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [newMarkerTime, setNewMarkerTime] = useState(null);
@@ -1045,6 +1019,8 @@ export default function ChatPanel({
     if (!permalinkId || messages.length === 0 || permalinkDoneRef.current === permalinkId) return;
     permalinkDoneRef.current = permalinkId;
     setLinkedId(permalinkId);
+    // a search hit followed from this panel carries its words in &hl=
+    setHlTerm(readHighlightUrl());
     const at = permalinkAt ? new Date(`${String(permalinkAt).replace(" ", "T")}${/Z|[+-]\d\d:?\d\d$/.test(permalinkAt) ? "" : "Z"}`) : null;
     const canReload = Boolean(loadWindow) && at && !Number.isNaN(at.getTime());
     if (messages.some((m) => m.id === permalinkId) || !canReload) {
@@ -1319,16 +1295,16 @@ export default function ChatPanel({
   // Re-indexed on every message, almost always to the same (usually empty)
   // map; the rows memoize on it, so give it its identity back
   const botResponseMap = useStable(botResponseMapRaw, sameMapKeys);
-  const { rows, newMarkerKey, foundCount } = useStreamRows({
+  const { rows, newMarkerKey } = useStreamRows({
     messages,
     windowId,
-    filterActive,
-    filterQ,
+    // a query searches the archive (ChatArchiveSearch) instead of
+    // filtering the loaded stream, which stays whole underneath
+    filterActive: false,
+    filterQ: "",
     newMarkerTime,
     holdKey: heldKey,
   });
-  // The same words, against the whole archive instead of the loaded stream
-  const archiveHref = `/search?q=${encodeURIComponent(query.trim())}&since=all`;
 
   // The row the "new" marker sits on, while it is above the viewport: the
   // reader always lands at the bottom of a live stream, so the spot they
@@ -1513,7 +1489,6 @@ export default function ChatPanel({
 
   const showPill = !atBottom && (unseen > 0 || isMobile);
   const pillLabel = unseen > 0 ? `${unseen > 99 ? "99+" : unseen} new` : "Latest";
-  const noMatch = filterActive && messages.length > 0 && foundCount === 0;
 
   return (
     <OuterFrame data-chat-panel>
@@ -1527,7 +1502,7 @@ export default function ChatPanel({
               <HeaderLink key={l.to} to={l.to}>{l.label}</HeaderLink>
             ))}
           </HeaderNav>
-          <SearchBox role="search" aria-label="Filter messages" data-search-active={filterActive}>
+          <SearchBox role="search" aria-label="Search chat" data-search-active={filterActive}>
             <PlayerSearch
               $fullWidth
               placeholder="Search messages or players"
@@ -1536,18 +1511,10 @@ export default function ChatPanel({
               onChange={(e) => setQuery(e.target.value)}
               onClear={clearQuery}
             />
-            {filterActive && (
-              <>
-                <FoundCount data-found-count aria-live="polite">{foundCount} found</FoundCount>
-                <ArchiveLink to={archiveHref} data-archive-link title="Search every message the relay has kept">
-                  whole archive &#8599;
-                </ArchiveLink>
-              </>
-            )}
           </SearchBox>
         </Header>
         {searchOpen && (
-          <MobileSearchRow role="search" aria-label="Filter messages" data-mobile-search>
+          <MobileSearchRow role="search" aria-label="Search chat" data-mobile-search>
             <PlayerSearch
               $fullWidth
               placeholder="Search messages or players"
@@ -1557,18 +1524,10 @@ export default function ChatPanel({
               onClear={clearQuery}
               autoFocus
             />
-            {filterActive && (
-              <>
-                <FoundCount data-found-count>{foundCount} found</FoundCount>
-                <ArchiveLink to={archiveHref} data-archive-link>whole archive &#8599;</ArchiveLink>
-              </>
-            )}
           </MobileSearchRow>
         )}
         <Body>
-          {noMatch ? (
-            <NoMatch data-no-match>No messages match</NoMatch>
-          ) : messages.length === 0 ? (
+          {messages.length === 0 ? (
             status !== "connected" ? (
               <MessageList>
                 {[...Array(6)].map((_, i) => (
@@ -1589,7 +1548,9 @@ export default function ChatPanel({
               <EmptyState>No messages yet</EmptyState>
             )
           ) : (
-            <ScrollContainer>
+            // hidden, not unmounted, while a search is up: the stream keeps
+            // its scroll position and the reader lands back where they were
+            <ScrollContainer style={filterActive ? { visibility: "hidden" } : undefined} aria-hidden={filterActive || undefined}>
               <ChatScroller ref={scrollerRef} data-chat-scroller>
                 <ListHeader
                   showLoadOlder={showLoadOlder}
@@ -1688,6 +1649,9 @@ export default function ChatPanel({
                 </LatestPill>
               )}
             </ScrollContainer>
+          )}
+          {filterActive && (
+            <ChatArchiveSearch query={query} isAdmin={isAdmin} adminKey={apiKey} onNavigate={clearQuery} />
           )}
         </Body>
       </Wrapper>

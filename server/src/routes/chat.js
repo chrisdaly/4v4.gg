@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { getMessages, getStats, getEvents, getEventsSummary, queryMessages, countMessages } from '../db.js';
+import { getMessages, getStats, getEvents, getEventsSummary, queryMessages, countMessages, locateMessage } from '../db.js';
 import { addClient } from '../sse.js';
 import { getOnlineUsers, getStatus } from '../signalr.js';
 import { publicLimiter } from '../middleware/rateLimit.js';
+import { isValidApiKey } from '../middleware/auth.js';
 import { generateMatchBlurb } from '../matchBlurb.js';
 
 const router = Router();
@@ -23,6 +24,8 @@ const searchLimiter = rateLimit({
 
 const SEARCH_SINCE_HOURS = { '24h': 24, '7d': 168, '30d': 720, all: null };
 const SEARCH_MAX_LIMIT = 50;
+// Without the admin key, search only reaches back this far
+const PUBLIC_SINCE = '24h';
 
 // ISO date -> received_at cursor (sqlite datetime('now') format, UTC).
 // null when absent, undefined when unparseable.
@@ -33,11 +36,14 @@ function toCursor(value) {
   return d.toISOString().slice(0, 19).replace('T', ' ');
 }
 
-// GET /api/chat/search?q=&player=&since=24h|7d|30d|all&before=&after=&offset=&limit=
-//   q       message text substring (optional when player is given)
+// GET /api/chat/search?q=&player=&fields=&since=24h|7d|30d|all&before=&after=&offset=&limit=
+//   q       text substring (optional when player is given)
+//   fields  'message' (default): q matches the message text only;
+//           'all': q also matches the author's name or battleTag
 //   player  battleTag (exact) or name prefix
-//   since   lookback, default 7d
-//   before/after  ISO bounds on received_at (optional)
+//   since   lookback, default 24h. Anything wider needs the admin key in
+//           X-API-Key; without it the relay answers 403.
+//   before/after  ISO bounds on received_at (optional), always inside `since`
 // -> { query, player, since, windowHours, results, total, offset, limit }
 router.get('/search', searchLimiter, (req, res) => {
   const q = String(req.query.q || '').trim();
@@ -51,10 +57,14 @@ router.get('/search', searchLimiter, (req, res) => {
   if (player && player.length < 2) {
     return res.status(400).json({ error: 'player must be at least 2 characters' });
   }
-  const since = req.query.since === undefined ? '7d' : String(req.query.since);
+  const since = req.query.since === undefined ? PUBLIC_SINCE : String(req.query.since);
   if (!(since in SEARCH_SINCE_HOURS)) {
     return res.status(400).json({ error: 'since must be one of 24h, 7d, 30d, all' });
   }
+  if (since !== PUBLIC_SINCE && !isValidApiKey(req.headers['x-api-key'])) {
+    return res.status(403).json({ error: `Searching beyond ${PUBLIC_SINCE} needs the admin key` });
+  }
+  const fields = req.query.fields === 'all' ? 'all' : 'message';
   const before = toCursor(req.query.before);
   const after = toCursor(req.query.after);
   if (before === undefined || after === undefined) {
@@ -66,7 +76,7 @@ router.get('/search', searchLimiter, (req, res) => {
   const windowHours = SEARCH_SINCE_HOURS[since];
   const filters = {
     q: q || null,
-    fields: 'message',
+    fields,
     player: player || null,
     playerMatch: 'prefix',
     sinceHours: windowHours,
@@ -83,6 +93,22 @@ router.get('/search', searchLimiter, (req, res) => {
     offset,
     limit,
   });
+});
+
+// GET /api/chat/locate?q=&player=
+// Where one known line sits, anywhere in the archive: the newest message by
+// `player` (battleTag exact, or name) whose text contains `q`. Answers
+// { id, received_at } or 404, never the text, so it finds a line the caller
+// already has (the home page's quote of the day) without being a search.
+router.get('/locate', searchLimiter, (req, res) => {
+  const q = String(req.query.q || '').trim();
+  const player = String(req.query.player || '').trim();
+  if (q.length < 2 || player.length < 2) {
+    return res.status(400).json({ error: 'q and player are required' });
+  }
+  const hit = locateMessage(q, player);
+  if (!hit) return res.status(404).json({ error: 'not found' });
+  res.json({ id: hit.id, received_at: hit.received_at });
 });
 
 router.use(publicLimiter);

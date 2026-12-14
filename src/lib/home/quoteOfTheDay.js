@@ -77,11 +77,12 @@ export async function findQuoteMessage(quote, fetcher = relayFetch) {
   for (const q of attempts) {
     if (q.length < 2) continue;
     try {
-      const sp = new URLSearchParams({ q, player: quote.speaker, since: "all", limit: "1" });
-      const res = await fetcher(`/api/chat/search?${sp.toString()}`);
+      // /locate, not /search: public search only reaches back 24h, and a
+      // quote can be older than that
+      const sp = new URLSearchParams({ q, player: quote.battleTag || quote.speaker });
+      const res = await fetcher(`/api/chat/locate?${sp.toString()}`);
       if (!res.ok) continue;
-      const data = await res.json();
-      const hit = data?.results?.[0];
+      const hit = await res.json();
       if (hit?.id != null) return { id: hit.id, receivedAt: hit.received_at || hit.receivedAt || null };
     } catch {
       // the relay is optional here; the quote still links to /chat
