@@ -190,6 +190,14 @@ if first:
     txt = (f"{TN[hi]} expanded faster: {nn(len(fast[hi]), 'fast expansion')} to {len(fast[3 - hi])}, {conj} {paid}." if hi
            else f"Both teams took {nn(len(fast[1]), 'fast expansion')}; {paid}.")
     if missing_exp: txt += f" {join(missing_exp)} stayed on one base early."
+    # feeding: gold or wood an ally sent in the 90s before a hall order (transfers are recorded on the sender)
+    fedx = []
+    for p_ in dump['players']:
+        for tr in p_['transfers']:
+            to = tr['playerName'].split('#')[0]; t_ = tr['msElapsed'] / 1000
+            e_ = next((e for e in first if e['name'] == to and 0 <= e['t'] - t_ <= 90), None) if tr['gold'] + tr['lumber'] >= 100 else None
+            if e_: fedx.append(f"{p_['name'].split('#')[0]} sent {to} " + join([x for x in (f"{tr['gold']} gold" if tr['gold'] else '', f"{tr['lumber']} wood" if tr['lumber'] else '') if x]) + f" just before their hall at {mm(e_['t'])}")
+    txt += (' ' + '. '.join(fedx) + '.') if fedx else " Nobody was fed to expand: every hall was paid for by its owner."
     steps.append({'t0': first[0]['t'] - 30, 't1': first[-1]['t'] + 30, 'kind': 'expo', 'title': 'Expansions', 'text': txt,
                   'race': [{'name': e['name'], 'team': e['team'], 't': e['t']} for e in first],
                   'focus': [e['name'] for e in first]})
