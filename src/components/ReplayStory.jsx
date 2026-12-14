@@ -28,7 +28,7 @@ const sumLv = (hs) => hs.reduce((a, h) => a + h.lv, 0);
 const teamGain = (st, tm) => Object.entries(st.heroes || {})
   .filter(([n]) => st.roster.present[tm].includes(n))
   .reduce((a, [, h]) => a + sumLv(h.after) - sumLv(h.before), 0);
-const HOTKEY_ICON = { ubsp: "btndestroyer", uobs: "btnobsidianstatue", owyv: "btnwyvernrider", ospm: "btnspiritwalker", hmtt: "btnseigeengine", hrtt: "btnseigeenginewithmissles", esen: "btnhuntress", nfsh: "btnforesttrollshadowpriest" };
+const HOTKEY_ICON = { ubsp: "btndestroyer", uobs: "btnobsidianstatue", ehpr: "btnhippogriffrider", edtm: "btnravenform", edcm: "btnbearform", owyv: "btnwyvernrider", ospm: "btnspiritwalker", hmtt: "btnseigeengine", hrtt: "btnseigeenginewithmissles", esen: "btnhuntress", nfsh: "btnforesttrollshadowpriest" };
 const ITEM_ICON = {
   plcl: "btnlesserclaritypotion", hslv: "btnhealingsalve", rnec: "btnrodofnecromancy", sreg: "btnscrollofregenerationgreen",
   shas: "btnscrollofhaste", skul: "btnsacrificialskull", bspd: "btnbootsofspeed", stwp: "btnscrolluber",

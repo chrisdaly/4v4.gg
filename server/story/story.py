@@ -516,20 +516,31 @@ ICON = {'Ucrl': 'cryptlord', 'Udea': 'deathknight', 'Ulic': 'lich', 'Udre': 'dre
         'Nbst': 'beastmaster', 'Ntin': 'tinker', 'Nalc': 'alchemist', 'Nfir': 'avatarofflame', 'Nngs': 'seawitch'}
 WORKER = {'Peon', 'Peasant', 'Acolyte', 'Wisp', 'Goblin Shredder', 'Militia'}
 from collections import Counter
+# unit forms: (from unit, to unit id, to name, orders that turn it, orders that turn it back, other units used up).
+# Counted one per order, capped by units built: a floor, since one order can morph several selected units.
+MORPHS = [('uobs', 'ubsp', 'Destroyer', {852531}, set(), []),
+          ('ehip', 'ehpr', 'Hippogryph Rider', {852507, 852508}, {852509}, ['earc']),
+          ('edot', 'edtm', 'Druid of the Talon (crow)', {852155}, {852156}, []),
+          ('edoc', 'edcm', 'Druid of the Claw (bear)', {852138}, {852139}, [])]
 def army_mix(n, t):  # unit types ordered in the 8 minutes before t (orders, not survivors)
     p = next(p for p in mk['players'] if p['name'] == n)
     c = Counter((e['id'], e['name'].split('/')[0]) for e in p['events'] if e['k'] == 'unit' and t - 480 <= e['ms'] / 1000 < t and e['id'][0].islower() and e['name'] not in WORKER)
     # Obsidian Statues morph into Destroyers (order 852531). The replay doesn't say how many statues each order
     # took, so count one per order, capped by the statues built so far: a floor, not an exact number.
     dp = next((q for q in dump['players'] if q['name'].split('#')[0] == n), {})
-    mo = sum(1 for ms in dp.get('morphs', []) if ms / 1000 < t)
-    built = sum(1 for e in p['events'] if e['id'] == 'uobs' and e['ms'] / 1000 < t)
-    d = min(mo, built)
-    if d:
-        k_ = ('uobs', 'Obsidian Statue')
-        c[k_] = max(0, c.get(k_, 0) - d)
-        if not c[k_]: del c[k_]
-        c[('ubsp', 'Destroyer')] = d
+    mo = [(ms / 1000, o) for ms, o in (x if isinstance(x, list) else [x, 852531] for x in dp.get('morphs', [])) if ms / 1000 < t]
+    built = lambda u: sum(1 for e in p['events'] if e['id'] == u and e['ms'] / 1000 < t)
+    for frm, to_id, to_name, on, off, also in MORPHS:
+        net = sum(1 for _, o in mo if o in on) - sum(1 for _, o in mo if o in off)
+        cap = min([built(frm)] + [built(a) for a in also])
+        d = max(0, min(net, cap))
+        if not d: continue
+        for src in [frm] + also:
+            k_ = next((k for k in c if k[0] == src), None)
+            if k_:
+                c[k_] = max(0, c[k_] - d)
+                if not c[k_]: del c[k_]
+        c[(to_id, to_name)] = d
     return [{'id': i, 'unit': u, 'n': k} for (i, u), k in c.most_common(3)]
 first_hero = {}
 for p in dump['players']:

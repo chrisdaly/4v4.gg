@@ -15,7 +15,10 @@ const ULT = { 852093: 'AHmt', 852086: 'AHav', 852094: 'AHre', 852489: 'AHpx', 85
 const ults = {}; // playerId -> [[ms, abilityCode]]
 // selling: an item given (0x13) to a shop. 0x19 (subgroup select) names each selected object's type, which is how shops are recognised.
 const otype = {}; const gives = [];
-const morphs = {}; // playerId -> [ms] Obsidian Statue -> Destroyer Form orders (852531), one per 2s burst
+// unit-form orders: Destroyer Form 852531; Hippogryph + Archer 852507/852508, split 852509; crow form 852155/852156;
+// bear form 852138/852139. One per 2s burst per order (re-clicks).
+const MORPH_ORDERS = new Set([852531, 852507, 852508, 852509, 852155, 852156, 852138, 852139]);
+const morphs = {}; // playerId -> [[ms, orderId]]
 const repairs = {}; // playerId -> [ms] repair orders (852024), one per 10s burst
 const uses = {}; // playerId -> [[ms, slot, 'none'|'point'|'unit', x, y]] item uses (inventory slot orders 852008-852013)
 const SHOP = new Set(['utom', 'ovln', 'hvlt', 'eden', 'ngme', 'nmrk', 'ntav']);
@@ -28,9 +31,13 @@ parser.on('gamedatablock', (block) => {
         const r = (repairs[cmd.playerId] ||= []);
         if (!r.length || elapsed - r[r.length - 1] > 10000) r.push(elapsed);
       }
-      if (Array.isArray(a.orderId) && a.orderId[2] === 0x0d && a.orderId[3] === 0 && a.orderId[0] + a.orderId[1] * 256 + 0x0d0000 === 852531) {
-        const r = (morphs[cmd.playerId] ||= []);
-        if (!r.length || elapsed - r[r.length - 1] > 2000) r.push(elapsed);
+      if (Array.isArray(a.orderId) && a.orderId[2] === 0x0d && a.orderId[3] === 0) {
+        const oid = a.orderId[0] + a.orderId[1] * 256 + 0x0d0000;
+        if (MORPH_ORDERS.has(oid)) {
+          const r = (morphs[cmd.playerId] ||= []);
+          const last = r.filter((x) => x[1] === oid).at(-1);
+          if (!last || elapsed - last[0] > 2000) r.push([elapsed, oid]);
+        }
       }
       if (a.id === 0x19) otype[String(a.object)] = String.fromCharCode(...a.itemId).split('').reverse().join('');
       if (a.id === 0x13 && a.unit) gives.push([cmd.playerId, elapsed, String(a.unit), String(a.item)]);
