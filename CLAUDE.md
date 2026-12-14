@@ -49,6 +49,8 @@ The relay server source is in `server/`. Token is injected via `POST /api/admin/
 
 **Deploying the relay:** do not run `fly deploy` from a session. Merge to main; the Deploy relay GitHub Action ships `server/` daily at 12:00 UTC when it changed (or on a manual run). `server/deploy.sh` refuses anything that is not `origin/main`. Details in `server/OPERATIONS.md`, Deploying.
 
+**Before pushing to main, say when it goes live and ask.** The frontend (Amplify) is live a few minutes after a push; relay changes (`server/`) only at the next 12:00 UTC run (16:00 Dubai). When a push includes `server/`, tell Chris how many hours until that run (or offer a manual "Run workflow" from the Actions tab, ~15 min downtime) and ask whether to push now. New frontend code must cope with the relay not having its matching change yet.
+
 **Operations:** see `server/OPERATIONS.md` for the production runbook - backups (Litestream), DB corruption recovery, disk management, token refresh, and the June 2026 data-loss incident. Key rules: never scale the relay above 1 machine (volume split-brain), and the server intentionally exits rather than auto-repairing a corrupt DB.
 
 ## Architecture
