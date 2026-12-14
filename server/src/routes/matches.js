@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { publicLimiter } from '../middleware/rateLimit.js';
-import { getMatchPlayerScoresByIds, getFreshPlayers } from '../db.js';
+import rateLimit from 'express-rate-limit';
+import { getMatchPlayerScoresByIds, getFreshPlayers, getReplayStory } from '../db.js';
+import { enqueueStory, storyQueueState } from '../storyRunner.js';
 
 const router = Router();
 
@@ -30,6 +32,29 @@ function computeMvp(rows) {
   }
   return best;
 }
+
+// GET /api/matches/:id/story -> { status: none|queued|running|ready|failed|unsupported|no_replay, story? }
+// The story JSON is stored as text and sent as is, without parsing it on the request thread.
+router.get('/:id/story', (req, res) => {
+  const { id } = req.params;
+  if (!ID_RE.test(id)) return res.status(400).json({ error: 'bad match id' });
+  const row = getReplayStory(id);
+  if (!row) return res.json({ status: 'none' });
+  if (row.status === 'ready' && row.story) {
+    res.type('application/json');
+    return res.send(`{"status":"ready","updatedAt":${JSON.stringify(row.updated_at)},"story":${row.story}}`);
+  }
+  res.json({ status: row.status, updatedAt: row.updated_at, ...(row.status === 'queued' ? storyQueueState() : {}) });
+});
+
+// POST /api/matches/:id/story -> queue the story (the match page's Analyze button)
+const analyzeLimiter = rateLimit({ windowMs: 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Too many analyze requests, try again in a minute' } });
+router.post('/:id/story', analyzeLimiter, (req, res) => {
+  const { id } = req.params;
+  if (!ID_RE.test(id)) return res.status(400).json({ error: 'bad match id' });
+  res.json({ status: enqueueStory(id, { requested: true }), ...storyQueueState() });
+});
 
 // GET /api/matches/fresh?days=21&gap=60
 // -> { since, players: [{ battleTag, firstSeen, returning, prevDate, maxMmr, games }] }

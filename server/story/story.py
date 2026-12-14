@@ -1,4 +1,5 @@
 import os
+import os as _os_code; CODE = _os_code.path.dirname(_os_code.path.abspath(__file__))
 """Add tracks, expansions and rule-generated story steps to the replay-insights fixture.
 
 Rules:
@@ -9,7 +10,7 @@ Rules:
 """
 import json, math, sys
 from collections import Counter
-M = sys.argv[1]; F = f'../../src/lib/data/replayInsights/{M}.json'
+M = sys.argv[1]; F = os.environ.get('STORY_OUT') or f'out/insights-{M}.json'
 ins = json.load(open(F)); track = json.load(open(f'out/track-{M}.json'))
 halls = json.load(open(f'out/halls-{M}.json')); dump = json.load(open(f'out/{M}.json')); mk = json.load(open(f'out/mock-{M}.json'))
 # w3gjs leaves some heroes without an id (seen with AHpa/ANcp/AHcr/AUa2 abilities); skip them rather than guess
@@ -316,7 +317,7 @@ arc.append({**ex, 'kind': 'expos'})
 def at_enemy(n, t):  # hero sample at t sits inside an enemy base
     q = track[n][int(t // 30)] if int(t // 30) < len(track[n]) else None
     return bool(q) and any(dist(q, (s_['x'], s_['y'])) < 0.2 for s_ in sp.values() if s_['team'] != team[n])
-CAMPS = json.load(open(f'out/camps-{M}.json' if os.path.exists(f'out/camps-{M}.json') else 'camps.json'))
+CAMPS = json.load(open(f'out/camps-{M}.json' if os.path.exists(f'out/camps-{M}.json') else os.path.join(CODE, 'camps.json')))
 P = {p['name'].split('#')[0]: [(t / 1000, C['kx'] * x + C['bx'], C['ky'] * y + C['by']) for t, x, y in dump['pts'][str(p['id'])]] for p in dump['players']}
 reds = []
 first_hero_early = {p['name'].split('#')[0]: HN0.get(p['heroes'][0]['id'], p['heroes'][0]['id']) for p in dump['players']}

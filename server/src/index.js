@@ -22,6 +22,7 @@ import quoteRoutes from './routes/quotes.js';
 import { startClipScheduler } from './clips.js';
 import { startFeedbackScheduler } from './feedback.js';
 import { startReplayImporter } from './replayImporter.js';
+import { startStoryRunner } from './storyRunner.js';
 import { startGameAnnouncer } from './gameAnnouncer.js';
 import { startTokenMonitor, getTokenHealth } from './tokenMonitor.js';
 import { startMapSync } from './mapSync.js';
@@ -88,6 +89,7 @@ startFeedbackScheduler();
 
 // Replay importer - drip-import replays from W3C ladder players
 startReplayImporter();
+startStoryRunner();
 startSmurfScreen();
 startGameAnnouncer();
 

@@ -1,7 +1,7 @@
 // Hall build orders with map coordinates (expansions): [playerId, ms, id, x, y]
 import { readFileSync, writeFileSync } from 'fs';
 import { createRequire } from 'module';
-const require = createRequire('/Users/chrisdaly/Github/4v4.gg/server/package.json');
+const require = createRequire(new URL('../package.json', import.meta.url));
 const W3GReplay = require('w3gjs').default;
 const HALL = new Set(['uzig', 'hwtw', 'owtw', 'etrp', 'hhou', 'otrb']);
 const p = new W3GReplay(); let el = 0; const out = [];

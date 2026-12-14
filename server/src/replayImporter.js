@@ -12,6 +12,7 @@
 
 import config from './config.js';
 import { writeFileSync, unlinkSync, statfsSync } from 'fs';
+import { enqueueStory, STORY_AUTO } from './storyRunner.js';
 import { join } from 'path';
 import { parseReplayFile } from './replayParser.js';
 import {
@@ -274,6 +275,10 @@ async function importMatch({ matchId, players: w3cPlayers }) {
     });
     if (fingerprints.length > 0) insertPlayerFingerprints(replayId, fingerprints);
   } catch { /* fingerprint error is non-fatal */ }
+
+  // Replay story: with STORY_AUTO on, queue it from this file before it is deleted (the runner copies it),
+  // so imported games get a story without a second download.
+  if (STORY_AUTO) { try { enqueueStory(matchId, { replayPath: filePath }); } catch { /* story is optional */ } }
 
   // Everything useful is extracted - drop the .w3g to keep the volume from
   // filling up (root cause of the June 2026 corruption). Only delete the file

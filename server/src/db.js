@@ -446,6 +446,19 @@ export function initDb() {
   tryAddColumn(`ALTER TABLE match_blurbs ADD COLUMN rivals TEXT`);
   tryAddColumn(`ALTER TABLE match_blurbs ADD COLUMN blurb_parts TEXT`);
 
+  // ── Replay stories (the match page's story, built from the replay) ──
+  // status: queued | running | ready | failed | unsupported | no_replay
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS replay_stories (
+      match_id    TEXT PRIMARY KEY,
+      status      TEXT NOT NULL,
+      story       TEXT,
+      error       TEXT,
+      requested   INTEGER NOT NULL DEFAULT 0,
+      updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
   // ── Feedback issues table ─────────────────────────
   db.exec(`
     CREATE TABLE IF NOT EXISTS feedback_issues (
@@ -3245,4 +3258,31 @@ export function getChatSince(sinceIso) {
     SELECT id, battle_tag, user_name, message, sent_at FROM messages
     WHERE sent_at >= ? AND deleted = 0 ORDER BY sent_at
   `).all(sinceIso);
+}
+
+
+// ── Replay stories ──────────────────────────────────
+export function getReplayStory(matchId) {
+  return db.prepare('SELECT match_id, status, story, error, updated_at FROM replay_stories WHERE match_id = ?').get(matchId) || null;
+}
+
+export function setReplayStoryStatus(matchId, status, { story = null, error = null, requested = null } = {}) {
+  db.prepare(`
+    INSERT INTO replay_stories (match_id, status, story, error, requested, updated_at)
+    VALUES (?, ?, ?, ?, ?, datetime('now'))
+    ON CONFLICT(match_id) DO UPDATE SET
+      status = excluded.status,
+      story = COALESCE(excluded.story, replay_stories.story),
+      error = excluded.error,
+      requested = MAX(replay_stories.requested, excluded.requested),
+      updated_at = excluded.updated_at
+  `).run(matchId, status, story, error, requested ? 1 : 0);
+}
+
+export function getQueuedReplayStories(limit = 20) {
+  return db.prepare(`SELECT match_id, requested FROM replay_stories WHERE status = 'queued' ORDER BY requested DESC, updated_at ASC LIMIT ?`).all(limit);
+}
+
+export function requeueRunningStories() {
+  return db.prepare(`UPDATE replay_stories SET status = 'queued' WHERE status = 'running'`).run().changes;
 }

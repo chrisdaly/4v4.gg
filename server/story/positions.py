@@ -1,8 +1,10 @@
+import os
 import json, statistics as st, math, sys
+import os as _os_code; CODE = _os_code.path.dirname(_os_code.path.abspath(__file__))
 M=sys.argv[1]
 d=json.load(open(f'out/{M}.json')); mk=json.load(open(f'out/mock-{M}.json'))
 x0,x1,y0,y1=mk['bounds']
-ins=json.load(open(f'../../src/lib/data/replayInsights/{M}.json'))
+ins=json.load(open(os.environ.get('STORY_OUT') or f'out/insights-{M}.json'))
 sp={s['name']:s for s in ins['spawns']}
 team={p['name']:p['team'] for p in ins['players']}
 def norm(x,y):

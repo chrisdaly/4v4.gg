@@ -4,12 +4,12 @@
 // Writes data.storyLlm into the fixture; the page shows it with ?story=llm.
 import { readFileSync, writeFileSync } from 'fs';
 import { createRequire } from 'module';
-const require = createRequire('/Users/chrisdaly/Github/4v4.gg/server/package.json');
+const require = createRequire(new URL('../package.json', import.meta.url));
 const Anthropic = require('@anthropic-ai/sdk').default;
 
 const M = process.argv[2];
 const MODEL = process.argv[3] || 'claude-opus-5-5';
-const F = `../../src/lib/data/replayInsights/${M}.json`;
+const F = process.env.STORY_OUT || `out/insights-${M}.json`;
 const ins = JSON.parse(readFileSync(F, 'utf8'));
 const mock = JSON.parse(readFileSync(`out/mock-${M}.json`, 'utf8'));
 const TN = { 1: 'Blue', 2: 'Red' };

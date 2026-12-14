@@ -1,15 +1,83 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import ReplayStory from "./ReplayStory";
+import { Button } from "./ui";
+import { relayFetch } from "../lib/relay";
 
-// Prototype: replay-derived sections under the match scorecard.
-// Data comes from a per-match fixture built offline from the W3C replay
-// (see the replay report plan); a match without one renders nothing.
-const fixtures = import.meta.glob("../lib/data/replayInsights/*.json", { eager: true });
-export const getReplayInsights = (matchId) => {
+// Replay-derived sections under the match scorecard. The relay builds a story on request (the Analyze button)
+// and serves it from GET /api/matches/:id/story. Locally built fixtures (scripts/replay-story/run.sh) are a
+// fallback for development; they load lazily, so they never land in the main bundle.
+const fixtures = import.meta.glob("../lib/data/replayInsights/*.json");
+const loadFixture = async (matchId) => {
   const hit = Object.entries(fixtures).find(([path]) => path.endsWith(`/${matchId}.json`));
-  return hit ? hit[1].default || hit[1] : null;
+  if (!hit) return null;
+  const m = await hit[1]();
+  return m.default || m;
 };
+// maps the story pipeline has map data for (server/story/mapdata); the button only shows on these
+const MAPDATA = import.meta.glob("../../server/story/mapdata/*.json");
+const STORY_MAPS = new Set(Object.keys(MAPDATA).map((p) => p.split("/").pop().replace(/\.json$/, "").replace(/^cal-/, "")));
+const cleanMap = (mapId) => (mapId || "").replace(/^\(\d\)/, "").replace(/ /g, "").replace(/'/g, "");
+
+// Fetch the story; while one is being built, check back every 5 seconds.
+function useReplayStory(matchId) {
+  const [state, setState] = useState({ status: "loading", data: null });
+  const timer = useRef(null);
+  const check = async () => {
+    try {
+      const r = await relayFetch(`/api/matches/${matchId}/story`);
+      const j = await r.json();
+      if (j.status === "ready") return setState({ status: "ready", data: j.story });
+      if (j.status === "none" || j.status === "failed") {
+        const fx = await loadFixture(matchId);
+        if (fx) return setState({ status: "ready", data: fx });
+      }
+      setState({ status: j.status, data: null });
+      if (j.status === "queued" || j.status === "running") timer.current = setTimeout(check, 5000);
+    } catch {
+      const fx = await loadFixture(matchId);
+      setState(fx ? { status: "ready", data: fx } : { status: "error", data: null });
+    }
+  };
+  useEffect(() => {
+    if (!matchId) return undefined;
+    check();
+    return () => clearTimeout(timer.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchId]);
+  const analyze = async () => {
+    setState({ status: "queued", data: null });
+    try { await relayFetch(`/api/matches/${matchId}/story`, { method: "POST" }); } catch { /* the poll reports it */ }
+    clearTimeout(timer.current);
+    timer.current = setTimeout(check, 3000);
+  };
+  return { ...state, analyze };
+}
+
+// What the match page shows before a story exists
+function AnalyzePanel({ status, supported, onAnalyze }) {
+  const busy = status === "queued" || status === "running";
+  const msg = {
+    none: "Turn this game's replay into a story: who went where, the fights, the laming and why the winners won.",
+    queued: "Queued. Replays download one at a time, so this can take a few minutes when it's busy.",
+    running: "Reading the replay. Usually under a minute.",
+    failed: "The story couldn't be built from this replay. You can try again.",
+    no_replay: "W3Champions has no replay for this game.",
+    unsupported: "This map isn't supported yet.",
+    error: "Couldn't reach the story service.",
+  }[status];
+  if (!supported && status === "none") return null;
+  return (
+    <Section>
+      <Head>
+        <Title>From the replay</Title>
+        <Sub>{msg}</Sub>
+      </Head>
+      {(status === "none" || status === "failed") && supported && <Button $primary onClick={onAnalyze}>Analyze this game</Button>}
+      {busy && <Sub>Working on it…</Sub>}
+    </Section>
+  );
+}
 
 const TEAM_COLOR = { 1: "var(--team-blue)", 2: "var(--team-red)" };
 const TEAM_HEX = { 1: "#4da6ff", 2: "#ef4444" };
@@ -246,8 +314,9 @@ function Feeding({ data }) {
 }
 
 export default function ReplayInsights({ matchId, mapId, profilePics, playerCountries, scoreboard }) {
-  const data = getReplayInsights(matchId);
-  if (!data) return null;
+  const { status, data, analyze } = useReplayStory(matchId);
+  if (status === "loading") return null;
+  if (!data) return <AnalyzePanel status={status} supported={STORY_MAPS.has(cleanMap(mapId))} onAnalyze={analyze} />;
   return (
     <Section>
       <Head>

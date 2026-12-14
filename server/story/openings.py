@@ -1,9 +1,10 @@
 import os
+import os as _os_code; CODE = _os_code.path.dirname(_os_code.path.abspath(__file__))
 import json, math, sys
 M = sys.argv[1]
 d = json.load(open(f'out/{M}.json')); mk = json.load(open(f'out/mock-{M}.json'))
-ins = json.load(open(f'../../src/lib/data/replayInsights/{M}.json'))
-camps = [(c, x, y) for c, l in json.load(open(f'out/camps-{M}.json' if os.path.exists(f'out/camps-{M}.json') else 'camps.json')).items() for x, y in l]
+ins = json.load(open(os.environ.get('STORY_OUT') or f'out/insights-{M}.json'))
+camps = [(c, x, y) for c, l in json.load(open(f'out/camps-{M}.json' if os.path.exists(f'out/camps-{M}.json') else os.path.join(CODE, 'camps.json'))).items() for x, y in l]
 x0, x1, y0, y1 = mk['bounds']
 C = json.load(open(f'out/cal-{M}.json'))
 norm = lambda x, y: (C['kx'] * x + C['bx'], C['ky'] * y + C['by'])  # fitted from hall placements to minimap mines

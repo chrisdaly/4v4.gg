@@ -1,7 +1,7 @@
 // Dump the fields w3gjs exposes that 4v4.gg's parser currently discards.
 import { readFileSync, writeFileSync } from 'fs';
 import { createRequire } from 'module';
-const require = createRequire('/Users/chrisdaly/Github/4v4.gg/server/package.json');
+const require = createRequire(new URL('../package.json', import.meta.url));
 const W3GReplay = require('w3gjs').default;
 
 const file = process.argv[2];
