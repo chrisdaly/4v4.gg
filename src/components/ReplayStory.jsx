@@ -739,7 +739,7 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
             </ScoreDim>
           </FitScale>
         ) : s.kind === "board" && data.board ? <Board board={data.board} step={s} /> : <>
-        <MapFrame style={{ aspectRatio: `${V} / ${vh}` }}>
+        <MapFrame style={{ aspectRatio: `${V} / ${vh}`, width: `min(100%, calc((100vh - 360px) * ${(V / vh).toFixed(3)}))`, alignSelf: "center" }}>
           <svg viewBox={`0 ${vy} ${V} ${vh}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
             <defs>
               {[1, 2].map((t) => (
