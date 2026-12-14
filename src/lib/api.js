@@ -917,7 +917,7 @@ export const getTwitchNamesBatch = async (battleTags) => {
  * @param {number} raceOverride - Optional race to filter by
  * @returns {Promise<{session, seasonMmrs, currentMmrFallback, rank, lastPlayed}>}
  */
-export const getPlayerSessionLight = async (battleTag, raceOverride = null) => {
+export const getPlayerSessionLight = async (battleTag, raceOverride = null, asOf = null) => {
   const battleTagLower = battleTag.toLowerCase();
 
   try {
@@ -930,8 +930,10 @@ export const getPlayerSessionLight = async (battleTag, raceOverride = null) => {
 
     const matches = raceOverride != null ? filterMatchesByRace(allMatches, battleTag, raceOverride) : allMatches;
 
-    // Detect session from matches
-    const sessionMatches = detectSessionGames(matches, battleTag);
+    // Detect session from matches. asOf (a finished game's end time) drops the games played after it,
+    // so the session is the one this game belonged to.
+    const cutoff = asOf ? new Date(asOf).getTime() + 1000 : null;
+    const sessionMatches = detectSessionGames(cutoff ? matches.filter((m) => new Date(m.endTime).getTime() <= cutoff) : matches, battleTag);
 
     // Build session object
     let session = null;

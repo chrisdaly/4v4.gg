@@ -62,7 +62,7 @@ const FinishedGame = ({ data, compact = false, embed: embedProp = false, summary
       }
       const processedData = preprocessPlayerScores(data.match, data.playerScores);
       const { playerData: newPlayerData, metaData: newMetaData } = processedData;
-      const fullMetaData = { ...newMetaData, matchId: data.match.id };
+      const fullMetaData = { ...newMetaData, matchId: data.match.id, endTime: data.match.endTime };
       setPlayerData(newPlayerData);
       setMetaData(fullMetaData);
 
@@ -110,6 +110,8 @@ const FinishedGame = ({ data, compact = false, embed: embedProp = false, summary
     try {
       const result = await enrichPlayerData(processedData, {
         fetchSessions: true,
+        // session dots as they were when this game ended, not the player's latest session
+        asOf: freshMetaData?.endTime,
         fetchTwitchStatus: false,
       });
 

@@ -67,6 +67,49 @@ const BOARD_ROWS = [
   ["largestArmy", "Largest army", (v) => v],
   ["final", "At final fight", (v) => (v ? "yes" : "no")],
 ];
+// bars for the lines a board step talks about: team totals as one split bar, then every player on one scale
+function BoardBars({ board, rows }) {
+  const defs = BOARD_ROWS.filter(([k]) => rows.includes(k) && k !== "final");
+  if (!defs.length) return null;
+  return (
+    <BarsBox>
+      {defs.map(([key, label, fmt, low]) => {
+        const tot = [1, 2].map((t) => board.filter((p) => p.team === t).reduce((a, p) => a + p[key], 0));
+        const max = Math.max(...board.map((p) => p[key]), 1);
+        const share = tot[0] / ((tot[0] + tot[1]) || 1);
+        const better = low ? (tot[0] < tot[1] ? 1 : 2) : (tot[0] > tot[1] ? 1 : 2);
+        return (
+          <div key={key} className="blk">
+            <div className="hd">{label}{low ? " (lower is better)" : ""}</div>
+            {key !== "largestArmy" && <div className="split" title={`Blue ${fmt(tot[0])} v Red ${fmt(tot[1])}`}>
+              <span style={{ width: `${share * 100}%`, background: TEAM_HEX[1], opacity: better === 1 ? 1 : 0.55 }}>{fmt(tot[0])}</span>
+              <span style={{ width: `${(1 - share) * 100}%`, background: TEAM_HEX[2], opacity: better === 2 ? 1 : 0.55 }}>{fmt(tot[1])}</span>
+            </div>}
+            {[1, 2].map((t) => [...board].filter((p) => p.team === t).sort((a, b) => b[key] - a[key]).map((p) => (
+              <div key={p.name} className="row">
+                <span className="nm" style={{ color: TEAM_HEX[t] }}>{p.name}</span>
+                <span className="bar"><i style={{ width: `${(p[key] / max) * 100}%`, background: TEAM_HEX[t] }} /></span>
+                <span className="v">{fmt(p[key])}</span>
+              </div>
+            )))}
+          </div>
+        );
+      })}
+    </BarsBox>
+  );
+}
+const BarsBox = styled.div`
+  display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-3);
+  .hd { font: var(--text-xxs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--grey-light); margin-bottom: 6px; }
+  .split { display: flex; height: 22px; border-radius: 2px; overflow: hidden; margin-bottom: 8px; }
+  .split span { display: flex; align-items: center; padding: 0 6px; font: 700 var(--text-xxs) var(--font-mono); color: #0b0a08; white-space: nowrap; overflow: hidden; }
+  .split span:last-child { justify-content: flex-end; }
+  .row { display: grid; grid-template-columns: 110px 1fr 52px; align-items: center; gap: 8px; height: 18px; }
+  .nm { font: var(--text-xs) var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { height: 8px; background: rgba(255, 255, 255, 0.06); border-radius: 1px; }
+  .bar i { display: block; height: 100%; border-radius: 1px; opacity: 0.85; }
+  .v { font: var(--text-xxs) var(--font-mono); color: #ddd; text-align: right; }
+`;
 const data_won = (board, t) => board.some((p) => p.team === t && p.won);
 // the page's own scoreboard, shrunk to fit the pinned column; rows the step isn't about are dimmed
 const BOARD_STAT = { heroKills: "heroesKilled", xp: "expGained", goldMined: "goldCollected", upkeepLost: "goldUpkeepLost", kills: "unitsKilled", largestArmy: "largestArmy" };
@@ -669,6 +712,7 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
             <StepTime>{st.kind === "board" ? "end of game" : st.span ? `${mmss(st.span[0])} - ${mmss(st.span[1])}` : st.kind === "openings" ? "0:00 - 7:00" : st.kind === "shopping" ? "whole game" : st.kind === "spawns" ? "0:00" : st.kind === "why" ? `end ${mmss(st.t0)}` : `${mmss(st.t0)} - ${mmss(st.t1)}`}</StepTime>
             <StepTitle>{st.title}</StepTitle>
             <StepText>{st.text}</StepText>
+            {st.kind === "board" && data.board && <BoardBars board={data.board} rows={st.rows || []} />}
             {st.kind === "openings" && st.openings?.some((r) => r.items?.length || r.shop) && (
               <Bought>
                 <GroupHead>Bought before the first creep or harass</GroupHead>

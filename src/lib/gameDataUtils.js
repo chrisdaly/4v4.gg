@@ -76,7 +76,7 @@ export const calculateGameStatus = (match, playerBattleTag) => {
  * @returns {Promise<{profilePics: Object, countries: Object, sessions: Object, liveStreamers: Object, enrichedPlayers: Array}>}
  */
 export const enrichPlayerData = async (players, options = {}) => {
-  const { fetchSessions = true, fetchTwitchStatus = false } = options;
+  const { fetchSessions = true, fetchTwitchStatus = false, asOf = null } = options;
 
   // One batched profile request for the whole card instead of one per player
   const profileMapPromise = getPlayerProfilesBatch(players.map((p) => p.battleTag));
@@ -86,7 +86,7 @@ export const enrichPlayerData = async (players, options = {}) => {
 
     const fetches = [profileMapPromise];
     if (fetchSessions) {
-      fetches.push(getPlayerSessionLight(battleTag, race));
+      fetches.push(getPlayerSessionLight(battleTag, race, asOf));
     }
 
     const results = await Promise.all(fetches);
