@@ -43,6 +43,18 @@ const ULT_ICON = {
   AEme: "btnmetamorphosis", AEtq: "btntranquility", AEsf: "btnstarfall", ANdo: "btndoom",
 };
 const itemSrc = (id) => (ITEM_ICON[id] ? `/hotkeys/icons/${ITEM_ICON[id]}.webp` : null);
+// a sold item: its icon, reddened and crossed out
+function SoldIcon({ id, t }) {
+  return (
+    <span className="kit" title={`sold ${id === "stwp" ? "the free Town Portal" : "an item"} at ${mmss(t)}`}>
+      <span className="it soldit">
+        <img src={itemSrc(id) || ""} alt="sold Town Portal" />
+        <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 5L23 23M23 5L5 23" stroke="#ff4d3d" strokeWidth="3.5" strokeLinecap="round" /></svg>
+      </span>
+      <em>sold {mmss(t)}</em>
+    </span>
+  );
+}
 function ItemIcon({ it }) {
   const src = itemSrc(it.id);
   return (
@@ -552,7 +564,7 @@ export default function ReplayStory({ data, mapId }) {
                     <span className="lbl">{r.shop !== undefined ? `shop ${mmss(r.shop)}` : ""}</span>
                     <span className="its">
                       {r.items.map((it) => <ItemIcon key={it.id} it={it} />)}
-                      {(r.sold || []).map((x) => <span key={x.t} className="sold">sold {x.what === "Town Portal" ? "TP" : "item"} {mmss(x.t)}</span>)}
+                      {(r.sold || []).map((x) => <SoldIcon key={x.t} id="stwp" t={x.t} />)}
                     </span>
                   </div>
                 ))}
@@ -583,18 +595,12 @@ export default function ReplayStory({ data, mapId }) {
             {st.kind === "raids" && (st.gear?.length > 0 || st.sales?.length > 0) && (
               <Bought>
                 <GroupHead>{st.raider}&apos;s kit</GroupHead>
-                {st.gear?.length > 0 && (
-                  <div style={{ borderLeftColor: "transparent" }}>
-                    <span className="nm">bought</span><span className="lbl" />
-                    <span className="its">{st.gear.map((it) => <span key={it.id} className="kit"><ItemIcon it={it} /><em>{mmss(it.t)}</em></span>)}</span>
-                  </div>
-                )}
-                {st.sales?.length > 0 && (
-                  <div style={{ borderLeftColor: "transparent" }}>
-                    <span className="nm">sold</span><span className="lbl" />
-                    <span className="its">{st.sales.map((x) => <span key={x.t} className="sold">{x.what === "Town Portal" ? "free TP" : "item"} · {x.shop} {mmss(x.t)}</span>)}</span>
-                  </div>
-                )}
+                <div style={{ borderLeftColor: "transparent", gridTemplateColumns: "1fr" }}>
+                  <span className="its">
+                    {(st.sales || []).map((x) => <SoldIcon key={x.t} id="stwp" t={x.t} />)}
+                    {(st.gear || []).map((it) => <span key={it.id} className="kit"><ItemIcon it={it} /><em>{mmss(it.t)}</em></span>)}
+                  </span>
+                </div>
               </Bought>
             )}
             {st.list && !st.race && (
@@ -870,7 +876,8 @@ const Bought = styled.div`
   > div { display: grid; grid-template-columns: 120px 84px 1fr; align-items: center; gap: 4px 6px; border-left: 2px solid; padding-left: 8px; }
   .nm { font-family: var(--font-display); color: var(--gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .its { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-  .sold { font: var(--text-xxs) var(--font-mono); color: #ffb4a8; border: 1px dashed #a66; border-radius: 2px; padding: 4px 6px; }
+  .soldit img { filter: grayscale(0.6) sepia(1) hue-rotate(-40deg) saturate(3) brightness(0.75); border-color: #ff4d3d; }
+  .soldit svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .kit { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
   .kit em { font: var(--text-xxxs) var(--font-mono); font-style: normal; color: var(--grey-light); }
   @media (max-width: 600px) { > div { grid-template-columns: 96px 70px 1fr; } }
