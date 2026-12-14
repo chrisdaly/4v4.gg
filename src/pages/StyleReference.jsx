@@ -1487,7 +1487,7 @@ ${Object.entries(quote).map(([, t]) => `${t.css.padEnd(20)} ${t.value}`).join("\
         <div className="sr-section-head">
           <div>
             <h2>Page navigation</h2>
-            <p>Combined back-link and sub-tabs. Gold arrow returns to parent page, tabs switch between siblings. Import from ui.jsx.</p>
+            <p>Sibling tabs for a page (days, weeks, tools). No back link: the navbar and the browser already go back. Renders nothing without tabs. Import from ui.jsx.</p>
           </div>
           <div className="sr-tag-row">
             <span className="sr-tag gold">PageNav</span>
@@ -1499,20 +1499,10 @@ ${Object.entries(quote).map(([, t]) => `${t.css.padEnd(20)} ${t.value}`).join("\
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)", marginBottom: "var(--space-8)" }}>
           <div className="sr-surface" style={{ padding: 0, overflow: "hidden" }}>
             <div style={{ padding: "var(--space-3) var(--space-4) var(--space-1)" }}>
-              <div className="meta">Ladder → Player profile</div>
-            </div>
-            <div style={{ padding: "var(--space-2) var(--space-6) var(--space-3)" }}>
-              <PageNav backTo="/ladder" backLabel="Ladder" />
-            </div>
-          </div>
-          <div className="sr-surface" style={{ padding: 0, overflow: "hidden" }}>
-            <div style={{ padding: "var(--space-3) var(--space-4) var(--space-1)" }}>
-              <div className="meta">News → Weekly issue (with sibling tabs)</div>
+              <div className="meta">Weekly issue: week tabs</div>
             </div>
             <div style={{ padding: "var(--space-2) var(--space-6) var(--space-3)" }}>
               <PageNav
-                backTo="/news"
-                backLabel="News"
                 tabs={[
                   { key: "1", label: "This week" },
                   { key: "2", label: "Last week" },
@@ -1524,12 +1514,10 @@ ${Object.entries(quote).map(([, t]) => `${t.css.padEnd(20)} ${t.value}`).join("\
           </div>
           <div className="sr-surface" style={{ padding: 0, overflow: "hidden" }}>
             <div style={{ padding: "var(--space-3) var(--space-4) var(--space-1)" }}>
-              <div className="meta">News → Daily digest (with day tabs)</div>
+              <div className="meta">Daily digest: day tabs</div>
             </div>
             <div style={{ padding: "var(--space-2) var(--space-6) var(--space-3)" }}>
               <PageNav
-                backTo="/news"
-                backLabel="News"
                 tabs={[
                   { key: "0", label: "Today" },
                   { key: "1", label: "Yesterday" },
@@ -1541,27 +1529,13 @@ ${Object.entries(quote).map(([, t]) => `${t.css.padEnd(20)} ${t.value}`).join("\
               />
             </div>
           </div>
-          <div className="sr-surface" style={{ padding: 0, overflow: "hidden" }}>
-            <div style={{ padding: "var(--space-3) var(--space-4) var(--space-1)" }}>
-              <div className="meta">Finished → Match detail (back only, no tabs)</div>
-            </div>
-            <div style={{ padding: "var(--space-2) var(--space-6) var(--space-3)" }}>
-              <PageNav backTo="/finished" backLabel="Finished" />
-            </div>
-          </div>
         </div>
 
         {/* Usage */}
         <div className="sr-label" style={{ marginBottom: "var(--space-3)" }}>Usage</div>
         <pre className="sr-code" style={{ marginBottom: "var(--space-6)" }}>{`import { PageNav } from '../components/ui';
 
-// Back only (no tabs)
-<PageNav backTo="/ladder" backLabel="Ladder" />
-
-// Back + sibling tabs
 <PageNav
-  backTo="/news"
-  backLabel="News"
   tabs={[
     { key: "0", label: "This week" },
     { key: "1", label: "Last week" },
@@ -1578,14 +1552,6 @@ ${Object.entries(quote).map(([, t]) => `${t.css.padEnd(20)} ${t.value}`).join("\
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td style={cellName}>Back arrow</td>
-              <td><code>font-size: var(--text-sm); color: var(--gold); translateX(-3px) on hover</code></td>
-            </tr>
-            <tr>
-              <td style={cellName}>Back label</td>
-              <td><code>font-family: var(--font-mono); font-size: var(--text-xxs); uppercase; letter-spacing: 0.08em</code></td>
-            </tr>
             <tr>
               <td style={cellName}>Tab (active)</td>
               <td><code>color: var(--gold); border-bottom: 2px solid var(--gold)</code></td>

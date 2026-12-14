@@ -164,7 +164,7 @@ Import from `src/components/ui.jsx` (full list with variants: `components` in `d
 - `Dot` - Win/loss form indicator
 - `Delta` - Signed MMR change chip
 - `TeamBar` - Blue/red team indicator
-- `PageNav`, `PageHero` - back link + sibling tabs; page eyebrow + title
+- `PageNav`, `PageHero` - sibling tabs (no back links: the navbar does that); page eyebrow + title
 - `Skeleton`, `SkeletonCircle` - loading placeholders
 - `Select`, `Input`, `ConfirmModal`, `RaceIcon`, `CountryFlag`
 - `PlayerSearch` - the one player-name search field (navbar, ladder, profile filter, overlay setup, replay-lab). Underline, Friz Quadrata gold text. Do not hand-roll another search input
