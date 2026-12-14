@@ -656,6 +656,19 @@ router.get('/explore/players', (req, res) => {
 // profile is kept until the player's fingerprints change.
 const profileCache = createStampedCache(300);
 const summaryCache = createStampedCache(1000);
+// The control-group profile from a player's last 300 action rows: heavy (full
+// click logs), so computed once per new import and shared by the full profile
+// and the summary. Keyed on the stamp alone: backfills that bump buildsVersion
+// must not make every profile view re-read 300 click logs
+const actionProfileCache = createStampedCache(500);
+function actionProfileFor(battleTag, stamp) {
+  const key = stampKey(stamp);
+  const hit = actionProfileCache.get(battleTag, key);
+  if (hit) return hit;
+  const value = computeActionProfile(getPlayerActionDataTop(battleTag, 300));
+  actionProfileCache.set(battleTag, key, value);
+  return value;
+}
 
 router.get('/profile/:battleTag', (req, res) => {
   const { battleTag } = req.params;
@@ -691,10 +704,9 @@ router.get('/profile/:battleTag', (req, res) => {
 
   // Build action profile from most-recent 300 replays (sequences-first, then by recency).
   // Using a DB-level LIMIT avoids fetching thousands of large JSON blobs.
-  const actionRows = lookupByName
-    ? getPlayerActionDataTopByName(playerName, 300)
-    : getPlayerActionDataTop(battleTag, 300);
-  const { transitionPairs, groupUsage, groupCompositions, actionCounts, heroBuilds } = computeActionProfile(actionRows);
+  const { transitionPairs, groupUsage, groupCompositions, actionCounts, heroBuilds } = lookupByName
+    ? computeActionProfile(getPlayerActionDataTopByName(playerName, 300))
+    : actionProfileFor(battleTag, stamp);
 
   const body = {
     battleTag,
@@ -731,7 +743,7 @@ router.get('/profile/:battleTag/summary', (req, res) => {
   const avgFp = averageFingerprints(getPlayerFingerprints(battleTag).map(parseDbFingerprint));
   const apmRaw = avgFp?.segments?.apm?.[0];
   // Same rows and maths as the full profile, so the card and the Mechanics tab agree. Cached until the next import
-  const { transitionPairs, groupUsage, groupCompositions } = computeActionProfile(getPlayerActionDataTop(battleTag, 300));
+  const { transitionPairs, groupUsage, groupCompositions } = actionProfileFor(battleTag, stamp);
   const body = {
     battleTag,
     replayCount: stamp.n,
