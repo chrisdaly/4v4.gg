@@ -128,6 +128,101 @@ function Icon({ src, label }) {
   return src ? <img src={src} alt={label} /> : <span className="pbd-txt">{label}</span>;
 }
 
+// A map's loading-screen thumbnail. Ladder files carry suffixes ("MurgulOasisLV"), so try those before falling back to the name
+const MAP_SUFFIXES = ["", "LV", "v2"];
+function MapThumb({ name, games, of }) {
+  const [i, setI] = React.useState(0);
+  const key = name.replace(/[\s']/g, "");
+  const label = `${name}: ${games} of ${of} games`;
+  return (
+    <span className="pbd-strat-map" title={label}>
+      {i < MAP_SUFFIXES.length ? (
+        <img src={`/maps/${key}${MAP_SUFFIXES[i]}.png`} alt={label} onError={() => setI(i + 1)} />
+      ) : (
+        <span className="pbd-strat-map-name">{name}</span>
+      )}
+      <span className="pbd-strat-map-n">{games}</span>
+    </span>
+  );
+}
+
+// Full unit names for strat titles: [one, many]
+const UNIT_FULL = {
+  hfoo: ["Footman", "Footmen"], hrif: ["Rifleman", "Riflemen"], hkni: ["Knight", "Knights"], hmpr: ["Priest", "Priests"],
+  hsor: ["Sorceress", "Sorceresses"], hspt: ["Spell Breaker", "Spell Breakers"], hgry: ["Gryphon", "Gryphons"], hmtm: ["Mortar", "Mortars"],
+  hgyr: ["Flying Machine", "Flying Machines"], hdhw: ["Dragonhawk", "Dragonhawks"], hmtt: ["Siege Engine", "Siege Engines"],
+  ogru: ["Grunt", "Grunts"], ohun: ["Headhunter", "Headhunters"], orai: ["Raider", "Raiders"], okod: ["Kodo", "Kodos"],
+  oshm: ["Shaman", "Shamans"], odoc: ["Witch Doctor", "Witch Doctors"], ospw: ["Spirit Walker", "Spirit Walkers"], otau: ["Tauren", "Tauren"],
+  ocat: ["Demolisher", "Demolishers"], owyv: ["Wind Rider", "Wind Riders"], otbr: ["Batrider", "Batriders"],
+  ugho: ["Ghoul", "Ghouls"], ucry: ["Fiend", "Fiends"], ugar: ["Gargoyle", "Gargoyles"], uabo: ["Abomination", "Abominations"],
+  umtw: ["Meat Wagon", "Meat Wagons"], uban: ["Banshee", "Banshees"], unec: ["Necromancer", "Necromancers"], ufro: ["Frost Wyrm", "Frost Wyrms"],
+  uobs: ["Obsidian Statue", "Obsidian Statues"], ubsp: ["Destroyer", "Destroyers"],
+  earc: ["Archer", "Archers"], esen: ["Huntress", "Huntresses"], edry: ["Dryad", "Dryads"], edoc: ["Bear", "Bears"],
+  edot: ["Talon", "Talons"], emtg: ["Mountain Giant", "Mountain Giants"], ehip: ["Hippogryph", "Hippogryphs"], ehpr: ["Hippo Rider", "Hippo Riders"],
+  echm: ["Chimaera", "Chimaeras"], efdr: ["Faerie Dragon", "Faerie Dragons"], ebal: ["Glaive Thrower", "Glaive Throwers"],
+};
+const unitName = (id, n = 2) => (UNIT_FULL[id] ? UNIT_FULL[id][n === 1 ? 0 : 1] : name(id));
+// "Huntress rush" for aggression on one base, "Fast Wind Riders" for aggression off a fast tech, otherwise "Mass Archers"
+export const stratName = (st) => {
+  if (st.stance !== "aggressive") return `Mass ${unitName(st.main)}`;
+  return st.path === "tech" ? `Fast ${unitName(st.main)}` : `${unitName(st.main, 1)} rush`;
+};
+const TIER = { go: "Go-to", pocket: "Pocket", some: "Sometimes" };
+
+/**
+ * One line per strat: its heroes up front, its name and tier, then the
+ * units it makes with a bar for the usual count (numbers in the tooltip).
+ */
+export function StratLines({ strats }) {
+  const top = Math.max(1, ...strats.flatMap((st) => st.units.map((u) => u.usual ?? u.avg ?? 0)));
+  return (
+    <span className="pbd-strats">
+      {strats.map((st) => {
+        const pair = st.heroes?.[0];
+        return (
+          <span key={st.main} className="pbd-strat" data-tier={st.tier || "go"}>
+            <span className="pbd-strat-heroes" title={(st.heroes || []).map((h) => `${h.ids.map(heroName).join(" + ")}: ${h.games} of ${st.games}${h.third ? `, then ${heroName(h.third.id)} in ${h.third.games}` : ""}`).join("\n") || undefined}>
+              {pair?.ids.map((id) => <Icon key={id} src={heroImg(id)} label={heroName(id)} />)}
+              {/* A third hero the pair takes in at least half its games */}
+              {pair?.third && pair.third.games * 2 >= pair.games && (
+                <span className="pbd-strat-third" title={`${heroName(pair.third.id)} third in ${pair.third.games} of ${pair.games}`}><Icon src={heroImg(pair.third.id)} label={heroName(pair.third.id)} /></span>
+              )}
+              {/* The runner-up opener, when it is close: a 2-2 split between Keeper and Priestess shows both */}
+              {(st.heroes?.[1]?.ids || []).filter((id) => !pair.ids.includes(id) && st.heroes[1].games * 2 >= pair.games).slice(0, 1).map((id) => (
+                <span key={id} className="pbd-strat-alt"><Icon src={heroImg(id)} label={heroName(id)} /></span>
+              ))}
+            </span>
+            <span className="pbd-strat-body">
+              <span className="pbd-strat-head">
+                <span className="pbd-strat-name">{stratName(st)}</span>
+                {st.tier && <span className="pbd-strat-tier">{TIER[st.tier]}</span>}
+                <span className="pbd-strat-of">{st.games} of {st.of}</span>
+              </span>
+              <span className="pbd-strat-units">
+                {st.units.map((u) => {
+                  const usual = Math.round(u.usual ?? u.avg ?? 0);
+                  const tip = u.usual != null ? `${unitName(u.id)}: usually ${usual}, in ${u.games} of ${st.games} games` : `${unitName(u.id)}: ${usual} a game`;
+                  return (
+                    <span key={u.id} className="pbd-strat-unit" title={tip} data-rare={u.games != null && u.games * 2 < st.games ? "true" : undefined}>
+                      <Icon src={getUnitImage(u.id)} label={unitName(u.id)} />
+                      <span className="pbd-strat-bar" style={{ width: `${Math.max(10, (usual / top) * 100)}%` }} />
+                    </span>
+                  );
+                })}
+                {st.maps?.length > 0 && (
+                  <span className="pbd-strat-maps">
+                    {st.maps.map((m) => <MapThumb key={m.name} name={m.name} games={m.games} of={st.games} />)}
+                  </span>
+                )}
+              </span>
+            </span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 /**
  * What a player builds, from the relay summary's `builds`: the hero pairs
  * they run, the units in most of their games, and how often they expand.
@@ -136,14 +231,22 @@ function Icon({ src, label }) {
  */
 // Tags the playstyle map already says: path and stance
 const SHEET_TAGS = new Set(["fast-tech", "fast-expand"]);
+const EXPAND_MIN_GAMES = 10;
+// Tags about the army, which strat lines already show
+const ARMY_TAGS = new Set(["base-raider", "batmaster", "casters"]);
+const isArmyTag = (t) => ARMY_TAGS.has(t.key) || t.key.startsWith("mass-") || t.kind === "rare";
 
 export default function ProfileBuilds({ builds, compact = false, sheet = false }) {
   if (!builds || builds.of === 0) return null;
   const pairs = builds.heroPairs.slice(0, compact ? 1 : 3);
   // Beside the map the army row is the fighting army: neutral units such as the Shredder are left out
   const units = builds.units.filter((u) => !sheet || !u.id.startsWith("n")).slice(0, compact ? 4 : 6);
-  const tags = sheet ? (builds.tags || []).filter((t) => !SHEET_TAGS.has(t.key)) : builds.tags;
+  // The ways they play, each with its average army: shown in place of the single unit list
+  const strats = builds.strats || [];
+  const tags = (builds.tags || []).filter((t) => !(sheet && SHEET_TAGS.has(t.key)) && !(strats.length > 0 && isArmyTag(t)));
   const timed = builds.timings?.games >= 3;
+  // Expansions in the opening, from games with build timings: stored hall counts include late halls and rebuilt mains
+  const expandShare = builds.timings?.games >= EXPAND_MIN_GAMES ? builds.timings.expandShare : null;
 
   return (
     <span className={`pbd${compact ? " pbd--compact" : ""}${sheet ? " pbd--sheet" : ""}`}>
@@ -154,7 +257,7 @@ export default function ProfileBuilds({ builds, compact = false, sheet = false }
           <Timeline timings={builds.timings} />
         </span>
       )}
-      {pairs.length > 0 && (
+      {pairs.length > 0 && !(compact && strats.length > 0) && (
         <span className="pbd-row">
           <span className="ps-label ps-label--row">{compact ? "Runs" : "Hero pairs"}</span>
           <span className="pbd-items">
@@ -168,24 +271,26 @@ export default function ProfileBuilds({ builds, compact = false, sheet = false }
           </span>
         </span>
       )}
-      {units.length > 0 && (
+      {strats.length > 0 ? (
+        <StratLines strats={strats} />
+      ) : units.length > 0 && (
         <span className="pbd-row">
           <span className="ps-label ps-label--row">Army</span>
           <span className="pbd-items">
             {units.map((u) => (
-              <span key={u.id} className="pbd-unit" title={`${name(u.id)} in ${u.games} of ${builds.of} games`}>
+              <span key={u.id} className="pbd-unit" title={u.share != null ? `${name(u.id)}: ${Math.round(u.share * 100)}% of units trained, in ${u.games} of ${builds.of} games` : `${name(u.id)} in ${u.games} of ${builds.of} games`}>
                 <Icon src={getUnitImage(u.id)} label={name(u.id)} />
-                <span className="pbd-pct">{pct(u.games, builds.of)}</span>
+                <span className="pbd-pct">{u.share != null ? `${Math.round(u.share * 100)}%` : pct(u.games, builds.of)}</span>
               </span>
             ))}
           </span>
         </span>
       )}
-      {!sheet && <span className="pbd-row">
+      {!sheet && expandShare != null && <span className="pbd-row">
         <span className="ps-label ps-label--row">Expands</span>
-        <span className="pbd-expand">
-          in {pct(builds.expands, builds.of)} of games
-          {timed && builds.timings.expand != null && `, median ${mmss(builds.timings.expand)}`}
+        <span className="pbd-expand" title={`A hall before 8:00, from ${builds.timings.games} games with build timings`}>
+          by 8:00 in {Math.round(expandShare * 100)}% of games
+          {builds.timings.expand != null && `, median ${mmss(builds.timings.expand)}`}
         </span>
       </span>}
     </span>

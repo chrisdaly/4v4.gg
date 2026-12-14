@@ -88,6 +88,100 @@ const WORKERS = new Set(['hpea', 'opeo', 'uaco', 'ewsp']);
 // any of these means an expansion
 const BASE_HALLS = new Set(['htow', 'ogre', 'etol', 'unpl']);
 
+// Food per unit, to find a game's main unit by weight rather than head count:
+// ten Chimaeras outweigh twelve Archers. Units not listed count as 2.
+const FOOD = {
+  hfoo: 2, hrif: 3, hkni: 4, hmpr: 2, hsor: 2, hspt: 3, hgry: 4, hmtm: 3, hgyr: 1, hdhw: 3, hmtt: 4,
+  ogru: 3, ohun: 2, orai: 3, okod: 4, oshm: 2, odoc: 2, ospw: 2, otau: 5, ocat: 3, owyv: 4, otbr: 2,
+  ugho: 2, ucry: 4, ugar: 2, uabo: 4, umtw: 4, uban: 2, unec: 2, ufro: 7, uobs: 3, ubsp: 5, ushd: 1,
+  earc: 2, esen: 3, edry: 3, edoc: 4, edot: 2, emtg: 7, ehip: 2, ehpr: 3, echm: 5, efdr: 2, ebal: 4,
+};
+const food = (id) => FOOD[id] ?? 2;
+// A way of playing is a go-to strat from this share of the player's games
+export const STRAT_MIN_SHARE = 0.2;
+// Fewer games than this is a one-off, not a strat
+const STRAT_MIN_GAMES = 3;
+const STRAT_MAX = 4;
+// Under this much army food the game ended before an army existed
+const STRAT_MIN_FOOD = 10;
+
+const median = (a) => {
+  const s = [...a].sort((x, y) => x - y);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+const ranked = (items, n) => {
+  const c = new Map();
+  for (const k of items) if (k) c.set(k, (c.get(k) || 0) + 1);
+  return [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
+};
+const mapName = (raw) => (raw ? String(raw).replace(/^\d+_w3c_\d+_\d+_/, '').replace(/_.*$/, '').replace(/\.w3[mx]$/, '').replace(/([a-z])([A-Z])/g, '$1 $2') : null);
+
+/**
+ * A player's strats: their games grouped by main unit (the race unit with the
+ * most food in that game's army). "1 Archer, 10 Chimaeras" and "20 Archers"
+ * come out as two strats. Each game is `{ units, heroes? (pick order), stance?, path?, map? }`
+ * (a bare units object also works). Per strat: the hero pairs it runs, its
+ * usual stance, its maps, and per unit the usual count in games that made
+ * any plus how many games did.
+ * `tier`: 'go' from a fifth of games; 'pocket' below that when it turns the
+ * player's usual stance around (a rush from a player who usually turtles);
+ * 'some' otherwise.
+ * @returns Array<{ main, games, of, tier, stance, heroes: Array<{ids, games}>, maps: Array<{name, games}>,
+ *   units: Array<{id, usual, games}> }>
+ */
+export function stratsOf(gameRows) {
+  const games = [];
+  for (const row of gameRows) {
+    const g = row && row.units && typeof row.units === 'object' ? row : { units: row };
+    const all = Object.entries(g.units || {}).filter(([id, n]) => n > 0 && !WORKERS.has(id) && /^[hoeu][a-z]{3}$/.test(id));
+    // The player's own race: units of another race came from a shared or captured building
+    const byRace = {};
+    for (const [id, n] of all) byRace[id[0]] = (byRace[id[0]] || 0) + n * food(id);
+    const race = Object.entries(byRace).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const army = all.filter(([id]) => id[0] === race);
+    const total = army.reduce((t, [id, n]) => t + n * food(id), 0);
+    if (total < STRAT_MIN_FOOD) continue;
+    const [main] = army.reduce((best, cur) => (cur[1] * food(cur[0]) > best[1] * food(best[0]) ? cur : best));
+    games.push({ main, army: Object.fromEntries(army), heroes: (g.heroes || []).slice(0, 3), stance: g.stance || null, path: g.path || null, map: mapName(g.map) });
+  }
+  const of = games.length;
+  if (of === 0) return [];
+  const usualStance = ranked(games.map((g) => g.stance), 1)[0]?.[0] || null;
+  const byMain = {};
+  for (const g of games) (byMain[g.main] ||= []).push(g);
+  return Object.entries(byMain)
+    .filter(([, g]) => g.length >= STRAT_MIN_GAMES)
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([main, g]) => {
+      const counts = {};
+      for (const x of g) for (const [id, n] of Object.entries(x.army)) (counts[id] ||= []).push(n);
+      const units = Object.entries(counts)
+        .map(([id, ns]) => ({ id, usual: median(ns), games: ns.length, weight: (ns.reduce((t, n) => t + n, 0) / g.length) * food(id) }))
+        .filter((u) => u.weight >= food(u.id))
+        .sort((a, b) => b.weight - a.weight)
+        .slice(0, 4)
+        .map(({ weight, ...u }) => u);
+      const stance = ranked(g.map((x) => x.stance), 1)[0]?.[0] || null;
+      const path = ranked(g.map((x) => x.path), 1)[0]?.[0] || null;
+      // A pocket strat turns the player's usual stance around: a rush from a turtle, or the reverse. Neutral to defensive is a variant
+      const flips = stance && usualStance && stance !== usualStance && (stance === 'aggressive' || usualStance === 'aggressive');
+      const tier = g.length / of >= STRAT_MIN_SHARE ? 'go' : flips ? 'pocket' : 'some';
+      return {
+        main, games: g.length, of, tier, stance, path, units,
+        heroes: ranked(g.map((x) => x.heroes.slice(0, 2).join('+')), 2).map(([k, n]) => {
+          // The hero most often taken third with this pair, and in how many of its games
+          const [third] = ranked(g.filter((x) => x.heroes.slice(0, 2).join('+') === k).map((x) => x.heroes[2]), 1);
+          return { ids: k.split('+'), games: n, third: third ? { id: third[0], games: third[1] } : null };
+        }),
+        maps: ranked(g.map((x) => x.map), 2).filter(([, n]) => n > 1).map(([name, n]) => ({ name, games: n })),
+      };
+    })
+    // Pockets outrank a minor variant of the usual plan
+    .sort((a, b) => (a.tier === 'some') - (b.tier === 'some') || b.games - a.games)
+    .slice(0, STRAT_MAX);
+}
+
 function parseObj(raw) {
   if (raw && typeof raw === 'object') return raw;
   try {
@@ -100,16 +194,21 @@ function parseObj(raw) {
 
 /**
  * What a player builds, from the per-replay summaries: the hero pairs they
- * run (first two heroes, in pick order), the units that show up in the most
- * of their games, and how often they expand. Rows are
- * `{ heroes, units_summary, buildings_summary }`.
+ * run (first two heroes, in pick order), the units that make up most of
+ * their army (one Archer in every game is 100% of games but a sliver of the
+ * army), and how often they expand. Rows are
+ * `{ heroes, units_summary, buildings_summary, replay_id?, map_name? }`;
+ * `stances` maps replay id to that game's `{ stance, path }`, for pocket strats and names.
  * @returns {{ of: number, heroPairs: Array<{ids: string[], games: number}>,
- *   units: Array<{id: string, games: number}>, expands: number } | null}
+ *   units: Array<{id: string, games: number, share: number}>, expands: number } | null}
  */
-export function buildsOf(rows) {
+export function buildsOf(rows, stances = null) {
   const pairs = {};
   const thirds = {}; // pair key -> { third hero id: games }
-  const units = {};
+  const units = {}; // id -> games with any
+  const trained = {}; // id -> units trained across all games
+  let armyTotal = 0;
+  const unitRows = [];
   let of = 0;
   let expands = 0;
   for (const r of rows) {
@@ -131,8 +230,14 @@ export function buildsOf(rows) {
         thirds[key][heroes[2]] = (thirds[key][heroes[2]] || 0) + 1;
       }
     }
+    const ps = stances?.get(r.replay_id);
+    unitRows.push({ units: unitCounts || {}, heroes, stance: ps?.stance || null, path: ps?.path || null, map: r.map_name });
     for (const [id, n] of Object.entries(unitCounts || {})) {
-      if (n > 0 && !WORKERS.has(id)) units[id] = (units[id] || 0) + 1;
+      if (n > 0 && !WORKERS.has(id)) {
+        units[id] = (units[id] || 0) + 1;
+        trained[id] = (trained[id] || 0) + n;
+        armyTotal += n;
+      }
     }
     if (Object.entries(buildings || {}).some(([id, n]) => n > 0 && BASE_HALLS.has(id))) expands += 1;
   }
@@ -145,7 +250,9 @@ export function buildsOf(rows) {
       const [third] = top(thirds[k] || {}, 1);
       return { ids: k.split('+'), games, third: third ? { id: third[0], games: third[1] } : null };
     }),
-    units: top(units, 6).map(([id, games]) => ({ id, games })),
+    // Ranked by share of everything trained; `games` is how many games had any
+    units: top(trained, 6).map(([id, n]) => ({ id, games: units[id], share: n / armyTotal })),
+    strats: stratsOf(unitRows),
     expands,
   };
 }

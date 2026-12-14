@@ -730,7 +730,8 @@ router.get('/profile/:battleTag/summary', (req, res) => {
 
   const avgFp = averageFingerprints(getPlayerFingerprints(battleTag).map(parseDbFingerprint));
   const apmRaw = avgFp?.segments?.apm?.[0];
-  const { transitionPairs, groupUsage, groupCompositions } = computeActionProfileLight(getPlayerGalleryActions(battleTag));
+  // Same rows and maths as the full profile, so the card and the Mechanics tab agree. Cached until the next import
+  const { transitionPairs, groupUsage, groupCompositions } = computeActionProfile(getPlayerActionDataTop(battleTag, 300));
   const body = {
     battleTag,
     replayCount: stamp.n,
@@ -741,7 +742,9 @@ router.get('/profile/:battleTag/summary', (req, res) => {
     groupCompositions,
     ...(() => {
       const rows = getPlayerHeroRows(battleTag, 300);
-      const builds = buildsOf(rows);
+      const playstyleRows = getPlayerPlaystyleRows(battleTag, 300);
+      const stances = new Map(playstyleRows.map((r) => [r.replay_id, tryParse(r.playstyle)]).filter(([, ps]) => ps?.stance));
+      const builds = buildsOf(rows, stances);
       const timedRows = getPlayerBuildRows(battleTag, 100);
       const timed = timedRows.map((r) => tryParse(r.timings) || {}).filter((t) => Object.keys(t).length > 0);
       const { tags, medians } = buildTags({
@@ -759,7 +762,7 @@ router.get('/profile/:battleTag/summary', (req, res) => {
       const lastBuild = last
         ? { date: last.match_date, order: Object.entries(tryParse(last.timings)).sort((a, b) => a[1] - b[1]).slice(0, 16) }
         : null;
-      const sheet = playstyleSheet(getPlayerPlaystyleRows(battleTag).map((r) => ({
+      const sheet = playstyleSheet(playstyleRows.slice(0, 60).map((r) => ({
         race: r.race, replayId: r.replay_id, map: r.map_name, playstyle: tryParse(r.playstyle),
       })));
       return { firstHero: firstHeroOf(rows), builds: builds && { ...builds, tags, timings: medians, lastBuild }, sheet };
@@ -1272,7 +1275,7 @@ async function backfillFirstHeroes() {
 // Path and stance for every game, rerun whenever the rules change (bump the
 // version in the done-file name). Reads click-log heads by replay id, a few
 // replays at a time, like the build-timing backfill.
-const PLAYSTYLE_RULES_VERSION = 2;
+const PLAYSTYLE_RULES_VERSION = 3;
 const PLAYSTYLE_DONE_FILE = join(dirname(config.DB_PATH), `playstyle-backfill-v${PLAYSTYLE_RULES_VERSION}.done`);
 let playstyleBackfillRunning = false;
 async function backfillPlaystyles() {

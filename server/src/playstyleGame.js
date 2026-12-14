@@ -118,8 +118,8 @@ export function classifyGame(race, seq, ctx = null) {
     else if (exp != null && s >= exp - R.expoCoverBefore && s <= exp + R.expoCoverAfter) excused += 1;
     else towers += 1;
   }
-  // An AoW left home while the Keeper takes an early expansion is greed, not turtling
-  const aowHome = elf && at('eaom') <= 60 && !uproots.some((s) => s <= R.aowHomeBy) && !(exp != null && exp <= R.expandBy);
+  // An AoW that never uproots to creep stays home as defence, also while the Keeper takes the expansion
+  const aowHome = elf && at('eaom') <= 60 && !uproots.some((s) => s <= R.aowHomeBy);
   // Fast tech behind a tower, or walled in on one base: teching safely, not pressure
   const towerFirst = fastTech && towerTimes.some((s) => s < t2);
   const walled = exp == null && towerTimes.length >= 2;

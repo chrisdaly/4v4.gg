@@ -69,6 +69,7 @@ export const RULES = {
   raidShare: 0.25, // Raiders (Base raider) or Batriders (Batmaster) a quarter of the army
   raidGames: 0.4, // in 40%+ of games
   fastAirGames: 0.5, // fast tech becomes "Fast air" when air units are in half the games
+  expandBySec: 480,
   fastExpandSeen: 0.6, // or: expands in 60%+ of games with a median hall before 4:00
   shredderGames: 0.4, // a Goblin Shredder in 40%+ of games (11% of regulars)
   unpredictableOpeners: 10, // 10+ different openers
@@ -182,8 +183,10 @@ export function buildTags({ timed = [], units = [], baseline = {}, openers = [],
     barracks: median(games.map((g) => g.barracks).filter((s) => s != null)),
     tier2: median(games.map((g) => g.tier2).filter((s) => s != null)),
     tier3: median(games.map((g) => g.tier3).filter((s) => s != null)),
-    expand: median(games.map((g) => g.expand).filter((s) => s != null)),
-    expandShare: games.length ? games.filter((g) => g.expand != null).length / games.length : null,
+    // An expansion is a hall in the opening, the same eight minutes the path and stance read: a hall at
+    // 20:00 is a rebuilt main or a late base, not a way of playing (Tunafish: halls in 6 of 25, 1 before 8:00)
+    expand: median(games.map((g) => g.expand).filter((s) => s != null && s <= RULES.expandBySec)),
+    expandShare: games.length ? games.filter((g) => g.expand != null && g.expand <= RULES.expandBySec).length / games.length : null,
     games: games.length,
   };
 

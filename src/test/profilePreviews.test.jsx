@@ -100,3 +100,53 @@ describe('away', () => {
     expect(document.querySelector('[data-current="away"]')).not.toBeNull();
   });
 });
+
+describe('playstyle and mechanics cards', () => {
+  const base = { stats: {}, statsLoading: false, seasonGames: [], currentSeason: 25, battleTag: 'X#1' };
+  const playstyle = { summary: { replayCount: 300, segments: { apm: [0.6], hotkey: [] }, groupUsage: [], transitionPairs: [], groupCompositions: {} } };
+
+  it('opens the Playstyle and Mechanics tabs from their own cards', () => {
+    const opened = [];
+    render(<ProfilePreviews {...base} playstyle={playstyle} onOpen={(t) => opened.push(t)} />);
+    screen.getByRole('button', { name: /^Mechanics/ }).click();
+    screen.getByRole('button', { name: /^Playstyle/ }).click();
+    expect(opened).toEqual(['mechanics', 'playstyle']);
+    expect(screen.getByText('Which control groups they press, and in what order')).toBeInTheDocument();
+  });
+});
+
+describe('strat lines', () => {
+  it('names each strat, leads with its heroes and tiers a pocket strat', async () => {
+    const { StratLines } = await import('../components/profile/ProfileBuilds');
+    const strats = [
+      { main: 'earc', games: 11, of: 34, tier: 'go', stance: 'defensive', heroes: [{ ids: ['Ekee'], games: 7 }], maps: [], units: [{ id: 'earc', usual: 20, games: 11 }] },
+      { main: 'esen', games: 5, of: 34, tier: 'pocket', stance: 'aggressive', heroes: [{ ids: ['Emoo'], games: 2 }], maps: [{ name: 'Murgul Oasis', games: 3 }], units: [{ id: 'esen', usual: 13, games: 5 }] },
+    ];
+    render(<StratLines strats={strats} />);
+    expect(screen.getByText('Mass Archers')).toBeInTheDocument();
+    expect(screen.getByText('Huntress rush')).toBeInTheDocument();
+    expect(screen.getByText('Pocket')).toBeInTheDocument();
+    expect(screen.getByAltText('Priestess')).toBeInTheDocument();
+    expect(screen.getByTitle('Archers: usually 20, in 11 of 11 games')).toBeInTheDocument();
+  });
+});
+
+describe('strat names', () => {
+  it('calls aggression on one base a rush and off a fast tech a fast build', async () => {
+    const { stratName } = await import('../components/profile/ProfileBuilds');
+    expect(stratName({ main: 'esen', stance: 'aggressive', path: '1 base' })).toBe('Huntress rush');
+    expect(stratName({ main: 'owyv', stance: 'aggressive', path: 'tech' })).toBe('Fast Wind Riders');
+    expect(stratName({ main: 'earc', stance: 'defensive', path: 'expand' })).toBe('Mass Archers');
+  });
+});
+
+describe('expands row', () => {
+  it('needs ten games with build timings and uses their share', async () => {
+    const { default: ProfileBuilds } = await import('../components/profile/ProfileBuilds');
+    const base = { of: 255, heroPairs: [], units: [], expands: 115 };
+    const { rerender } = render(<ProfileBuilds builds={{ ...base, timings: { games: 1, expandShare: 0 } }} />);
+    expect(screen.queryByText('Expands')).not.toBeInTheDocument();
+    rerender(<ProfileBuilds builds={{ ...base, timings: { games: 40, expandShare: 0.1, expand: 300 } }} />);
+    expect(screen.getByText(/by 8:00 in 10% of games/)).toBeInTheDocument();
+  });
+});

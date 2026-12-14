@@ -124,17 +124,20 @@ describe('building positions', () => {
 });
 
 describe('AoW at home', () => {
-  it('is not defensive when the Keeper takes an expansion by 5:00', () => {
-    // MOCKBA's usual: AoW 0:32, Tree of Life 2:48, Tier 2 3:40
-    const g = classifyGame('Night Elf', seq([8, 'eate'], [17, 'emow'], [31, 'eaom'], [69, 'Ekee'], [118, 'eden'], [168, 'etol'], [220, 'etoa']));
-    expect(g).toMatchObject({ path: 'expand', stance: 'neutral' });
+  // MOCKBA's usual: AoW 0:32, Tree of Life 2:48, Tier 2 3:40
+  const open = [[8, 'eate'], [17, 'emow'], [31, 'eaom'], [69, 'Ekee'], [118, 'eden'], [168, 'etol'], [220, 'etoa']];
+  it('is a defensive expand when the Keeper takes the expansion and the AoW never creeps', () => {
+    expect(classifyGame('Night Elf', seq(...open))).toMatchObject({ path: 'expand', stance: 'defensive' });
+  });
+  it('is a neutral expand when the AoW uproots to creep', () => {
+    expect(classifyGame('Night Elf', seq(...open, [200, 'd00c5']))).toMatchObject({ path: 'expand', stance: 'neutral' });
   });
 });
 
 describe('expand and tech together', () => {
   it('fast Tier 2 after an early Tree of Life is a neutral expand, not aggression', () => {
-    // FOALS, Lilious: Tree of Life 2:38, Tier 2 3:22
-    const g = classifyGame('Night Elf', seq([8, 'eate'], [17, 'emow'], [31, 'eaom'], [158, 'etol'], [202, 'etoa']));
+    // FOALS, Lilious: Tree of Life 2:38, Tier 2 3:22, AoW out creeping
+    const g = classifyGame('Night Elf', seq([8, 'eate'], [17, 'emow'], [31, 'eaom'], [158, 'etol'], [202, 'etoa'], [230, 'd00c5']));
     expect(g).toMatchObject({ path: 'expand', stance: 'neutral' });
     expect(g.why).toContain('fast-tech');
   });

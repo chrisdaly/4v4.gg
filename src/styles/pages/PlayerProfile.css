@@ -1960,6 +1960,7 @@ a.pb-country:hover {
 
 /* Profile section tabs, under the strip */
 .pt {
+  scroll-margin-top: var(--space-12);
   display: flex;
   gap: var(--space-8);
   max-width: 1600px;
@@ -1998,7 +1999,7 @@ a.pb-country:hover {
 /* ── Previews row: a taste of the Stats and Activity tabs ── */
 .pv {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-4);
   max-width: 1600px;
   margin: 0 auto var(--space-6);
@@ -2096,7 +2097,6 @@ a.pb-country:hover {
   border-radius: 1px 1px 0 0;
 }
 .pv-bars > span[data-current="true"] { background: var(--gold); }
-/* The current season's games all came before the break: outlined, not lit */
 /* Seasons not played: a faint tick on the baseline, so the active ones carry the shape */
 .pv-bars > span[data-empty="true"]:not([data-current]) {
   background: var(--grey-dark);
@@ -2164,10 +2164,29 @@ a.pb-country:hover {
   height: 24px;
   border-radius: var(--radius-sm);
 }
-@media (max-width: 1200px) and (min-width: 901px) {
+@media (max-width: 1400px) and (min-width: 901px) {
   .pv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pv > :first-child { grid-column: 1 / -1; }
 }
+.pv-mech { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+/* The Mechanics card has room: a bigger fingerprint and bigger group rows */
+.pv-style--mech { gap: var(--space-6); flex-wrap: wrap; }
+.pv-glyph--lg { width: 190px; height: 190px; }
+.pv-style--mech .pv-mech-group { font-size: var(--text-xs); gap: var(--space-3); }
+.pv-style--mech .pv-mech-key { width: 26px; height: 26px; }
+.pv-style--mech .pv-mech-units img { width: 30px; height: 30px; }
+.pv-mech-group { display: flex; align-items: center; gap: var(--space-2); font: var(--text-xxs) var(--font-mono); color: #fff; }
+.pv-mech-key {
+  width: 20px; height: 20px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--grey-mid); border-radius: var(--radius-sm); color: var(--gold);
+}
+.pv-mech-pct { width: 3.5ch; text-align: right; color: var(--grey-light); }
+.pv-mech-bar { flex: none; width: 72px; height: 6px; border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.pv-mech-bar > span { display: block; height: 100%; background: var(--gold); border-radius: var(--radius-sm); }
+.pv-mech-role { width: 9ch; letter-spacing: 0.06em; text-transform: uppercase; font-size: var(--text-xxs); }
+.pv-mech-uname { font-size: 10px; color: var(--grey-light); }
+.pv-mech-units { display: inline-flex; gap: 2px; }
+.pv-mech-units img { width: 22px; height: 22px; border-radius: var(--radius-sm); }
+.pv-mech-caption { font: var(--text-xxs) var(--font-mono); color: var(--grey-light); }
 
 .pv-heroes {
   display: flex;
@@ -2437,6 +2456,10 @@ a.pb-country:hover {
   gap: var(--space-4);
   min-width: 0;
 }
+.pss-maps { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+/* With the control-group fingerprint beside the map, the caption goes below both */
+.pss--stack { flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+.pss--stack .pss-side { gap: var(--space-2); }
 .pss-quad {
   flex: none;
   width: 132px;
@@ -2462,6 +2485,33 @@ a.pb-country:hover {
 .pss-surprise-row img { width: 22px; height: 22px; border-radius: var(--radius-sm); }
 /* Beside the map, heroes and army are icons only */
 .pbd--sheet .pbd-pair-name { display: none; }
+.pbd-strats { display: flex; flex-direction: column; gap: var(--space-3); }
+.pbd-strat { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: start; padding-top: var(--space-3); border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.pbd-strat:first-child { padding-top: 0; border-top: 0; }
+.pbd-strat-heroes { display: inline-flex; gap: 3px; }
+.pbd .pbd-strat-heroes img, .pbd .pbd-strat-heroes .pbd-txt { width: 44px; height: 44px; border: 1px solid rgba(var(--gold-muted-rgb), 0.5); }
+.pbd .pbd-strat-alt img, .pbd .pbd-strat-alt .pbd-txt { width: 30px; height: 30px; opacity: 0.8; }
+.pbd-strat-alt { align-self: end; }
+.pbd .pbd-strat-third img, .pbd .pbd-strat-third .pbd-txt { width: 36px; height: 36px; border: 1px solid rgba(var(--gold-muted-rgb), 0.5); }
+.pbd-strat-third { align-self: end; }
+.pbd-strat-body { display: grid; gap: var(--space-2); min-width: 0; }
+.pbd-strat-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.pbd-strat-name { font-family: var(--font-display); font-size: var(--text-sm); color: #f0ece2; }
+.pbd-strat-tier { font: var(--text-xxxs) var(--font-mono); padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(var(--gold-muted-rgb), 0.5); color: var(--gold); background: var(--gold-tint); }
+.pbd-strat[data-tier="pocket"] .pbd-strat-tier { color: #f08a6c; border-color: rgba(240, 138, 108, 0.5); background: rgba(240, 138, 108, 0.12); }
+.pbd-strat[data-tier="some"] .pbd-strat-tier { color: var(--grey-light); border-color: var(--grey-dark); background: none; }
+.pbd-strat-of { margin-left: auto; font: var(--text-xxs) var(--font-mono); color: var(--grey-light); }
+.pbd-strat-units { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }
+.pbd-strat-unit { display: inline-grid; gap: 3px; width: 28px; }
+.pbd-strat-bar { height: 3px; border-radius: 2px; background: var(--gold); opacity: 0.8; }
+.pbd-strat-unit[data-rare] { opacity: 0.55; }
+.pbd-strat-maps { display: inline-flex; gap: var(--space-2); align-self: flex-start; margin-left: var(--space-2); padding-left: var(--space-3); border-left: 1px solid rgba(255, 255, 255, 0.08); }
+.pbd-strat-map { position: relative; display: inline-flex; font: var(--text-xxxs) var(--font-mono); color: var(--grey-light); }
+.pbd .pbd-strat-map img { width: 34px; height: 34px; border-radius: var(--radius-sm); border: 1px solid rgba(255, 255, 255, 0.15); object-fit: cover; }
+.pbd-strat-map-name { align-self: center; }
+.pbd-strat-map-n { position: absolute; right: -4px; bottom: -4px; min-width: 15px; padding: 0 3px; border-radius: 8px; background: #0b0f1a; border: 1px solid rgba(255, 255, 255, 0.2); color: #f0ece2; text-align: center; line-height: 14px; }
+.pbd-strat-map:has(.pbd-strat-map-name) .pbd-strat-map-n { position: static; margin-left: 4px; border: 0; background: none; }
+.pbd-section .pbd .pbd-strat-unit { width: 36px; }
 
 /* Player gate: full-bleed splash screens. Searching (plain frame),
    pick list (Shadow Hunter), not found (Demon Hunter). */

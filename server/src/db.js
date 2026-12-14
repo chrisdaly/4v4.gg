@@ -2550,9 +2550,10 @@ export function getPlayerFingerprintStamp(battleTag) {
  */
 export function getPlayerHeroRows(battleTag, limit = 300) {
   return db.prepare(`
-    SELECT rpa.heroes, rpa.units_summary, rpa.buildings_summary
+    SELECT rpa.replay_id, rpa.heroes, rpa.units_summary, rpa.buildings_summary, r.map_name
     FROM replay_player_actions rpa
     JOIN replay_players rp ON rp.replay_id = rpa.replay_id AND rp.player_id = rpa.player_id
+    LEFT JOIN replays r ON r.id = rpa.replay_id
     WHERE rp.battle_tag = ?
     ORDER BY rpa.replay_id DESC
     LIMIT ?

@@ -90,16 +90,20 @@ function Quad({ sheet, size = 132 }) {
 
 /**
  * The preview card's playstyle: the map, a one-line caption, and the rare
- * surprise. Spans only: the card is a button.
+ * surprise. `lead` (the control-group fingerprint) sits beside the map, with
+ * the caption below both. Spans only: the card is a button.
  */
-export default function PlaystyleSheet({ sheet }) {
+export default function PlaystyleSheet({ sheet, lead = null }) {
   if (!sheet || sheet.games < SHEET_MIN_GAMES) return null;
   const head = sheetHeadline(sheet);
   const side = sideClause(sheet);
   const s = sheet.surprise;
   return (
-    <span className="pss">
-      <Quad sheet={sheet} />
+    <span className={`pss${lead ? " pss--stack" : ""}`}>
+      <span className="pss-maps">
+        {lead}
+        <Quad sheet={sheet} />
+      </span>
       <span className="pss-side">
         <span className="pss-cap">
           {head.text}

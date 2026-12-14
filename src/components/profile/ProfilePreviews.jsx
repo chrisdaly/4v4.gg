@@ -3,7 +3,7 @@ import { Skeleton } from "../ui";
 import TransitionGlyph from "../replay-lab/TransitionGlyph";
 import ProfileBuilds from "./ProfileBuilds";
 import PlaystyleSheet, { SHEET_MIN_GAMES } from "./PlaystyleSheet";
-import { HERO_IMAGES, SHORT_NAMES } from "../replay-lab/PlaystyleReport";
+import { HERO_IMAGES, SHORT_NAMES, getGroupUnits, inferRole } from "../replay-lab/PlaystyleReport";
 
 // Games together before a teammate or opponent counts in the preview. Lower
 // and a 3-0 stranger tops the list.
@@ -89,9 +89,9 @@ export function careerBars(seasonGames, currentSeason) {
   };
 }
 
-function Card({ label, extra, onOpen, children }) {
+function Card({ label, extra, onOpen, title, children }) {
   return (
-    <button type="button" className="pv-card" onClick={onOpen}>
+    <button type="button" className="pv-card" onClick={onOpen} title={title}>
       <span className="pv-head">
         <span className="ps-label">{label}</span>
         <span className="pv-head-right">
@@ -148,18 +148,59 @@ function FirstHeroes({ hero }) {
   );
 }
 
-function PlaystyleCard({ playstyle, battleTag, onOpen }) {
+function PlaystyleCard({ playstyle, onOpen }) {
   const s = playstyle?.summary;
   const hero = s?.firstHero;
   // Enough games on the main race: the path and stance map leads the card
   const sheet = s?.sheet?.games >= SHEET_MIN_GAMES ? s.sheet : null;
   return (
-    <Card label="Playstyle" onOpen={() => onOpen("playstyle")}>
+    <Card label="Playstyle" onOpen={() => onOpen("playstyle")} title={s ? (sheet ? `Path and stance from ${sheet.race}, ${sheet.games} recent games; builds from ${fmt(s.replayCount)} replays` : `From ${fmt(s.replayCount)} replays`) : undefined}>
       {sheet ? (
         <PlaystyleSheet sheet={sheet} />
       ) : s ? (
-        <span className="pv-style">
-          <span className="pv-glyph">
+        hero && <FirstHeroes hero={hero} />
+      ) : (
+        <CardStatus playstyle={playstyle} />
+      )}
+      {s?.builds && <ProfileBuilds builds={s.builds} compact sheet={!!sheet} />}
+    </Card>
+  );
+}
+
+/**
+ * The control groups a player uses: each group's share of presses and what is
+ * usually in it, and the pair of groups they flick between most.
+ */
+export function groupsSummary(groupUsage, groupCompositions) {
+  // The same count as the Mechanics tab's group list: presses plus assigns, every group used
+  const used = (groupUsage || []).filter((g) => g.used + g.assigned > 0);
+  const total = used.reduce((t, g) => t + g.used + g.assigned, 0);
+  if (total === 0) return null;
+  const top = Math.max(...used.map((g) => g.used + g.assigned));
+  const groups = [...used]
+    .sort((a, b) => (a.group === 0) - (b.group === 0) || a.group - b.group)
+    .map((g) => {
+      const units = getGroupUnits(groupCompositions?.[String(g.group)] || []);
+      return {
+        group: g.group,
+        share: (g.used + g.assigned) / total,
+        bar: (g.used + g.assigned) / top,
+        role: inferRole(units),
+        units: units.slice(0, 4),
+      };
+    });
+  return { groups };
+}
+
+/** How the player's hands work: the control-group fingerprint, their groups and their main loop. */
+function MechanicsCard({ playstyle, battleTag, onOpen }) {
+  const s = playstyle?.summary;
+  const g = s && groupsSummary(s.groupUsage, s.groupCompositions);
+  return (
+    <Card label="Mechanics" onOpen={() => onOpen("mechanics")} title={s ? `From ${fmt(s.replayCount)} replays` : undefined}>
+      {s ? (
+        <span className="pv-style pv-style--mech">
+          <span className="pv-glyph pv-glyph--lg">
             <TransitionGlyph
               mini
               transitionPairs={s.transitionPairs}
@@ -169,23 +210,36 @@ function PlaystyleCard({ playstyle, battleTag, onOpen }) {
               playerName={battleTag}
             />
           </span>
-          {hero && <FirstHeroes hero={hero} />}
+          {g ? (
+            <span className="pv-mech">
+              {g.groups.map((x) => (
+                <span key={x.group} className="pv-mech-group" title={`Group ${x.group}: ${Math.round(x.share * 100)}% of group presses and assigns`}>
+                  <span className="pv-mech-key">{x.group}</span>
+                  <span className="pv-mech-bar"><span style={{ width: `${Math.round(x.bar * 100)}%` }} /></span>
+                  <span className="pv-mech-pct">{Math.round(x.share * 100)}%</span>
+                  <span className="pv-mech-role" style={{ color: x.role.color }}>{x.role.label}</span>
+                  <span className="pv-mech-units">
+                    {x.units.map((u) => (u.img ? <img key={u.id} src={u.img} alt={u.name} title={u.name} /> : <span key={u.id} className="pv-mech-uname">{u.name}</span>))}
+                  </span>
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span className="pv-mech-caption">Which control groups they press, and in what order</span>
+          )}
         </span>
-      ) : playstyle?.failed ? (
-        <span className="pv-empty">Could not reach the replay server</span>
-      ) : playstyle?.missing ? (
-        <span className="pv-empty">No replays read yet. Open the tab to import them.</span>
       ) : (
-        <Skeleton $w="120px" $h="120px" />
-      )}
-      {s?.builds && <ProfileBuilds builds={s.builds} compact sheet={!!sheet} />}
-      {sheet ? (
-        <span className="pv-foot">{sheet.race}, {sheet.games} recent games</span>
-      ) : (
-        s && <span className="pv-foot">from {fmt(s.replayCount)} replays</span>
+        <CardStatus playstyle={playstyle} />
       )}
     </Card>
   );
+}
+
+/** Loading, unreachable, or nothing imported yet: shared by both replay cards. */
+function CardStatus({ playstyle }) {
+  if (playstyle?.failed) return <span className="pv-empty">Could not reach the replay server</span>;
+  if (playstyle?.missing) return <span className="pv-empty">No replays read yet. Open the tab to import them.</span>;
+  return <Skeleton $w="120px" $h="120px" />;
 }
 
 /**
@@ -201,7 +255,8 @@ export default function ProfilePreviews({ playstyle, battleTag, stats, statsLoad
 
   return (
     <section className="pv reveal" style={{ "--delay": "0.085s" }} aria-label="More on this player">
-      <PlaystyleCard playstyle={playstyle} battleTag={battleTag} onOpen={onOpen} />
+      <PlaystyleCard playstyle={playstyle} onOpen={onOpen} />
+      <MechanicsCard playstyle={playstyle} battleTag={battleTag} onOpen={onOpen} />
       <Card label="Allies and rivals" onOpen={() => onOpen("stats")}>
         {statsLoading && !hasPeople ? (
           <span className="pv-people">

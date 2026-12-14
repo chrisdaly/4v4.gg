@@ -112,3 +112,15 @@ describe('build tags', () => {
     expect(buildTags({ timed }).tags.find((t) => t.key === 'fast-expand')).toMatchObject({ value: 224, games: 3, of: 6 });
   });
 });
+
+describe('expansion share', () => {
+  it('counts a hall in the first eight minutes only', async () => {
+    const { buildTags } = await import('../../server/src/buildTags.js');
+    const early = { ogre: 300, obar: 40 };
+    const late = { ogre: 1210, obar: 40 };
+    const none = { obar: 40 };
+    const { medians } = buildTags({ timed: [early, late, none, none] });
+    expect(medians.expandShare).toBe(0.25);
+    expect(medians.expand).toBe(300);
+  });
+});
