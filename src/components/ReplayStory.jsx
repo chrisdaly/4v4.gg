@@ -43,14 +43,6 @@ const ULT_ICON = {
   AEme: "btnmetamorphosis", AEtq: "btntranquility", AEsf: "btnstarfall", ANdo: "btndoom",
 };
 const itemSrc = (id) => (ITEM_ICON[id] ? `/hotkeys/icons/${ITEM_ICON[id]}.webp` : null);
-// numbered stops for a raider's trip: positions where they stopped, plus Staff of Teleportation landings
-function raidMarks(s) {
-  const ms = [
-    ...(s.route || []).filter((r) => r.show).map((r) => ({ kind: "stop", t: r.t, x: r.x, y: r.y, label: r.at, note: r.note })),
-    ...(s.events || []).filter((e) => e.kind === "staff").map((e) => ({ kind: "staff", t: e.t, x: e.x, y: e.y, from: e.from, label: `Staff to ${e.to}` })),
-  ].sort((a, b) => a.t - b.t);
-  return ms.map((m, i) => ({ ...m, i: i + 1 }));
-}
 function ItemIcon({ it }) {
   const src = itemSrc(it.id);
   return (
@@ -301,37 +293,30 @@ export default function ReplayStory({ data, mapId }) {
         );
       });
     }
-    if (s.kind === "raids" && s.path?.length) {
+    if (s.kind === "raids" && s.leg !== undefined) {
+      // one trip at a time: earlier trips faint, this trip bright and numbered, ending on its teleport
       const home = data.spawns.find((p) => p.name === s.raider);
       const col = TEAM_HEX[home.team];
-      const marks = raidMarks(s);
-      // break the walking path at each Staff jump, so a teleport is not drawn as a walk across the map
-      const segs = [[]];
-      s.path.forEach((q, i) => {
-        if (i && marks.some((m) => m.kind === "staff" && m.t > s.path[i - 1][0] && m.t <= q[0] + 30)) segs.push([]);
-        segs[segs.length - 1].push(q);
-      });
+      const [a, b] = s.legT;
+      const marks = (s.marks || []).filter((m) => m.t >= a && m.t <= b);
+      const seg = (lo, hi) => s.path.filter((q) => q[0] >= lo && q[0] <= hi);
+      const line = (pts, k, op, w) => pts.length > 1 && <polyline key={k} points={pts.map((q) => `${q[1] * V},${q[2] * V}`).join(" ")} fill="none" stroke={col} strokeWidth={w} strokeOpacity={op} strokeLinejoin="round" strokeLinecap="round" />;
+      const jump = marks.find((m) => m.kind === "staff");
+      const walk = seg(a - 1, jump ? jump.t - 1 : b);
       return (
         <>
-          {segs.map((sg, k) => (
-            <polyline key={k} points={sg.map((q) => `${q[1] * V},${q[2] * V}`).join(" ")} fill="none" stroke={col} strokeWidth="4" strokeOpacity="0.75" strokeDasharray="10 7" strokeLinejoin="round" />
-          ))}
-          {marks.filter((m) => m.kind === "staff").map((m) => {
-            const [x0, y0] = [m.from[0] * V, m.from[1] * V], [x1, y1] = [m.x * V, m.y * V];
-            const cx = (x0 + x1) / 2, cy = Math.min(y0, y1) - 90;
-            return <path key={`s${m.t}`} d={`M${x0},${y0} Q${cx},${cy} ${x1},${y1}`} fill="none" stroke="#fcdb33" strokeWidth="3" strokeDasharray="3 7" strokeOpacity="0.9" />;
-          })}
-          {(s.events || []).filter((e) => e.kind === "sell").map((e) => (
-            <text key={`c${e.t}`} x={e.x * V + 22} y={e.y * V - 20} fontSize="22" fill="#ffb4a8" stroke="#0b0a08" strokeWidth="5" paintOrder="stroke" fontFamily="var(--font-mono)">$</text>
-          ))}
+          {line(seg(0, a - 1), "past", 0.18, 3)}
+          {line(walk, "now", 0.95, 6)}
+          {jump && (() => {
+            const [x0, y0] = [jump.from[0] * V, jump.from[1] * V], [x1, y1] = [jump.x * V, jump.y * V];
+            return <path d={`M${x0},${y0} Q${(x0 + x1) / 2},${Math.min(y0, y1) - 80} ${x1},${y1}`} fill="none" stroke="#fcdb33" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" />;
+          })()}
           {marks.map((m) => (
-            <g key={`m${m.t}`}>
-              {m.kind === "staff" && itemSrc("stel") && <image href={itemSrc("stel")} x={m.x * V - 18} y={m.y * V - 50} width="36" height="36" />}
-              <circle cx={m.x * V} cy={m.y * V} r="17" fill={m.kind === "staff" ? "#fcdb33" : col} stroke="#0b0a08" strokeWidth="3" />
-              <text x={m.x * V} y={m.y * V + 7} textAnchor="middle" fontSize="19" fontWeight="700" fill="#0b0a08" fontFamily="var(--font-mono)">{m.i}</text>
+            <g key={m.t}>
+              <circle cx={m.x * V} cy={m.y * V} r="20" fill={m.kind === "staff" ? "#fcdb33" : col} stroke="#0b0a08" strokeWidth="3" />
+              <text x={m.x * V} y={m.y * V + 8} textAnchor="middle" fontSize="22" fontWeight="700" fill="#0b0a08" fontFamily="var(--font-mono)">{m.i}</text>
             </g>
           ))}
-          {!ghost && s.icon && <HeroImg icon={s.icon} x={home.x * V - 22} y={home.y * V - 120} size={44} stroke={col} />}
         </>
       );
     }
@@ -542,7 +527,7 @@ export default function ReplayStory({ data, mapId }) {
           </svg>
         </MapFrame>
         <Legend>
-          <Clock>{s.kind === "openings" ? "0:00 - 7:00" : s.kind === "shopping" ? "whole game" : s.kind === "spawns" ? "0:00" : s.kind === "why" ? `end ${mmss(s.t0)}` : s.kind === "fight" ? mmss(s.t0) : `${mmss(s.t0)} - ${mmss(s.t1)}`}</Clock>
+          <Clock>{s.span ? `${mmss(s.span[0])} - ${mmss(s.span[1])}` : s.kind === "openings" ? "0:00 - 7:00" : s.kind === "shopping" ? "whole game" : s.kind === "spawns" ? "0:00" : s.kind === "why" ? `end ${mmss(s.t0)}` : s.kind === "fight" ? mmss(s.t0) : `${mmss(s.t0)} - ${mmss(s.t1)}`}</Clock>
           <span><Square /> base</span>
           {s.kind === "openings" && <span><Ring /> first creep camp (dashed line = went to harass a base)</span>}
           {s.kind === "expos" && <span><Hall /> expansion (town hall order)</span>}
@@ -555,7 +540,7 @@ export default function ReplayStory({ data, mapId }) {
       <Steps>
         {steps.map((st, i) => (
           <Step key={i} data-i={i} ref={(el) => { refs.current[i] = el; }} $on={i === active} $kind={st.kind}>
-            <StepTime>{st.kind === "openings" ? "0:00 - 7:00" : st.kind === "shopping" ? "whole game" : st.kind === "spawns" ? "0:00" : st.kind === "why" ? `end ${mmss(st.t0)}` : `${mmss(st.t0)} - ${mmss(st.t1)}`}</StepTime>
+            <StepTime>{st.span ? `${mmss(st.span[0])} - ${mmss(st.span[1])}` : st.kind === "openings" ? "0:00 - 7:00" : st.kind === "shopping" ? "whole game" : st.kind === "spawns" ? "0:00" : st.kind === "why" ? `end ${mmss(st.t0)}` : `${mmss(st.t0)} - ${mmss(st.t1)}`}</StepTime>
             <StepTitle>{st.title}</StepTitle>
             <StepText>{st.text}</StepText>
             {st.kind === "openings" && st.openings?.some((r) => r.items?.length || r.shop) && (
@@ -584,10 +569,9 @@ export default function ReplayStory({ data, mapId }) {
               </Bought>
             )}
             {st.race && <Race race={st.race} cut={st.raceCut === undefined ? 240 : st.raceCut} />}
-            {st.kind === "raids" && st.path?.length > 0 && (
+            {st.kind === "raids" && st.leg !== undefined && (
               <RouteList>
-                <GroupHead>Where {st.raider} went</GroupHead>
-                {raidMarks(st).map((m) => (
+                {st.marks.filter((m) => m.t >= st.legT[0] && m.t <= st.legT[1]).map((m) => (
                   <li key={m.t}>
                     <b style={{ background: m.kind === "staff" ? "#fcdb33" : TEAM_HEX[data.players.find((p) => p.name === st.raider)?.team || 1] }}>{m.i}</b>
                     <span className="t">{mmss(m.t)}</span>

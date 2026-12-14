@@ -670,11 +670,12 @@ for r in [r for r in rows if r['harass']]:
         t = ms / 1000
         if kind != 'unit' or ux is None or stel_t is None or t < stel_t or not (path[0][0] <= t <= path[-1][0] + 30): continue
         q = (C['kx'] * ux + C['bx'], C['ky'] * uy + C['by'])
-        prev = next((track[n][j] for j in range(int(t // 30) - 1, -1, -1) if j < len(track[n]) and track[n][j]), None)
+        prev = next((track[n][j] for j in range(int(t // 30) - (0 if t % 30 >= 20 else 1), -1, -1) if j < len(track[n]) and track[n][j]), None)
         mine_side = min(sp.values(), key=lambda b: dist(q, (b['x'], b['y'])))
         # a unit-target item use far from the hero, landing on own team's ground, is the Staff carrying them there
         if prev and dist(prev, q) > 0.3 and mine_side['team'] == team[n] and not any(e_['kind'] == 'staff' and t - e_['t'] < 45 for e_ in evs):
-            evs.append({'t': round(t), 'kind': 'staff', 'x': round(q[0], 3), 'y': round(q[1], 3), 'from': [round(prev[0], 3), round(prev[1], 3)],
+            tps = sum(1 for it_ in (e for p_ in mk['players'] if p_['name'] == n for e in p_['events'] if e['k'] == 'item' and e['id'] == 'stwp') if it_['ms'] / 1000 < t)
+            evs.append({'t': round(t), 'kind': 'staff', 'tp': tps > 0, 'fromAt': place(prev, n, t), 'x': round(q[0], 3), 'y': round(q[1], 3), 'from': [round(prev[0], 3), round(prev[1], 3)],
                         'to': 'home' if dist(q, home_q) < 0.16 else place(q, n, t)})
     for it in bought(n, path[0][0], path[-1][0] + 30):
         q = pos(n, it['t'] // 30)
@@ -714,8 +715,28 @@ for r in [r for r in rows if r['harass']]:
     if lv_at[low] < min(lv_at[x] for x in others):
         signs.append(f"{low}'s first hero was level {lv_at[low]} at {mm(cut_t)}, behind every teammate ({', '.join(f'{x} {lv_at[x]}' for x in others)}), with {nn(camps7[low], 'camp')} creeped before 7:00")
     txt += f" What it did to {TN[3 - team[n]]}:" if signs else f" No sign it cost {TN[3 - team[n]]} anything: no expansion had to be rebuilt."
-    arc.append({'kind': 'raids', 'gear': gear, 'sales': sales, 'route': route, 'path': path, 'events': evs, 'stops': [x for _, x in stops], 'title': f"{n}'s raids", 't0': visits[0][0] + 1, 't1': visits[-1][0], 'text': txt,
+    marks = sorted([{'kind': 'stop', 't': r_['t'], 'x': r_['x'], 'y': r_['y'], 'label': r_['at'], 'note': r_.get('note', '')} for r_ in route if r_.get('show')]
+                   + [{'kind': 'staff', 't': e_['t'], 'x': e_['x'], 'y': e_['y'], 'from': e_['from'], 'note': '',
+                       'label': ('Staff or TP' if e_['tp'] else 'Staff') + f" to {e_['to']}" + (f" from {e_['fromAt']}" if e_['fromAt'] != 'home' else '')} for e_ in evs if e_['kind'] == 'staff'], key=lambda m: m['t'])
+    for k_, m in enumerate(marks): m['i'] = k_ + 1
+    legs, cur_ = [], []
+    for m in marks:
+        cur_.append(m)
+        if m['kind'] == 'staff': legs.append(cur_); cur_ = []
+    if cur_: legs.append(cur_)
+    leg_steps = []
+    for k_, lg in enumerate(legs):
+        a_, b_ = lg[0]['t'], lg[-1]['t'] + (0 if lg[-1]['kind'] == 'staff' else 30)
+        met_ = sorted({o for m in lg for o in names if team[o] != team[n] and o in m['note']})
+        hit = [m['label'] for m in lg if m['kind'] == 'stop' and any(x in m['label'] for x in names if team[x] != team[n])]
+        lt = (f"Raided {join(list(dict.fromkeys(hit)))}." if hit else "Away from the enemy.") + (f" {join(met_)} came to meet him." if met_ else " Nobody came to meet him.")
+        cr_ = [m for m in lg if 'creeped' in m['note']]
+        if cr_: lt += f" Creeped on the way ({join([m['label'] for m in cr_])})."
+        if lg[-1]['kind'] == 'staff': lt += f" Then {lg[-1]['label'].replace('Staff', 'the Staff', 1).replace(' to home', ' took him home', 1).replace(' to ', ' took him to ', 1)} at {mm(lg[-1]['t'])}."
+        leg_steps.append({'kind': 'raids', 'sub': True, 'leg': k_, 'legT': [a_, b_], 'span': [a_, b_], 'title': f"{n}'s raids, trip {k_ + 1}", 'text': lt})
+    arc.append({'kind': 'raids', 'gear': gear, 'sales': sales, 'route': route, 'path': path, 'events': evs, 'marks': marks, 'title': f"{n}'s raids", 't0': visits[0][0] + 1, 't1': visits[-1][0], 'text': txt,
                 'signs': signs, 'raider': n, 'visits': [{'t': t, 'target': v} for t, v in visits], 'icon': r['icon'], 'unit': mix[0] if mix else None})
+    for ls in leg_steps: arc.append({**arc[-1], 'gear': [], 'sales': [], 'signs': [], **ls})
 # towers: where and when. Towers at an expansion are normal; towers in the main early mean the main felt unsafe.
 TW = json.load(open(f'out/towers-{M}.json'))
 PID = {p['id']: p['name'].split('#')[0] for p in dump['players']}
