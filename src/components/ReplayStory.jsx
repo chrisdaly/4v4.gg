@@ -66,6 +66,7 @@ const BOARD_ROWS = [
   ["largestArmy", "Largest army", (v) => v],
   ["final", "At final fight", (v) => (v ? "yes" : "no")],
 ];
+const data_won = (board, t) => board.some((p) => p.team === t && p.won);
 function Board({ board, step }) {
   const cols = [1, 2].map((t) => board.filter((p) => p.team === t));
   const lit = new Set(step.rows || []);
@@ -74,12 +75,23 @@ function Board({ board, step }) {
     <BoardBox>
       <table>
         <thead>
+          <tr className="teams">
+            <th />
+            {cols.map((ps, k) => (
+              <th key={k} colSpan={ps.length} className="gap" style={{ color: TEAM_HEX[k + 1], borderBottom: `3px solid ${TEAM_HEX[k + 1]}` }}>
+                {k === 0 ? "Blue" : "Red"}{data_won(board, k + 1) ? " · won" : ""}
+              </th>
+            ))}
+            <th colSpan={2} className="gap">Totals</th>
+          </tr>
           <tr>
             <th />
             {cols.map((ps, k) => ps.map((p, i) => (
               <th key={p.name} className={`${i === 0 ? "gap" : ""} ${focus.has(p.name) ? "fo" : ""}`} style={{ color: TEAM_HEX[k + 1] }}>
-                <span className="hs">{(p.heroes?.length ? p.heroes : []).map((h) => <img key={h} src={`/heroes/${h}.jpeg`} alt={h} />)}</span>
-                <span>{p.name}</span>
+                <span className="hs">{(p.heroes || []).filter((h) => h.icon).map((h) => (
+                  <span key={h.hero} className="hl" title={`${h.hero} level ${h.lv}`}><img src={`/heroes/${h.icon}.jpeg`} alt={h.hero} /><b>{h.lv}</b></span>
+                ))}</span>
+                <span className="nm">{p.name}</span>
               </th>
             )))}
             <th className="gap tot" style={{ color: TEAM_HEX[1] }}>Blue</th>
@@ -978,14 +990,20 @@ const RouteList = styled.ol`
   em { font-style: normal; color: var(--grey-light); }
 `;
 const BoardBox = styled.div`
-  overflow-x: auto; background: rgba(11, 10, 8, 0.7); border: 1px solid var(--grey-mid); border-radius: var(--radius-md); padding: var(--space-3);
+  overflow-x: auto; max-width: 100%; background: rgba(11, 10, 8, 0.7); border: 1px solid var(--grey-mid); border-radius: var(--radius-md); padding: var(--space-3);
   table { border-collapse: collapse; width: 100%; font-family: var(--font-mono); font-size: var(--text-xs); }
   th { font: var(--text-xxs) var(--font-display); padding: 4px 3px; vertical-align: bottom; max-width: 64px; }
   th .hs { display: flex; justify-content: center; gap: 1px; margin-bottom: 3px; }
-  th .hs img { width: 20px; height: 20px; border: 1px solid #666; border-radius: 2px; }
+  th .hl { position: relative; display: inline-block; }
+  th .hl img { width: 20px; height: 20px; border: 1px solid #666; border-radius: 2px; display: block; }
+  th .hl b { position: absolute; right: 0; bottom: -2px; font: 700 10px var(--font-mono); color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 2px #000; }
+  th .nm { color: inherit; }
+  tr.teams th { font: 700 var(--text-xxs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.12em; padding-bottom: 4px; }
   th span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   td { text-align: center; padding: 7px 3px; color: #fff; transition: opacity 0.3s; font-size: var(--text-xxs); }
-  td.lbl { text-align: left; color: var(--grey-light); font-size: var(--text-xxs); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+  td.lbl { text-align: left; color: var(--grey-light); font-size: var(--text-xxxs); text-transform: uppercase; letter-spacing: 0.04em; white-space: normal; width: 74px; line-height: 1.15; }
+  table { table-layout: auto; }
+  td, th { font-size: var(--text-xxxs); }
   .gap { border-left: 1px solid rgba(255, 255, 255, 0.15); }
   .tot { font-weight: 700; }
   tr.dim td { opacity: 0.18; }

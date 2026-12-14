@@ -949,9 +949,9 @@ for m in lastf['roster']['missing']:
 # why they won, told on the scoreboard: one step per line of the board, the rest dimmed
 at_final = {n: n not in [m['name'] for m in lastf['roster']['missing']] for n in names}
 ins['board'] = [{'name': p['name'], 'team': team[p['name']], 'race': p['race'], 'heroKills': p['heroKills'], 'xp': p['xp'],
-                 'goldMined': p['goldMined'], 'woodMined': p['woodMined'], 'upkeepLost': p['upkeepLost'], 'kills': p['kills'],
+                 'won': p['won'], 'goldMined': p['goldMined'], 'woodMined': p['woodMined'], 'upkeepLost': p['upkeepLost'], 'kills': p['kills'],
                  'largestArmy': p['largestArmy'], 'final': at_final[p['name']],
-                 'heroes': [h.get('icon') for st_ in arc if st_['kind'] == 'heroes' for r_ in st_['heroRows'] if r_['name'] == p['name'] for h in r_['heroes'] if h.get('icon')]} for p in mk['players']]
+                 'heroes': [{'icon': next((v for kk, v in ICON.items() if HN.get(kk) == h['hero']), None), 'hero': h['hero'], 'lv': h['lv']} for h in hero_levels(p['name'], ins['durationSec'])]} for p in mk['players']]
 best = lambda k, hi=True: (max if hi else min)(mk['players'], key=lambda p: p[k])['name']
 T_ = ins['durationSec']
 B = []
