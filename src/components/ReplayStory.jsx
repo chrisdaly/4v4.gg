@@ -715,8 +715,8 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
                 {(() => {
                   const all = Object.values(st.mmr || {}).filter(Boolean);
                   const lo = Math.min(...all) - 80, hi = Math.max(...all) + 80;
-                  const W = 600, L = 20, R = 20;
-                  const X = (m) => L + ((m - lo) / (hi - lo || 1)) * (W - L - R);
+                  const W = 600, H = 210, T = 26, B = 26;
+                  const Y = (m) => T + (1 - (m - lo) / (hi - lo || 1)) * (H - T - B);
                   const tagOf = (n) => data.players.find((p) => p.name === n)?.tag;
                   const at = (n) => st.ats?.find((a) => a.names.includes(n));
                   return Object.entries(st.lanes).map(([ln, ps]) => {
@@ -725,43 +725,52 @@ export default function ReplayStory({ data, mapId, profilePics = {}, playerCount
                     return (
                       <div key={ln} className="lane">
                         <span className="hd">{ln} lane{l && <> · <b style={{ color: TEAM_HEX[1] }}>{l.blue}</b> v <b style={{ color: TEAM_HEX[2] }}>{l.red}</b></>}</span>
-                        <svg viewBox={`0 0 ${W} 200`} width="100%" role="img" aria-label={`${ln} lane MMR`}>
-                          <line x1={L} x2={W - R} y1="100" y2="100" stroke="#fff" strokeOpacity="0.15" />
-                          {rows.map((ns, k) => {
-                            const t = k + 1, y = k === 0 ? 64 : 136, r = 20;
-                            // players within 40px of each other (an AT shares one MMR) sit side by side under one label
+                        <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${ln} lane MMR`}>
+                          {/* Blue on the left, Red on the right, MMR up the page: the site's usual team dot chart, one per lane */}
+                          {[0, 1].map((k) => {
+                            const t = k + 1, cx0 = k === 0 ? 230 : 370, r = 20, side = k === 0 ? -1 : 1;
+                            const ns = rows[k].filter((n) => st.mmr?.[n]);
+                            const mean = ns.reduce((a, n) => a + st.mmr[n], 0) / (ns.length || 1);
+                            // an AT shares one MMR, so its players sit side by side, outward from the centre
                             const cl = [];
-                            ns.filter((n) => st.mmr?.[n]).sort((a, b) => st.mmr[a] - st.mmr[b]).forEach((n) => {
-                              const c = cl.find((g) => Math.abs(X(st.mmr[g[0]]) - X(st.mmr[n])) < 2 * r + 4);
+                            ns.sort((a, b) => st.mmr[b] - st.mmr[a]).forEach((n) => {
+                              const c = cl.find((g) => Math.abs(Y(st.mmr[g[0]]) - Y(st.mmr[n])) < 2 * r + 2);
                               if (c) c.push(n); else cl.push([n]);
                             });
-                            return cl.map((g) => {
-                              const cx = g.reduce((a, n) => a + X(st.mmr[n]), 0) / g.length;
-                              const ms = [...new Set(g.map((n) => st.mmr[n]))];
-                              const ly = k === 0 ? y - r - 10 : y + r + 22;
-                              return (
-                                <g key={g.join()}>
-                                  <line x1={cx} x2={cx} y1={y + (k === 0 ? r : -r)} y2="100" stroke={TEAM_HEX[t]} strokeOpacity="0.5" />
-                                  {g.map((n, gi) => {
-                                    const x = cx + (gi - (g.length - 1) / 2) * (2 * r + 4);
-                                    const tag = tagOf(n), pic = profilePics?.[tag], cc = playerCountries?.[tag];
-                                    const id = `av-${ln}-${k}-${gi}-${Math.round(cx)}`;
-                                    return (
-                                      <g key={n}>
-                                        <clipPath id={id}><circle cx={x} cy={y} r={r} /></clipPath>
-                                        <image href={pic || raceSrc(st.races[n])} x={x - r} y={y - r} width={2 * r} height={2 * r} clipPath={`url(#${id})`} preserveAspectRatio="xMidYMid slice" />
-                                        <circle cx={x} cy={y} r={r} fill="none" stroke={at(n) ? "var(--at-purple)" : TEAM_HEX[t]} strokeWidth="3" />
-                                        <image href={raceSrc(st.races[n])} x={x - r - 4} y={y + r - 14} width="16" height="16" />
-                                        {cc && <image href={`https://flagcdn.com/32x24/${cc.toLowerCase()}.png`} x={x + r - 12} y={y + r - 12} width="16" height="12" />}
-                                      </g>
-                                    );
-                                  })}
-                                  <text x={cx} y={ly} textAnchor="middle" fill="#fcdb33" fontSize="16" fontFamily="var(--font-display)">{g.join(" · ")}</text>
-                                  <text x={cx} y={ly + (k === 0 ? -18 : 17)} textAnchor="middle" fill="#ddd" fontSize="13" fontFamily="var(--font-mono)">{g.some(at) ? "AT " : ""}{ms.join(" / ")}</text>
-                                </g>
-                              );
-                            });
+                            return (
+                              <g key={k}>
+                                <line x1={cx0 - 40 * side * -1} x2={cx0} y1={Y(mean)} y2={Y(mean)} stroke={TEAM_HEX[t]} strokeWidth="3" strokeOpacity="0.6" />
+                                <text x={W / 2 + side * 6} y={Y(mean) + 5} textAnchor={k === 0 ? "end" : "start"} fill={TEAM_HEX[t]} fontSize="14" fontWeight="700" fontFamily="var(--font-mono)">{Math.round(mean)}</text>
+                                {cl.map((g) => {
+                                  const y = Y(st.mmr[g[0]]);
+                                  const ms = [...new Set(g.map((n) => st.mmr[n]))];
+                                  const xs = g.map((_, gi) => cx0 + side * gi * (2 * r + 4));
+                                  const lx = xs[xs.length - 1] + side * (r + 10);
+                                  return (
+                                    <g key={g.join()}>
+                                      {g.map((n, gi) => {
+                                        const x = xs[gi];
+                                        const tag = tagOf(n), pic = profilePics?.[tag], cc = playerCountries?.[tag];
+                                        const id = `av-${ln}-${k}-${gi}-${Math.round(y)}`;
+                                        return (
+                                          <g key={n}>
+                                            <clipPath id={id}><circle cx={x} cy={y} r={r} /></clipPath>
+                                            <image href={pic || raceSrc(st.races[n])} x={x - r} y={y - r} width={2 * r} height={2 * r} clipPath={`url(#${id})`} preserveAspectRatio="xMidYMid slice" />
+                                            <circle cx={x} cy={y} r={r} fill="none" stroke={at(n) ? "var(--at-purple)" : TEAM_HEX[t]} strokeWidth="3" />
+                                            <image href={raceSrc(st.races[n])} x={x - r - 4} y={y + r - 14} width="16" height="16" />
+                                            {cc && <image href={`https://flagcdn.com/32x24/${cc.toLowerCase()}.png`} x={x + r - 12} y={y + r - 12} width="16" height="12" />}
+                                          </g>
+                                        );
+                                      })}
+                                      <text x={lx} y={y - 2} textAnchor={k === 0 ? "end" : "start"} fill="#fcdb33" fontSize="16" fontFamily="var(--font-display)">{g.join(" · ")}</text>
+                                      <text x={lx} y={y + 15} textAnchor={k === 0 ? "end" : "start"} fill="#ddd" fontSize="13" fontFamily="var(--font-mono)">{g.some(at) ? "AT " : ""}{ms.join(" / ")}</text>
+                                    </g>
+                                  );
+                                })}
+                              </g>
+                            );
                           })}
+                          <line x1={W / 2} x2={W / 2} y1={T - 10} y2={H - B + 10} stroke="#fff" strokeOpacity="0.12" />
                         </svg>
                       </div>
                     );
