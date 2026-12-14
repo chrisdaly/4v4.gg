@@ -5,6 +5,7 @@ import { addClient } from '../sse.js';
 import { getOnlineUsers, getStatus } from '../signalr.js';
 import { publicLimiter } from '../middleware/rateLimit.js';
 import { isValidApiKey } from '../middleware/auth.js';
+import { parseChatQuery, highlightTerms } from '../chatQuery.js';
 import { generateMatchBlurb } from '../matchBlurb.js';
 
 const router = Router();
@@ -37,22 +38,26 @@ function toCursor(value) {
 }
 
 // GET /api/chat/search?q=&player=&fields=&since=24h|7d|30d|all&before=&after=&offset=&limit=
-//   q       text substring (optional when player is given)
-//   fields  'message' (default): q matches the message text only;
-//           'all': q also matches the author's name or battleTag
-//   player  battleTag (exact) or name prefix
+//   q       search syntax (chatQuery.js): words (each a word prefix),
+//           "exact phrase", -exclude, from:author, before:/after:date
+//   fields  'message' (default): words match the message text only;
+//           'all': a single plain word also matches an author's name prefix
+//   player  battleTag (exact) or name prefix; from: in q does the same
 //   since   lookback, default 24h. Anything wider needs the admin key in
 //           X-API-Key; without it the relay answers 403.
-//   before/after  ISO bounds on received_at (optional), always inside `since`
-// -> { query, player, since, windowHours, results, total, offset, limit }
+//   before/after  ISO bounds on received_at (optional), always inside `since`;
+//           before:/after: in q do the same
+// -> { query, player, since, windowHours, terms, results, total, offset, limit }
+//   terms   the words a client should highlight in each result
 router.get('/search', searchLimiter, (req, res) => {
   const q = String(req.query.q || '').trim();
-  const player = String(req.query.player || '').trim();
-  if (!q && !player) {
-    return res.status(400).json({ error: 'q or player is required' });
-  }
   if (q && q.length < 2) {
     return res.status(400).json({ error: 'q must be at least 2 characters' });
+  }
+  const parsed = parseChatQuery(q);
+  const player = String(req.query.player || parsed.from || '').trim();
+  if (!parsed.terms.some((t) => !t.neg) && !player) {
+    return res.status(400).json({ error: 'search for a word or from:someone, not only -exclusions' });
   }
   if (player && player.length < 2) {
     return res.status(400).json({ error: 'player must be at least 2 characters' });
@@ -64,7 +69,6 @@ router.get('/search', searchLimiter, (req, res) => {
   if (since !== PUBLIC_SINCE && !isValidApiKey(req.headers['x-api-key'])) {
     return res.status(403).json({ error: `Searching beyond ${PUBLIC_SINCE} needs the admin key` });
   }
-  const fields = req.query.fields === 'all' ? 'all' : 'message';
   const before = toCursor(req.query.before);
   const after = toCursor(req.query.after);
   if (before === undefined || after === undefined) {
@@ -73,23 +77,38 @@ router.get('/search', searchLimiter, (req, res) => {
   const limit = Math.min(Math.max(parseInt(req.query.limit || '50', 10) || 50, 1), SEARCH_MAX_LIMIT);
   const offset = Math.max(parseInt(req.query.offset || '0', 10) || 0, 0);
 
+  const plain = parsed.terms.length === 1 && !parsed.terms[0].neg && !parsed.terms[0].phrase && !parsed.from;
   const windowHours = SEARCH_SINCE_HOURS[since];
   const filters = {
-    q: q || null,
-    fields,
+    terms: parsed.terms,
+    nameTerm: req.query.fields === 'all' && plain ? parsed.terms[0].text : null,
     player: player || null,
     playerMatch: 'prefix',
     sinceHours: windowHours,
-    before,
-    after,
+    before: before || parsed.before,
+    after: after || parsed.after,
   };
+  let results;
+  let total;
+  try {
+    results = queryMessages(filters, limit, offset);
+    total = countMessages(filters);
+  } catch (err) {
+    // every term reaches FTS5 quoted, so this should not happen; if a query
+    // still trips the parser, say so rather than 500
+    if (/fts5|MATCH/i.test(err.message)) {
+      return res.status(400).json({ error: 'could not read that search' });
+    }
+    throw err;
+  }
   res.json({
     query: q || null,
     player: player || null,
     since,
     windowHours,
-    results: queryMessages(filters, limit, offset),
-    total: countMessages(filters),
+    terms: highlightTerms(parsed.terms),
+    results,
+    total,
     offset,
     limit,
   });

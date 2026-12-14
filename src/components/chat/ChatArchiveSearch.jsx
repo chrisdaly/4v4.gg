@@ -10,7 +10,9 @@ import { RELAY_URL } from "../../lib/relay";
 /**
  * The chat archive, searched: what /chat shows in place of the stream while
  * its search field holds a query. It asks the relay's GET /api/chat/search
- * (text, author name or battleTag), lists the hits newest first, opens the
+ * (search syntax in server/src/chatQuery.js: words, "phrases", -exclude,
+ * from:, before:/after:; a lone word also finds an author), lists the hits
+ * newest first, opens the
  * minutes around a hit in place, and every hit's time links back into the
  * stream at that line.
  *
@@ -341,15 +343,35 @@ const MoreWrap = styled.div`
   padding: var(--space-4) 0;
 `;
 
-function Highlight({ text, query }) {
-  if (!query || query.length < 2) return text;
-  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const parts = String(text).split(new RegExp(`(${escaped})`, "gi"));
-  return parts.map((part, i) =>
-    part.toLowerCase() === query.toLowerCase() ? <mark key={i}>{part}</mark> : part
-  );
+/* Marks every search term in a line. The relay hands back the terms (words
+   and phrases, operators stripped); a phrase's words may sit across any
+   punctuation, the way the index matched them. */
+export function termsPattern(terms) {
+  const alts = (terms || [])
+    .filter((t) => t && t.length >= 2)
+    .sort((a, b) => b.length - a.length)
+    .map((t) => t.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^\\p{L}\\p{N}]+"));
+  return alts.length ? new RegExp(`(${alts.join("|")})`, "giu") : null;
 }
 
+function Highlight({ text, terms }) {
+  const re = useMemo(() => termsPattern(terms), [terms]);
+  if (!re) return text;
+  // split() with one capture group puts the matches at the odd indexes
+  return String(text).split(re).map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part));
+}
+
+const SYNTAX_HINT = '"exact phrase"  ·  -exclude  ·  from:name  ·  before:2026-12-01  ·  after:';
+
+
+// The search syntax, one quiet line under the window pills
+const Hint = styled.div`
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xxxs);
+  color: var(--grey-mid);
+  white-space: pre-wrap;
+`;
 
 // Fills the panel's body over the stream, which stays mounted underneath
 const Wrap = styled.div`
@@ -368,6 +390,10 @@ export default function ChatArchiveSearch({ query, isAdmin = false, adminKey = "
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
+  // what the relay said was wrong with the query itself (a 400)
+  const [queryError, setQueryError] = useState(null);
+  // the words to mark, as the relay parsed them
+  const [terms, setTerms] = useState([]);
   // How many lines the same search finds in the whole archive, asked for
   // alongside a narrower window so an admin knows whether to widen it
   const [archiveTotal, setArchiveTotal] = useState(null);
@@ -401,6 +427,7 @@ export default function ChatArchiveSearch({ query, isAdmin = false, adminKey = "
       setLoadingMore(true);
     }
     setError(false);
+    setQueryError(null);
 
     try {
       const request = fetch(searchUrl(q, win, offset), { headers });
@@ -415,9 +442,19 @@ export default function ChatArchiveSearch({ query, isAdmin = false, adminKey = "
       }
       const res = await request;
       if (seq !== searchSeqRef.current) return; // a newer search took over
+      if (res.status === 400) {
+        const body = await res.json().catch(() => ({}));
+        if (seq !== searchSeqRef.current) return;
+        setResults([]);
+        setTotal(null);
+        setQueryError(body.error || "The relay could not read that search.");
+        setLoading(false);
+        return;
+      }
       if (!res.ok) throw new Error(`relay said ${res.status}`);
       const data = await res.json();
       if (seq !== searchSeqRef.current) return;
+      if (offset === 0) setTerms(Array.isArray(data.terms) ? data.terms : [q]);
       const page = data.results || [];
       setResults((prev) => (offset === 0 ? page : [...prev, ...page]));
       setTotal(typeof data.total === "number" ? data.total : null);
@@ -558,18 +595,18 @@ export default function ChatArchiveSearch({ query, isAdmin = false, adminKey = "
   // Where a line lives in the stream, carrying the words that found it
   const chatHref = useCallback((line) => {
     if (line.msgId == null || !line.receivedAt) return null;
-    const hl = ran?.q ? `&hl=${encodeURIComponent(ran.q)}` : "";
+    const hl = terms[0] ? `&hl=${encodeURIComponent(terms[0])}` : "";
     return `/chat?m=${encodeURIComponent(line.msgId)}&at=${encodeURIComponent(line.receivedAt)}${hl}`;
-  }, [ran]);
+  }, [terms]);
 
   const renderContextLine = useCallback(
-    (line) => <Highlight text={line.text} query={ran?.q || ""} />,
-    [ran]
+    (line) => <Highlight text={line.text} terms={terms} />,
+    [terms]
   );
 
   const renderLine = useCallback((line) => (
     <>
-      <Highlight text={line.text} query={ran?.q || ""} />
+      <Highlight text={line.text} terms={terms} />
       {line.msgId != null && line.receivedAt && (
         <ContextButton
           type="button"
@@ -582,7 +619,7 @@ export default function ChatArchiveSearch({ query, isAdmin = false, adminKey = "
         </ContextButton>
       )}
     </>
-  ), [ran, openHit, toggleContext]);
+  ), [terms, openHit, toggleContext]);
 
   const renderAfterLine = useCallback((line) => {
     if (!openHit || openHit.msgId !== line.msgId) return null;
@@ -653,7 +690,7 @@ export default function ChatArchiveSearch({ query, isAdmin = false, adminKey = "
       {total != null && total > results.length
         ? `${results.length} of ${total} lines`
         : `${results.length} line${results.length === 1 ? "" : "s"}`}
-      {` for "${ran.q}"`}
+      {` for ${ran.q.includes('"') ? ran.q : `"${ran.q}"`}`}
       {` · ${ran.since === "all" ? "whole archive" : `last ${sinceLabel(ran.since)}`}`}
       {ran.since !== "all" && archiveTotal != null && total != null && archiveTotal > total && (
         <>
@@ -685,6 +722,7 @@ export default function ChatArchiveSearch({ query, isAdmin = false, adminKey = "
           </Pill>
         ))}
       </Row>
+      <Hint data-search-hint>{SYNTAX_HINT}</Hint>
 
       {metaLine}
 
@@ -696,9 +734,9 @@ export default function ChatArchiveSearch({ query, isAdmin = false, adminKey = "
         </Results>
       ) : results.length === 0 ? (
         <Empty data-no-match>
-          {error
+          {queryError || (error
             ? "The relay did not answer. Try that again."
-            : `Nothing in ${ran.since === "all" ? "the archive" : `the last ${sinceLabel(ran.since)}`}.${isAdmin && ran.since !== "all" ? " Try a wider window." : ""}`}
+            : `Nothing in ${ran.since === "all" ? "the archive" : `the last ${sinceLabel(ran.since)}`}.${isAdmin && ran.since !== "all" ? " Try a wider window." : ""}`)}
         </Empty>
       ) : (
         <Results>
