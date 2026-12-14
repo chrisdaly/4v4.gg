@@ -18,6 +18,8 @@ import { getPriorityQueueHead, removeFromPriorityQueue } from '../db.js';
 import { buildFactSheet, generateWithPrompt, SYSTEM_PROMPT, generateStructuredParts, STRUCTURED_SYSTEM_PROMPT } from '../matchBlurb.js';
 import { getMatchBlurb } from '../db.js';
 import { requireApiKey } from '../middleware/auth.js';
+import { getReplayStory, setReplayStoryStatus } from '../db.js';
+import { llmRewriteStory } from '../storyLlm.js';
 import { sendAlert } from '../alerts.js';
 import { getDiskHealth } from '../diskMonitor.js';
 
@@ -1771,6 +1773,26 @@ router.get('/import-queue', requireApiKey, (_req, res) => {
 router.delete('/import-queue/:battleTag', requireApiKey, (req, res) => {
   removeFromPriorityQueue(decodeURIComponent(req.params.battleTag));
   res.json({ ok: true });
+});
+
+// POST /api/admin/story/:matchId/llm[?model=claude-opus-5-5] -> LLM rewrite of a stored replay story, using the
+// relay's own key. Saved next to the rule story as storyLlm; the match page shows it with ?story=llm.
+router.post('/story/:matchId/llm', requireApiKey, async (req, res) => {
+  const { matchId } = req.params;
+  if (!/^[0-9a-f]{24}$/.test(matchId)) return res.status(400).json({ error: 'bad match id' });
+  if (!config.ANTHROPIC_API_KEY) return res.status(503).json({ error: 'no ANTHROPIC_API_KEY on the relay' });
+  const row = getReplayStory(matchId);
+  if (!row || row.status !== 'ready' || !row.story) return res.status(404).json({ error: 'no story for this match yet (analyze it first)' });
+  try {
+    const ins = JSON.parse(row.story);
+    const model = typeof req.query.model === 'string' && /^claude-[a-z0-9-]+$/.test(req.query.model) ? req.query.model : 'claude-opus-5-5';
+    const r = await llmRewriteStory(ins, { apiKey: config.ANTHROPIC_API_KEY, model });
+    ins.storyLlm = r.storyLlm; ins.storyLlmModel = r.model;
+    setReplayStoryStatus(matchId, 'ready', { story: JSON.stringify(ins) });
+    res.json({ model: r.model, usage: r.usage, sections: r.sections });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
 });
 
 export default router;
