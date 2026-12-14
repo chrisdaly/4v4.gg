@@ -144,12 +144,12 @@ function LameBars({ lame }) {
 // income (gold + wood spent) below. Blue fills above each zero line, Red below. This step's time is left bright
 // and the rest dimmed; fights are ticks on the axis.
 function LeadStrip({ data, st }) {
-  const W = 600, L = 92, R = 44, rowH = 44, gap = 10, axis = 16;
+  const W = 600, L = 118, R = 54, rowH = 44, gap = 10, axis = 16;
   const dur = data.durationSec / 60;
   const X = (m) => L + (m / dur) * (W - L - R);
   const rows = [
-    { key: "h", label: "Strength", sub: "hero levels", vals: data.heroLead || [], fmt: (v) => `${v > 0 ? "+" : ""}${v} lv` },
-    { key: "s", label: "Income", sub: "gold + wood spent", vals: data.lead || [], fmt: (v) => `${v > 0 ? "+" : ""}${(v / 1000).toFixed(1)}k` },
+    { key: "h", label: "Strength", sub: "hero levels", icon: "btnattack", vals: data.heroLead || [], fmt: (v) => `${v > 0 ? "+" : ""}${v} lv` },
+    { key: "s", label: "Income", sub: "gold + wood", icon: "btnchestofgold", vals: data.lead || [], fmt: (v) => `${v > 0 ? "+" : ""}${(v / 1000).toFixed(1)}k` },
   ].filter((r) => r.vals.length);
   const H = rows.length * (rowH + gap) + axis;
   const whole = ["board", "spawns", "summary"].includes(st.kind);
@@ -157,6 +157,7 @@ function LeadStrip({ data, st }) {
   return (
     <LeadBox>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Hero level lead and spend lead per minute">
+        <title>No army chart: replays record orders, not deaths, so the army alive at any minute is unknown.</title>
         {rows.map((r, k) => {
           const top = k * (rowH + gap), zero = top + rowH / 2;
           const mx = Math.max(...r.vals.map(Math.abs), r.key === "h" ? 3 : 1000);
@@ -169,8 +170,9 @@ function LeadStrip({ data, st }) {
             <g key={r.key}>
               <clipPath id={`ls-${r.key}-up`}><rect x="0" y={top} width={W} height={rowH / 2} /></clipPath>
               <clipPath id={`ls-${r.key}-dn`}><rect x="0" y={zero} width={W} height={rowH / 2} /></clipPath>
-              <text x="0" y={top + 16} fill="#eee" fontSize="13" fontFamily="var(--font-display)">{r.label}</text>
-              <text x="0" y={top + 30} fill="#999" fontSize="10" fontFamily="var(--font-mono)">{r.sub}</text>
+              <image href={`/hotkeys/icons/${r.icon}.webp`} x="0" y={top + 6} width="28" height="28" />
+              <text x="34" y={top + 18} fill="#eee" fontSize="13" fontFamily="var(--font-display)">{r.label}</text>
+              <text x="34" y={top + 31} fill="#999" fontSize="10" fontFamily="var(--font-mono)">{r.sub}</text>
               <path d={area} fill={TEAM_HEX[1]} fillOpacity="0.55" clipPath={`url(#ls-${r.key}-up)`} />
               <path d={area} fill={TEAM_HEX[2]} fillOpacity="0.55" clipPath={`url(#ls-${r.key}-dn)`} />
               <line x1={L} x2={W - R} y1={zero} y2={zero} stroke="#fff" strokeOpacity="0.25" />
@@ -186,12 +188,13 @@ function LeadStrip({ data, st }) {
             <rect x={X(a)} y="0" width={Math.max(3, X(b) - X(a))} height={H - axis} fill="none" stroke="#fff" strokeOpacity="0.7" />
           </>
         )}
-        {data.fights.map((f) => <rect key={f.min} x={X(f.min - 1)} y={H - axis} width={Math.max(2, X(f.min) - X(f.min - 1))} height="4" fill="#fcdb33" />)}
+        <text x="34" y={H - axis + 5} fill="#fcdb33" fontSize="10" fontFamily="var(--font-mono)">fights</text>
+        {data.fights.map((f) => <rect key={f.min} x={X(f.min - 1)} y={H - axis} width={Math.max(2, X(f.min) - X(f.min - 1))} height="5" fill="#fcdb33" />)}
         {Array.from({ length: Math.floor(dur / 5) + 1 }, (_, i) => i * 5).map((m) => (
           <text key={m} x={X(m)} y={H - 1} textAnchor="middle" fill="#888" fontSize="10" fontFamily="var(--font-mono)">{m}:00</text>
         ))}
       </svg>
-      <span className="lg">Blue above each line, Red below. Outlined = this step. Gold ticks = fights. No army chart: replays record orders, not deaths, so the army alive at any minute is unknown.</span>
+      <span className="lg">Blue ahead above each line, Red below. Box = this step.</span>
     </LeadBox>
   );
 }
