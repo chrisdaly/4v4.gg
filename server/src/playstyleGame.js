@@ -107,7 +107,8 @@ export function classifyGame(race, seq, ctx = null) {
   // Protectors in an enemy base are an AP rush whenever they go up; without positions, fall back to an early Hunter's Hall and two Protectors
   const ap = elf && (proxyProtectors > 0 || (at('edob') <= R.huntBy && (count.etrp || 0) >= 2 && at('etrp') <= R.apBy));
   const towerRush = proxyTowers > 0;
-  const dkGhouls = undead && has('Udea') && at('ugho') <= R.ghoulsBy && !has('skul') && exp == null;
+  // Ghouls by 4:00 with no skull and no expansion: a ghoul push, whichever hero leads it
+  const ghoulRush = undead && at('ugho') <= R.ghoulsBy && !has('skul') && exp == null;
   const earlyShop = shop != null && race in R.shopBy && shop <= R.shopBy[race];
 
   towerTimes.sort((a, b) => a - b);
@@ -133,13 +134,13 @@ export function classifyGame(race, seq, ctx = null) {
   // Teching on top of an early expansion is greed, not pressure
   const pressureTech = fastTech && !(exp != null && exp < t2);
   if (defensiveTech) stance = 'defensive';
-  else if (pressureTech || treeFirst || creepExpand || earlyShop || hunt || ap || towerRush || dkGhouls) stance = 'aggressive';
+  else if (pressureTech || treeFirst || creepExpand || earlyShop || hunt || ap || towerRush || ghoulRush) stance = 'aggressive';
   else if (towers >= R.defensiveTowers || aowHome) stance = 'defensive';
 
   const why = [
     ['tree-first', treeFirst], ['creep-expand', creepExpand], ['tower-before-tech', towerFirst],
     ['walled', walled], ['fast-tech', fastTech], ['early-shop', earlyShop], ['hunt', hunt],
-    ['ap-rush', ap], ['tower-rush', towerRush], ['dk-ghouls', dkGhouls], ['towers', towers >= R.defensiveTowers], ['aow-home', aowHome],
+    ['ap-rush', ap], ['tower-rush', towerRush], ['ghoul-rush', ghoulRush], ['towers', towers >= R.defensiveTowers], ['aow-home', aowHome],
     ['t3-expand', t3Expand],
   ].filter(([, on]) => on).map(([k]) => k);
   return { path, stance, why, ap };

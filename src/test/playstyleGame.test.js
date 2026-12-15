@@ -51,9 +51,14 @@ describe('classifyGame', () => {
     expect(classifyGame('Night Elf', seq(...open, [150, 'd00c5'])).stance).toBe('neutral');
   });
 
-  it('Death Knight and ghouls with no skull and no expansion are aggressive', () => {
+  it('ghouls with no skull and no expansion are aggressive', () => {
     expect(classifyGame('Undead', seq([20, 'usep'], [40, 'Udea'], [90, 'ugho'], [300, 'unp1'])).stance).toBe('aggressive');
     expect(classifyGame('Undead', seq([20, 'usep'], [40, 'Udea'], [90, 'ugho'], [100, 'skul'], [300, 'unp1'])).stance).toBe('neutral');
+  });
+
+  it('ghouls with no skull and no expansion are aggressive under any hero', () => {
+    expect(classifyGame('Undead', seq([20, 'usep'], [40, 'Ulic'], [90, 'ugho'], [300, 'unp1'])).stance).toBe('aggressive');
+    expect(classifyGame('Undead', seq([20, 'usep'], [40, 'Udre'], [90, 'ugho'], [300, 'unp1'])).why).toContain('ghoul-rush');
   });
 
   it('Orc Fortress then the pocket hall is an expand', () => {
