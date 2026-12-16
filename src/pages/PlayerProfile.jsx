@@ -1523,10 +1523,10 @@ const PlayerProfile = () => {
           {playstyle?.summary?.sheet?.games >= SHEET_MIN_GAMES && (
             <section className="activity-section pbd-section">
               <div className="section-header">
-                <h2 className="section-title">Path and stance</h2>
+                <h2 className="section-title">Greed, safe, aggression</h2>
                 <span className="section-hint">first eight minutes of their last {playstyle.summary.sheet.games} games</span>
               </div>
-              <PlaystyleSheet sheet={playstyle.summary.sheet} />
+              <PlaystyleSheet sheet={playstyle.summary.sheet} name={playerName} />
             </section>
           )}
           {playstyle?.summary?.builds && (

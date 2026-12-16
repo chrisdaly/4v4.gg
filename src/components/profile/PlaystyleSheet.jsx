@@ -1,5 +1,6 @@
 import React from "react";
 import { getUnitImage } from "../replay-lab/PlaystyleReport";
+import PlaystyleTriangle, { triangleCompare } from "./PlaystyleTriangle";
 
 // Fewer main-race games than this and the map is too thin to read
 export const SHEET_MIN_GAMES = 4;
@@ -7,8 +8,6 @@ export const SHEET_MIN_GAMES = 4;
 export const HEADLINE_SHARE = 0.4;
 
 const NOUN = { expand: "expand", tech: "tech", "1 base": "one-base" };
-const PX = { expand: -1, "1 base": 0, tech: 1 };
-const SY = { aggressive: 1, neutral: 0, defensive: -1 };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** "Aggressive tech" when one path and stance holds enough games, else "Mixed". */
@@ -56,59 +55,31 @@ export function cleanMapName(raw) {
 }
 
 /**
- * The player's games on a small map: Expand left, Tech right, Aggressive up,
- * Defensive down. A bubble per path and stance sized by games; the gold dot
- * is their average.
- */
-function Quad({ sheet, size = 132 }) {
-  const m = 16;
-  const w = size - 2 * m;
-  const X = (v) => m + w / 2 + v * w * 0.36;
-  const Y = (v) => m + w / 2 - v * w * 0.36;
-  const n = sheet.games;
-  const label = sheet.cells.filter((c) => c.games).map((c) => `${cap(c.stance)} ${NOUN[c.path]} ${c.games}`).join(", ");
-  return (
-    <svg className="pss-quad" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`Games by path and stance: ${label}`}>
-      <rect x={m} y={m} width={w} height={w} className="pss-frame" />
-      <line x1={size / 2} y1={m} x2={size / 2} y2={m + w} className="pss-axis" />
-      <line x1={m} y1={size / 2} x2={m + w} y2={size / 2} className="pss-axis" />
-      <text x={size / 2} y={m - 5} textAnchor="middle" className="pss-al">Aggressive</text>
-      <text x={size / 2} y={m + w + 11} textAnchor="middle" className="pss-al">Defensive</text>
-      <text x={m - 5} y={size / 2} textAnchor="middle" className="pss-al" transform={`rotate(-90 ${m - 5} ${size / 2})`}>Expand</text>
-      <text x={m + w + 5} y={size / 2} textAnchor="middle" className="pss-al" transform={`rotate(90 ${m + w + 5} ${size / 2})`}>Tech</text>
-      {sheet.cells.filter((c) => c.games).map((c) => (
-        <circle key={`${c.stance}-${c.path}`} cx={X(PX[c.path])} cy={Y(SY[c.stance])} r={3 + 10 * Math.sqrt(c.games / n)} className="pss-bub">
-          <title>{`${cap(c.stance)} ${NOUN[c.path]}: ${c.games} of ${n} games`}</title>
-        </circle>
-      ))}
-      <circle cx={X(sheet.avg.x)} cy={Y(sheet.avg.y)} r={5} className="pss-dot">
-        <title>{`Average of ${n} games`}</title>
-      </circle>
-    </svg>
-  );
-}
-
-/**
  * The preview card's playstyle: the map, a one-line caption, and the rare
  * surprise. `lead` (the control-group fingerprint) sits beside the map, with
  * the caption below both. Spans only: the card is a button.
  */
-export default function PlaystyleSheet({ sheet, lead = null }) {
+export default function PlaystyleSheet({ sheet, lead = null, name = null }) {
   if (!sheet || sheet.games < SHEET_MIN_GAMES) return null;
-  const head = sheetHeadline(sheet);
+  const tri = triangleCompare(sheet);
   const side = sideClause(sheet);
   const s = sheet.surprise;
   return (
     <span className={`pss${lead ? " pss--stack" : ""}`}>
       <span className="pss-maps">
         {lead}
-        <Quad sheet={sheet} />
+        <PlaystyleTriangle sheet={sheet} name={name} />
       </span>
       <span className="pss-side">
-        <span className="pss-cap">
-          {head.text}
-          {head.games != null && <span className="pss-of"> {head.games} of {sheet.games}</span>}
-        </span>
+        {tri && (
+          <span className="pst-head">
+            <span className="pst-hl" style={{ color: tri.style?.color || "#fff" }}>{tri.style?.adj || "Balanced"}</span>
+            <span className="pss-cap">
+              {tri.text}
+              {tri.race && <span className="pss-of">, {tri.race}</span>}
+            </span>
+          </span>
+        )}
         {side && (
           <span className="pss-side-clause" title={`${side.games} of ${side.of} games on the ${side.side} spawn`}>
             {side.text}

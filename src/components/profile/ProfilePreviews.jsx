@@ -146,7 +146,7 @@ function FirstHeroes({ hero }) {
   );
 }
 
-function PlaystyleCard({ playstyle, onOpen }) {
+function PlaystyleCard({ playstyle, onOpen, name }) {
   const s = playstyle?.summary;
   const hero = s?.firstHero;
   // Enough games on the main race: the path and stance map leads the card
@@ -154,13 +154,24 @@ function PlaystyleCard({ playstyle, onOpen }) {
   return (
     <Card label="Playstyle" onOpen={() => onOpen("playstyle")} title={s ? (sheet ? `Path and stance from ${sheet.race}, ${sheet.games} recent games; builds from ${fmt(s.replayCount)} replays` : `From ${fmt(s.replayCount)} replays`) : undefined}>
       {sheet ? (
-        <PlaystyleSheet sheet={sheet} />
-      ) : s ? (
-        hero && <FirstHeroes hero={hero} />
+        <span className="pv-ps-split">
+          <span className="pv-ps-col">
+            <span className="ps-label">Opening</span>
+            <PlaystyleSheet sheet={sheet} name={name} />
+          </span>
+          {s?.builds && (
+            <span className="pv-ps-col">
+              <span className="ps-label">Builds</span>
+              <ProfileBuilds builds={s.builds} compact sheet />
+            </span>
+          )}
+        </span>
       ) : (
-        <CardStatus playstyle={playstyle} />
+        <>
+          {s ? hero && <FirstHeroes hero={hero} /> : <CardStatus playstyle={playstyle} />}
+          {s?.builds && <ProfileBuilds builds={s.builds} compact />}
+        </>
       )}
-      {s?.builds && <ProfileBuilds builds={s.builds} compact sheet={!!sheet} />}
     </Card>
   );
 }
@@ -207,7 +218,7 @@ export default function ProfilePreviews({ playstyle, battleTag, stats, statsLoad
 
   return (
     <section className="pv reveal" style={{ "--delay": "0.085s" }} aria-label="More on this player">
-      <PlaystyleCard playstyle={playstyle} onOpen={onOpen} />
+      <PlaystyleCard playstyle={playstyle} onOpen={onOpen} name={battleTag?.split("#")[0]} />
       <div className="pv-side">
         <MechanicsCard playstyle={playstyle} battleTag={battleTag} onOpen={onOpen} />
         <Card label="Allies and rivals" onOpen={() => onOpen("stats")}>

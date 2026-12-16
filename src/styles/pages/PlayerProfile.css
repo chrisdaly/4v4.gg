@@ -2510,6 +2510,37 @@ a.pb-country:hover {
   color: #6b7186;
 }
 
+/* Playstyle card: opening triangle left, builds right */
+.pv-ps-split { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--space-6); align-items: start; width: 100%; }
+.pv-ps-col { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.pv-ps-split .pss { flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.pv-ps-split .pss-side { order: -1; }
+.pv-ps-split .pst { width: 300px; }
+@media (max-width: 900px) { .pv-ps-split { grid-template-columns: minmax(0, 1fr); } }
+/* Greed, safe, aggression triangle */
+.pst { flex: none; width: 360px; max-width: 100%; height: auto; overflow: visible; }
+.pst text { font-family: var(--font-mono); }
+.pst-fill { fill: rgba(var(--gold-muted-rgb), 0.05); }
+.pst-grid { stroke: rgba(255, 255, 255, 0.06); }
+.pst-edge { fill: none; stroke: rgba(255, 255, 255, 0.3); }
+.pst-corner { fill: none; stroke-width: 2; }
+.pst-cl { font-size: 13px; font-weight: 600; letter-spacing: 0.1em; }
+.pst-game { fill: rgba(236, 230, 218, 0.1); stroke: rgba(236, 230, 218, 0.22); }
+.pst-link { stroke: rgba(252, 219, 51, 0.5); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.pst-race { fill: var(--surface-1, #0c0a07); stroke: rgba(236, 230, 218, 0.7); stroke-width: 1.5; }
+.pst-rl { fill: var(--grey-light); font-size: 12px; paint-order: stroke; stroke: var(--surface-1, #0c0a07); stroke-width: 3px; }
+.pst-you { fill: var(--gold); stroke: var(--surface-1, #0c0a07); stroke-width: 2; }
+.pst-yl { fill: var(--gold); font-size: 14px; font-weight: 600; paint-order: stroke; stroke: var(--surface-1, #0c0a07); stroke-width: 3px; }
+.pst-wrap { display: flex; flex-direction: column; gap: var(--space-2); }
+.pst-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font: var(--text-xxs) var(--font-mono); color: var(--grey-light); }
+.pst-key { display: inline-flex; align-items: center; gap: 6px; }
+.pst-key-you { width: 12px; height: 12px; border-radius: 50%; background: var(--gold); }
+.pst-key-race { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid rgba(236, 230, 218, 0.7); display: inline-flex; align-items: center; justify-content: center; }
+.pst-key-race img { width: 12px; height: 12px; }
+.pst-key-game { width: 8px; height: 8px; border-radius: 50%; background: rgba(236, 230, 218, 0.1); border: 1px solid rgba(236, 230, 218, 0.3); }
+.pst-head { display: flex; flex-direction: column; gap: 2px; }
+.pst-hl { font: var(--text-lg) var(--font-display); line-height: 1.1; }
+
 /* Playstyle map on the preview card: path across, stance up and down */
 .pss {
   display: flex;
