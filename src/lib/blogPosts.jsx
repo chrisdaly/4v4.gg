@@ -84,6 +84,17 @@ const BlamePreview = () => {
 
 export const blogPosts = [
   {
+    slug: "greed-safe-aggression",
+    title: "Greed, Safe, Aggression",
+    description:
+      "Expand, and an early push kills your hall. Push, and towers grind your army down. Tower up, and the player who expanded out-mines you.",
+    date: "Draft",
+    tags: ["playstyle", "replays"],
+    type: "component",
+    component: () => import("../pages/blog/GreedSafeAggression"),
+    draft: true,
+  },
+  {
     slug: "where-the-demon-hunter-went",
     title: "Where the Demon Hunter Went",
     description:

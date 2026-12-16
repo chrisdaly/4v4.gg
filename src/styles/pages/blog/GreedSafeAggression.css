@@ -1,0 +1,210 @@
+/* Greed, Safe, Aggression: scrollytelling post. Sticky triangle, text steps. */
+
+.gsa-article {
+  padding-bottom: var(--space-12);
+}
+
+.gsa-tags {
+  margin-bottom: var(--space-4);
+}
+
+.bl-section p.gsa-lede {
+  font-size: var(--text-lg);
+  line-height: 1.5;
+  color: #fff;
+}
+
+.gsa-scrolly {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: var(--space-8);
+  max-width: 1080px;
+  margin: var(--space-8) auto 0;
+  padding: 0 var(--space-4);
+}
+
+.gsa-figure {
+  order: 2;
+  position: sticky;
+  top: 12vh;
+  align-self: start;
+  height: 76vh;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gsa-svg {
+  width: 100%;
+  max-width: 520px;
+  max-height: 100%;
+  overflow: visible;
+}
+
+.gsa-steps {
+  order: 1;
+  padding: 20vh 0 40vh;
+}
+
+.gsa-step {
+  min-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  opacity: 0.35;
+  transition: opacity 0.3s;
+}
+
+.gsa-step.is-active {
+  opacity: 1;
+}
+
+.bl-section .gsa-step h2 {
+  margin-top: 0;
+}
+
+.bl-section p.gsa-note {
+  font: var(--text-xxs) var(--font-mono);
+  letter-spacing: 0.05em;
+  color: var(--grey-light);
+}
+
+/* ── Chart ─────────────────────────── */
+
+.gsa-fill {
+  fill: rgba(255, 255, 255, 0.03);
+}
+
+.gsa-grid {
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-width: 1;
+}
+
+.gsa-edge {
+  fill: none;
+  stroke: var(--grey-mid);
+  stroke-width: 1.5;
+}
+
+.gsa-corner {
+  transition: opacity 0.35s;
+}
+
+.gsa-corner.is-dim {
+  opacity: 0.25;
+}
+
+.gsa-corner-box {
+  fill: none;
+  stroke-width: 1.5;
+}
+
+.gsa-cl {
+  font: 13px var(--font-display);
+}
+
+.gsa-edge-l {
+  font: 12px var(--font-mono);
+  letter-spacing: 0.06em;
+  fill: var(--grey-light);
+}
+
+.gsa-layer {
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+
+.gsa-layer.is-on {
+  opacity: 1;
+}
+
+.gsa-one {
+  fill: #fff;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.3);
+  transition: opacity 0.35s, transform 0.35s;
+}
+
+.gsa-one.is-on {
+  opacity: 0.9;
+  transform: scale(1);
+}
+
+.gsa-game {
+  fill: rgba(255, 255, 255, 0.14);
+  stroke: rgba(255, 255, 255, 0.3);
+  stroke-width: 0.8;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.gsa-layer.is-on .gsa-game {
+  opacity: 1;
+}
+
+.gsa-you {
+  fill: var(--gold);
+  stroke: #000;
+  stroke-width: 1.5;
+  opacity: 0;
+  transition: opacity 0.4s 0.6s;
+}
+
+.gsa-you.is-on {
+  opacity: 1;
+}
+
+.gsa-race {
+  fill: rgba(0, 0, 0, 0.7);
+  stroke: var(--grey-light);
+  stroke-width: 1.2;
+}
+
+.gsa-link {
+  stroke: var(--grey-light);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.gsa-race-l {
+  font: 12px var(--font-mono);
+  fill: var(--grey-light);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gsa-step,
+  .gsa-corner,
+  .gsa-layer,
+  .gsa-one,
+  .gsa-game,
+  .gsa-you {
+    transition: none !important;
+  }
+}
+
+/* Phone and narrow tablet: triangle pinned on top, text scrolls under it */
+@media (max-width: 900px) {
+  .gsa-scrolly {
+    display: block;
+    padding: 0 var(--space-4);
+  }
+
+  .gsa-figure {
+    top: 56px;
+    height: 42vh;
+    z-index: 2;
+    background: rgba(0, 0, 0, 0.88);
+    border-bottom: 1px solid var(--grey-dark);
+  }
+
+  .gsa-steps {
+    padding: 10vh 0 30vh;
+  }
+
+  .gsa-step {
+    min-height: 60vh;
+  }
+}
