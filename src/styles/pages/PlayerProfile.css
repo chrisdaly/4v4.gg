@@ -2540,6 +2540,12 @@ a.pb-country:hover {
 .pst-key-game { width: 8px; height: 8px; border-radius: 50%; background: rgba(236, 230, 218, 0.1); border: 1px solid rgba(236, 230, 218, 0.3); }
 .pst-head { display: flex; flex-direction: column; gap: 2px; }
 .pst-hl { font: var(--text-lg) var(--font-display); line-height: 1.1; }
+.pst-you-ring { fill: var(--surface-1, #0c0a07); stroke: var(--gold); stroke-width: 2.5; }
+.pst-key-race--you { border: 2px solid var(--gold); }
+.pst-rows { display: flex; flex-direction: column; gap: 4px; }
+.pst-row { display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; }
+.pst-row-race { width: 16px; height: 16px; align-self: center; }
+.pst-row-hl { font: var(--text-sm) var(--font-display); }
 
 /* Playstyle map on the preview card: path across, stance up and down */
 .pss {

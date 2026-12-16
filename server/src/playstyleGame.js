@@ -229,6 +229,20 @@ export function playstyleSheet(rows, limit = 30) {
       const g = main.filter((x) => x.playstyle.side === side);
       return [side, { games: g.length, paths: pathCounts(g), top: topCell(g) }];
     })),
+    // Every race with enough recent games, apart: a player who plays Orc and
+    // Human, or a Random player, gets one point per race actually played
+    races: Object.entries(byRace)
+      .filter(([, n]) => n >= SHEET_MIN_GAMES)
+      .sort((a, b) => b[1] - a[1])
+      .map(([r]) => {
+        const rg = games.filter((g) => g.race === r).slice(0, limit);
+        const c = {};
+        for (const g of rg) {
+          const k = `${g.playstyle.stance}|${g.playstyle.path}`;
+          c[k] = (c[k] || 0) + 1;
+        }
+        return { race: r, games: rg.length, cells: STANCES.flatMap((stance) => PATHS.map((path) => ({ stance, path, games: c[`${stance}|${path}`] || 0 }))) };
+      }),
     surprise: ap.length > 0 && ap.length / n <= 0.25 ? { kind: 'ap-rush', games: ap.length, maps: [...new Set(ap.map((g) => g.map).filter(Boolean))] } : null,
   };
 }

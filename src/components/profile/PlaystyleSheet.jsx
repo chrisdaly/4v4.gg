@@ -1,6 +1,6 @@
 import React from "react";
 import { getUnitImage } from "../replay-lab/PlaystyleReport";
-import PlaystyleTriangle, { triangleCompare } from "./PlaystyleTriangle";
+import PlaystyleTriangle, { triangleCompare, triangleParts, RACE_ICON } from "./PlaystyleTriangle";
 
 // Fewer main-race games than this and the map is too thin to read
 export const SHEET_MIN_GAMES = 4;
@@ -61,7 +61,9 @@ export function cleanMapName(raw) {
  */
 export default function PlaystyleSheet({ sheet, lead = null, name = null }) {
   if (!sheet || sheet.games < SHEET_MIN_GAMES) return null;
-  const tri = triangleCompare(sheet);
+  const parts = triangleParts(sheet);
+  const multi = parts.length > 1;
+  const tri = triangleCompare(parts[0]);
   const side = sideClause(sheet);
   const s = sheet.surprise;
   return (
@@ -71,7 +73,24 @@ export default function PlaystyleSheet({ sheet, lead = null, name = null }) {
         <PlaystyleTriangle sheet={sheet} name={name} />
       </span>
       <span className="pss-side">
-        {tri && (
+        {multi ? (
+          <span className="pst-rows">
+            {parts.map((p) => {
+              const t = triangleCompare(p);
+              if (!t) return null;
+              return (
+                <span className="pst-row" key={p.race} title={`${p.games} games as ${p.race}`}>
+                  {RACE_ICON[p.race] && <img src={RACE_ICON[p.race]} alt={p.race} className="pst-row-race" />}
+                  <span className="pst-row-hl" style={{ color: t.style?.color || "#fff" }}>{t.style?.adj || "Balanced"}</span>
+                  <span className="pss-cap">
+                    {t.text}
+                    {t.base && <span className="pss-of">, {p.race} avg {t.base}</span>}
+                  </span>
+                </span>
+              );
+            })}
+          </span>
+        ) : tri && (
           <span className="pst-head">
             <span className="pst-hl" style={{ color: tri.style?.color || "#fff" }}>{tri.style?.adj || "Balanced"}</span>
             <span className="pss-cap">

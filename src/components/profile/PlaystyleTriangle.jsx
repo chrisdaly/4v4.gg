@@ -36,7 +36,17 @@ export const STYLES = [
   { key: "aggression", word: "Aggression", adj: "Aggressive", color: "var(--red)", icon: "/playstyle/aggression.png" },
 ];
 
-const RACE_ICON = { Human: raceIcons.human, Orc: raceIcons.orc, Undead: raceIcons.undead, "Night Elf": raceIcons.elf, Random: raceIcons.random };
+export const RACE_ICON = { Human: raceIcons.human, Orc: raceIcons.orc, Undead: raceIcons.undead, "Night Elf": raceIcons.elf, Random: raceIcons.random };
+
+/**
+ * The races to draw apart: every race the relay lists with enough games (a
+ * player on Orc and Human, or a Random player's actual races), else the
+ * sheet's one race. Each part is { race, games, cells }.
+ */
+export function triangleParts(sheet) {
+  if (sheet?.races?.length >= 2) return sheet.races;
+  return sheet ? [{ race: sheet.race, games: sheet.games, cells: sheet.cells }] : [];
+}
 
 /** The player's average [greed, safe, aggression] from the sheet's cells. */
 export function triangleAverage(sheet) {
@@ -103,9 +113,9 @@ function Corner({ style, at, place }) {
 }
 
 /** One faint dot per game, packed around the point its path and stance maps to. */
-function GameDots({ sheet }) {
+function GameDots({ parts }) {
   const dots = [];
-  for (const c of sheet.cells) {
+  for (const c of parts.flatMap((p) => p.cells)) {
     const w = WEIGHTS[`${c.stance}|${c.path}`];
     if (!w || !c.games) continue;
     const p = P(w);
@@ -113,7 +123,7 @@ function GameDots({ sheet }) {
     for (let i = 0; i < c.games; i++) {
       const r = 4.2 * Math.sqrt(i) * 1.3;
       const a = i * 2.39996;
-      dots.push(<circle key={`${c.stance}-${c.path}-${i}`} cx={q[0] + r * Math.cos(a)} cy={q[1] + r * Math.sin(a)} r={3.5} className="pst-game" />);
+      dots.push(<circle key={`${dots.length}`} cx={q[0] + r * Math.cos(a)} cy={q[1] + r * Math.sin(a)} r={3.5} className="pst-game" />);
     }
   }
   return dots;
@@ -121,14 +131,28 @@ function GameDots({ sheet }) {
 
 const pct = (v) => `${Math.round(v * 100)}%`;
 
+/** A race icon in a ring: gold for the player on that race, grey for the race's average. */
+function RaceMark({ race, at, r, you }) {
+  const icon = RACE_ICON[race];
+  return (
+    <g>
+      <circle cx={at[0]} cy={at[1]} r={r} className={you ? "pst-you-ring" : "pst-race"} />
+      {icon && <image href={icon} x={at[0] - r * 0.68} y={at[1] - r * 0.68} width={r * 1.36} height={r * 1.36} />}
+    </g>
+  );
+}
+
+const words = (w) => STYLES.map((s, i) => `${s.word} ${pct(w[i])}`).join(", ");
+
 export default function PlaystyleTriangle({ sheet, name }) {
-  const avg = triangleAverage(sheet);
-  if (!avg) return null;
-  const race = RACE_AVG[sheet.race];
-  const you = P(avg);
-  const rp = race && P(race);
+  const parts = triangleParts(sheet).map((p) => ({ ...p, avg: triangleAverage(p), base: RACE_AVG[p.race] })).filter((p) => p.avg);
+  if (!parts.length) return null;
+  const multi = parts.length > 1;
   const rr = 12;
-  const label = `${name ? `${name}: ` : ""}${STYLES.map((s, i) => `${s.word} ${pct(avg[i])}`).join(", ")}${race ? `. ${sheet.race} average: ${STYLES.map((s, i) => `${s.word} ${pct(race[i])}`).join(", ")}` : ""}`;
+  const label = parts
+    .map((p) => `${name ? `${name}` : "Player"}${multi ? ` as ${p.race}` : ""}: ${words(p.avg)}${p.base ? `. ${p.race} average: ${words(p.base)}` : ""}`)
+    .join(". ");
+  const one = parts[0];
   return (
     <span className="pst-wrap">
     <svg className="pst" viewBox={`0 0 ${VW} ${VH}`} role="img" aria-label={label}>
@@ -138,22 +162,26 @@ export default function PlaystyleTriangle({ sheet, name }) {
       <Corner style={STYLES[0]} at={G} place="left" />
       <Corner style={STYLES[1]} at={S} place="right" />
       <Corner style={STYLES[2]} at={A} place="top" />
-      <GameDots sheet={sheet} />
-      {rp && (
-        <g>
-          <line x1={rp[0]} y1={rp[1]} x2={you[0]} y2={you[1]} className="pst-link" />
-          <circle cx={rp[0]} cy={rp[1]} r={rr} className="pst-race" />
-          {RACE_ICON[sheet.race] && <image href={RACE_ICON[sheet.race]} x={rp[0] - rr * 0.68} y={rp[1] - rr * 0.68} width={rr * 1.36} height={rr * 1.36} />}
+      <GameDots parts={parts} />
+      {parts.map((p) => p.base && (
+        <g key={`b-${p.race}`}>
+          <line x1={P(p.base)[0]} y1={P(p.base)[1]} x2={P(p.avg)[0]} y2={P(p.avg)[1]} className="pst-link" />
+          <RaceMark race={p.race} at={P(p.base)} r={rr} />
         </g>
-      )}
-      <circle cx={you[0]} cy={you[1]} r={8} className="pst-you" />
+      ))}
+      {multi
+        ? parts.map((p) => <RaceMark key={`y-${p.race}`} race={p.race} at={P(p.avg)} r={11} you />)
+        : <circle cx={P(one.avg)[0]} cy={P(one.avg)[1]} r={8} className="pst-you" />}
     </svg>
     <span className="pst-legend">
-      <span className="pst-key"><span className="pst-key-you" />{name || "Player"}</span>
-      {race && (
+      <span className="pst-key">
+        {multi ? <span className="pst-key-race pst-key-race--you" /> : <span className="pst-key-you" />}
+        {name || "Player"}{multi ? ", by race" : ""}
+      </span>
+      {parts.some((p) => p.base) && (
         <span className="pst-key">
-          <span className="pst-key-race">{RACE_ICON[sheet.race] && <img src={RACE_ICON[sheet.race]} alt="" />}</span>
-          {sheet.race} average
+          <span className="pst-key-race">{!multi && RACE_ICON[one.race] && <img src={RACE_ICON[one.race]} alt="" />}</span>
+          {multi ? "race average" : `${one.race} average`}
         </span>
       )}
       <span className="pst-key"><span className="pst-key-game" />one game</span>
@@ -173,5 +201,6 @@ export function triangleCompare(sheet) {
     style: head.style,
     text: `${pct(avg[i])} ${STYLES[i].word.toLowerCase()}`,
     race: race ? `${sheet.race} average ${pct(race[i])}` : null,
+    base: race ? pct(race[i]) : null,
   };
 }
