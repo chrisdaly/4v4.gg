@@ -116,6 +116,25 @@ describe('strats', () => {
     expect(st.heroes[0]).toEqual({ ids: ['Obla', 'Oshd'], games: 3, third: { id: 'Otch', games: 2 } });
   });
 
+  it('groups games inside the race standard as one strat, named by what they add', async () => {
+    const { stratsOf } = await import('../../server/src/playstyleSummary.js');
+    // AM, MK, Paladin with Footmen, Priests, Knights is the Human standard; Gyros are a variation, not a strat
+    const std = (extra) => ({ units: { hfoo: 14, hmpr: 4, hkni: 4, hgyr: 4, ...extra }, heroes: ['Hamg', 'Hmkg', 'Hpal'] });
+    const gryphons = { units: { hfoo: 10, hgry: 8 }, heroes: ['Hmkg', 'Hamg'] };
+    const [st, gry] = stratsOf([std(), std({ hkni: 0 }), std(), gryphons, gryphons, gryphons]);
+    expect(st).toMatchObject({ race: 'h', title: null, main: 'hfoo', games: 3, variations: ['unit:hgyr'] });
+    expect(gry).toMatchObject({ race: 'h', title: 'hgry', main: 'hgry', games: 3 });
+    expect(gry.variations).toEqual(expect.arrayContaining(['first:Hmkg', 'skip:hmpr', 'skip:hkni']));
+  });
+
+  it('keeps a Random player\'s standard games apart by race', async () => {
+    const { stratsOf } = await import('../../server/src/playstyleSummary.js');
+    const human = { units: { hfoo: 14, hmpr: 4 }, heroes: ['Hamg'] };
+    const orc = { units: { ohun: 12, oshm: 4 }, heroes: ['Ofar', 'Oshd'] };
+    const s = stratsOf([human, human, human, orc, orc, orc]);
+    expect(s.map((x) => [x.race, x.title, x.variations])).toEqual([['h', null, []], ['o', null, ['first:Ofar']]]);
+  });
+
   it('leaves out one-offs', async () => {
     const { stratsOf } = await import('../../server/src/playstyleSummary.js');
     const rows = [...Array(9).fill({ echm: 10 }), { esen: 20 }, { esen: 20 }];

@@ -2594,6 +2594,7 @@ a.pb-country:hover {
 .pbd-strat[data-tier="some"] .pbd-strat-tier { color: var(--grey-light); border-color: var(--grey-dark); background: none; }
 .pbd-strat-side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); min-width: 80px; }
 .pbd-strat-of { font: var(--text-sm) var(--font-mono); color: #fff; }
+.pbd-strat-var { font: var(--text-xxxs) var(--font-mono); padding: 1px 6px; border-radius: var(--radius-sm); border: 1px solid var(--grey-dark); color: var(--grey-light); white-space: nowrap; }
 .pbd-strat-units { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }
 .pbd-strat-unit { display: inline-grid; gap: 3px; width: 28px; }
 .pbd-strat-bar { height: 3px; border-radius: 2px; background: var(--gold); opacity: 0.8; }

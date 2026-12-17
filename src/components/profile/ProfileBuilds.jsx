@@ -161,10 +161,56 @@ const UNIT_FULL = {
   echm: ["Chimaera", "Chimaeras"], efdr: ["Faerie Dragon", "Faerie Dragons"], ebal: ["Glaive Thrower", "Glaive Throwers"],
 };
 const unitName = (id, n = 2) => (UNIT_FULL[id] ? UNIT_FULL[id][n === 1 ? 0 : 1] : name(id));
-// "Huntress rush" for aggression on one base, "Fast Wind Riders" for aggression off a fast tech, otherwise "Mass Archers"
-export const stratName = (st) => {
-  if (st.stance !== "aggressive") return `Mass ${unitName(st.main)}`;
-  return st.path === "tech" ? `Fast ${unitName(st.main)}` : `${unitName(st.main, 1)} rush`;
+// What players call a unit in a variation chip: "+Gyros", "+Kodo"
+const UNIT_SHORT = {
+  hgyr: "Gyros", hmtm: "Mortars", hrif: "Rifles", hgry: "Gryphons", hsor: "Sorcs", hspt: "Breakers", hdhw: "Hawks", hmtt: "Tanks", hkni: "Knights", hmpr: "Priests",
+  okod: "Kodo", otbr: "Bats", owyv: "Wind Riders", orai: "Raiders", ogru: "Grunts", otau: "Tauren", ospw: "Walkers", ocat: "Demos",
+  ufro: "Wyrms", ugar: "Gargs", uabo: "Aboms", umtw: "Wagons", unec: "Necros", uban: "Banshees",
+  ehip: "Hippos", echm: "Chims", edry: "Dryads", edoc: "Bears", edot: "Talons", esen: "Huntresses", efdr: "Faerie Dragons", ebal: "Glaives", emtg: "Giants",
+};
+// Hero names as players shorten them
+const HERO_SHORT = {
+  Hamg: "AM", Hmkg: "MK", Hpal: "Paladin", Hblm: "Blood Mage", Obla: "BM", Ofar: "FS", Otch: "TC", Oshd: "SH",
+  Udea: "DK", Ulic: "Lich", Udre: "DL", Ucrl: "CL", Ekee: "KotG", Edem: "DH", Emoo: "PotM", Ewar: "Warden",
+  Nbrn: "DR", Npbm: "Brewmaster", Nplh: "Pit Lord", Ntin: "Tinker", Nalc: "Alchemist", Nngs: "Naga", Nfir: "Firelord", Nbst: "Beastmaster",
+};
+const heroShort = (id) => HERO_SHORT[id] || heroName(id);
+
+/** A variation from the race's standard, as the relay keys it, in words. */
+export function variationText(key) {
+  const [kind, id] = key.split(":");
+  if (kind === "first") return `${heroShort(id)} first`;
+  if (kind === "hero") return `+${heroShort(id)}`;
+  if (kind === "unit") return `+${UNIT_SHORT[id] || unitName(id)}`;
+  if (kind === "skip") return `No ${UNIT_SHORT[id] || unitName(id)}`;
+  return null;
+}
+
+/**
+ * A strat's name. The race's standard build is "Standard" ("Ghoul rush" or
+ * "Fast tech" when played aggressively): its units are in every game and say nothing. A unit outside it names the strat, as a rush on
+ * one base (tier 1 units only) or a fast build off a fast tech. `withRace`
+ * names the race's standard, for a Random player with several. Strats from an older relay carry
+ * no `title` field and are named by their main unit.
+ */
+// Tier 1 units: only these can be rushed with
+const TIER1 = new Set(["hfoo", "hrif", "ogru", "ohun", "ugho", "ucry", "earc", "esen"]);
+const RACE_NAMES = { h: "Human", o: "Orc", u: "Undead", e: "Night Elf" };
+export const stratName = (st, { withRace = false } = {}) => {
+  if (!("title" in st)) {
+    if (st.stance !== "aggressive") return `Mass ${unitName(st.main)}`;
+    return st.path === "tech" ? `Fast ${unitName(st.main)}` : `${unitName(st.main, 1)} rush`;
+  }
+  const aggressive = st.stance === "aggressive";
+  const rush = (id) => aggressive && st.path === "1 base" && TIER1.has(id);
+  if (!st.title) {
+    if (aggressive && st.path === "tech") return "Fast tech";
+    if (rush(st.main)) return `${unitName(st.main, 1)} rush`;
+    return withRace && RACE_NAMES[st.race] ? `${RACE_NAMES[st.race]} standard` : "Standard";
+  }
+  if (aggressive && st.path === "tech") return `Fast ${unitName(st.title)}`;
+  if (rush(st.title)) return `${unitName(st.title, 1)} rush`;
+  return unitName(st.title);
 };
 const TIER = { go: "Go-to", pocket: "Pocket", some: "Sometimes" };
 
@@ -174,12 +220,13 @@ const TIER = { go: "Go-to", pocket: "Pocket", some: "Sometimes" };
  */
 export function StratLines({ strats }) {
   const top = Math.max(1, ...strats.flatMap((st) => st.units.map((u) => u.usual ?? u.avg ?? 0)));
+  const withRace = new Set(strats.map((st) => st.race).filter(Boolean)).size > 1;
   return (
     <span className="pbd-strats">
       {strats.map((st) => {
         const pair = st.heroes?.[0];
         return (
-          <span key={st.main} className="pbd-strat" data-tier={st.tier || "go"}>
+          <span key={`${st.race || ""}:${st.main}`} className="pbd-strat" data-tier={st.tier || "go"}>
             <span className="pbd-strat-heroes" title={(st.heroes || []).map((h) => `${h.ids.map(heroName).join(" + ")}: ${h.games} of ${st.games}${h.third ? `, then ${heroName(h.third.id)} in ${h.third.games}` : ""}`).join("\n") || undefined}>
               {pair?.ids.map((id) => <Icon key={id} src={heroImg(id)} label={heroName(id)} />)}
               {/* A third hero the pair takes in at least half its games */}
@@ -193,7 +240,8 @@ export function StratLines({ strats }) {
             </span>
             <span className="pbd-strat-body">
               <span className="pbd-strat-head">
-                <span className="pbd-strat-name">{stratName(st)}</span>
+                <span className="pbd-strat-name">{stratName(st, { withRace })}</span>
+                {(st.variations || []).map(variationText).filter(Boolean).map((v) => <span key={v} className="pbd-strat-var">{v}</span>)}
                 {st.tier && <span className="pbd-strat-tier">{TIER[st.tier]}</span>}
               </span>
               <span className="pbd-strat-units">

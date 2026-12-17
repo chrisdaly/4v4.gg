@@ -124,18 +124,59 @@ const mapName = (raw) => {
   return parts.length ? parts.join('').replace(/([a-z])([A-Z])/g, '$1 $2') : null;
 };
 
+// Each race's standard 4v4 build, from players: what everyone makes is not
+// worth a name. A strat is named only by what it adds outside this.
+export const RACE_STANDARD = {
+  h: { first: 'Hamg', heroes: ['Hamg', 'Hmkg', 'Hpal'], core: ['hfoo', 'hmpr', 'hkni'], skips: ['hmpr', 'hkni'] },
+  o: { first: 'Obla', heroes: ['Obla', 'Oshd', 'Otch'], core: ['ohun', 'odoc', 'oshm'], skips: [] },
+  // Statues turn into Destroyers, which the unit counts never show
+  u: { first: 'Udea', heroes: ['Udea', 'Ulic', 'Ucrl', 'Nbrn', 'Udre'], core: ['ugho', 'ucry', 'uobs', 'ubsp'], skips: [] },
+  e: { first: 'Ekee', heroes: null, core: ['earc', 'emtg'], skips: [] },
+};
+// A unit outside the standard names the strat from this share of the army's food
+const TITLE_SHARE = 0.4;
+// An added unit counts as a variation from this many: one Kodo is a choice, one Footman is not
+const VARIATION_MIN = { okod: 1, hmtm: 2, hmtt: 2, ocat: 2, emtg: 2, echm: 2 };
+const VARIATION_MIN_DEFAULT = 3;
+// A standard unit is skipped only in games with a real army
+const SKIP_MIN_FOOD = 40;
+const CHIPS_MAX = 3;
+
 /**
- * A player's strats: their games grouped by main unit (the race unit with the
- * most food in that game's army). "1 Archer, 10 Chimaeras" and "20 Archers"
- * come out as two strats. Each game is `{ units, heroes? (pick order), stance?, path?, map? }`
- * (a bare units object also works). Per strat: the hero pairs it runs, its
- * usual stance, its maps, and per unit the usual count in games that made
- * any plus how many games did.
+ * How one game departs from its race's standard: a title unit when one outside
+ * the standard carries the army, and variations (another first hero, an added
+ * hero or unit, a skipped standard unit) as keys: 'first:Ofar', 'hero:Hblm',
+ * 'unit:hgyr', 'skip:hmpr'.
+ */
+export function standardOf(race, army, heroes) {
+  const std = RACE_STANDARD[race];
+  if (!std) return { title: null, variations: [] };
+  const total = Object.entries(army).reduce((t, [id, n]) => t + n * food(id), 0);
+  const off = Object.entries(army).filter(([id]) => !std.core.includes(id)).sort((a, b) => b[1] * food(b[0]) - a[1] * food(a[0]));
+  const title = off.length && off[0][1] * food(off[0][0]) >= TITLE_SHARE * total ? off[0][0] : null;
+  const variations = [];
+  if (heroes[0] && heroes[0] !== std.first) variations.push(`first:${heroes[0]}`);
+  if (std.heroes) for (const h of heroes.slice(1)) if (!std.heroes.includes(h)) variations.push(`hero:${h}`);
+  for (const [id, n] of off) if (id !== title && n >= (VARIATION_MIN[id] ?? VARIATION_MIN_DEFAULT)) variations.push(`unit:${id}`);
+  if (total >= SKIP_MIN_FOOD) for (const id of std.skips) if (!army[id]) variations.push(`skip:${id}`);
+  return { title, variations };
+}
+
+/**
+ * A player's strats: their games grouped by race and by what they add to the
+ * race's standard build. Games that stay inside it are one strat ("Standard");
+ * a unit outside it that carries the army (Chimaeras, Wind Riders) makes its
+ * own. Each game is `{ units, heroes? (pick order), stance?, path?, map? }`
+ * (a bare units object also works). Per strat: `title` (that unit, or null for
+ * the standard), `variations` in at least half its games, the hero pairs it
+ * runs, its usual stance, its maps, and per unit the usual count in games
+ * that made any plus how many games did. `main` is the title, else the unit
+ * with the most food, for keys and older clients.
  * `tier`: 'go' from a fifth of games; 'pocket' below that when it turns the
  * player's usual stance around (a rush from a player who usually turtles);
  * 'some' otherwise.
- * @returns Array<{ main, games, of, tier, stance, heroes: Array<{ids, games}>, maps: Array<{name, games}>,
- *   units: Array<{id, usual, games}> }>
+ * @returns Array<{ main, race, title, variations, games, of, tier, stance, path, heroes: Array<{ids, games}>,
+ *   maps: Array<{name, games}>, units: Array<{id, usual, games}> }>
  */
 export function stratsOf(gameRows) {
   const games = [];
@@ -150,17 +191,19 @@ export function stratsOf(gameRows) {
     const total = army.reduce((t, [id, n]) => t + n * food(id), 0);
     if (total < STRAT_MIN_FOOD) continue;
     const [main] = army.reduce((best, cur) => (cur[1] * food(cur[0]) > best[1] * food(best[0]) ? cur : best));
-    games.push({ main, army: Object.fromEntries(army), heroes: (g.heroes || []).slice(0, 3), stance: g.stance || null, path: g.path || null, map: mapName(g.map) });
+    const heroes = (g.heroes || []).slice(0, 3);
+    const { title, variations } = standardOf(race, Object.fromEntries(army), heroes);
+    games.push({ main, race, title, variations, army: Object.fromEntries(army), heroes, stance: g.stance || null, path: g.path || null, map: mapName(g.map) });
   }
   const of = games.length;
   if (of === 0) return [];
   const usualStance = ranked(games.map((g) => g.stance), 1)[0]?.[0] || null;
-  const byMain = {};
-  for (const g of games) (byMain[g.main] ||= []).push(g);
-  return Object.entries(byMain)
-    .filter(([, g]) => g.length >= STRAT_MIN_GAMES)
-    .sort((a, b) => b[1].length - a[1].length)
-    .map(([main, g]) => {
+  const byKey = {};
+  for (const g of games) (byKey[`${g.race}:${g.title || ''}`] ||= []).push(g);
+  return Object.values(byKey)
+    .filter((g) => g.length >= STRAT_MIN_GAMES)
+    .sort((a, b) => b.length - a.length)
+    .map((g) => {
       const counts = {};
       for (const x of g) for (const [id, n] of Object.entries(x.army)) (counts[id] ||= []).push(n);
       const units = Object.entries(counts)
@@ -174,8 +217,10 @@ export function stratsOf(gameRows) {
       // A pocket strat turns the player's usual stance around: a rush from a turtle, or the reverse. Neutral to defensive is a variant
       const flips = stance && usualStance && stance !== usualStance && (stance === 'aggressive' || usualStance === 'aggressive');
       const tier = g.length / of >= STRAT_MIN_SHARE ? 'go' : flips ? 'pocket' : 'some';
+      const title = g[0].title;
       return {
-        main, games: g.length, of, tier, stance, path, units,
+        main: title || ranked(g.map((x) => x.main), 1)[0][0], race: g[0].race, title, games: g.length, of, tier, stance, path, units,
+        variations: ranked(g.flatMap((x) => x.variations), CHIPS_MAX * 2).filter(([, n]) => n * 2 >= g.length).slice(0, CHIPS_MAX).map(([k]) => k),
         heroes: ranked(g.map((x) => x.heroes.slice(0, 2).join('+')), 2).map(([k, n]) => {
           // The hero most often taken third with this pair, and in how many of its games
           const [third] = ranked(g.filter((x) => x.heroes.slice(0, 2).join('+') === k).map((x) => x.heroes[2]), 1);

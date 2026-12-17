@@ -123,6 +123,19 @@ describe('strat names', () => {
     expect(stratName({ main: 'owyv', stance: 'aggressive', path: 'tech' })).toBe('Fast Wind Riders');
     expect(stratName({ main: 'earc', stance: 'defensive', path: 'expand' })).toBe('Mass Archers');
   });
+
+  it('calls the race standard Standard and names a strat by the unit it adds', async () => {
+    const { stratName, variationText } = await import('../components/profile/ProfileBuilds');
+    expect(stratName({ main: 'hfoo', title: null, stance: 'neutral', path: 'expand' })).toBe('Standard');
+    expect(stratName({ main: 'ugho', title: null, stance: 'aggressive', path: '1 base' })).toBe('Ghoul rush');
+    expect(stratName({ main: 'ohun', title: null, stance: 'aggressive', path: 'tech' })).toBe('Fast tech');
+    expect(stratName({ main: 'echm', title: 'echm', stance: 'neutral', path: 'expand' })).toBe('Chimaeras');
+    expect(stratName({ main: 'owyv', title: 'owyv', stance: 'aggressive', path: 'tech' })).toBe('Fast Wind Riders');
+    // A rush is an opening: early ghouls into Frost Wyrms is a Frost Wyrm strat, not a Frost Wyrm rush
+    expect(stratName({ main: 'ufro', title: 'ufro', stance: 'aggressive', path: '1 base' })).toBe('Frost Wyrms');
+    expect(stratName({ main: 'ohun', race: 'o', title: null, stance: 'neutral' }, { withRace: true })).toBe('Orc standard');
+    expect(['first:Ofar', 'hero:Hblm', 'unit:hgyr', 'unit:okod', 'skip:hmpr'].map(variationText)).toEqual(['FS first', '+Blood Mage', '+Gyros', '+Kodo', 'No Priests']);
+  });
 });
 
 describe('expands row', () => {
