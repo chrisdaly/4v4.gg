@@ -15,7 +15,7 @@ import {
   getPlayerBuildRows,
   getReplayIdsNeedingPlaystyle,
   fillPlaystyles,
-  getPlayerPlaystyleRows,
+  getPlayerPlaystyleRows, getRacePlaystyleCells,
   getReplayIdsNeedingFirstHero,
   getHeroesForReplays,
   setFirstHeroes,
@@ -777,6 +777,11 @@ router.get('/profile/:battleTag/summary', (req, res) => {
       const sheet = playstyleSheet(playstyleRows.slice(0, 60).map((r) => ({
         race: r.race, replayId: r.replay_id, map: r.map_name, playstyle: tryParse(r.playstyle),
       })));
+      if (sheet) {
+        const base = getRaceCells();
+        const races = new Set([sheet.race, ...(sheet.races || []).map((r) => r.race)]);
+        sheet.raceBase = Object.fromEntries([...races].filter((r) => base[r]).map((r) => [r, base[r]]));
+      }
       return { firstHero: firstHeroOf(rows), builds: builds && { ...builds, tags, timings: medians, lastBuild }, sheet };
     })(),
   };
@@ -1329,6 +1334,23 @@ function getUnitBaseline() {
     unitBaselineCache = { at: Date.now(), share: unitBaseline(getAllBuildUnits().map((r) => tryParse(r.units) || {})) };
   }
   return unitBaselineCache.share;
+}
+
+// Every race's games by stance and path, for the triangle's race average.
+// Random is every race together: a Random player's games span them all.
+let raceCellsCache = { at: 0, cells: {} };
+function getRaceCells() {
+  if (Date.now() - raceCellsCache.at > BASELINE_TTL) {
+    const cells = {};
+    for (const r of getRacePlaystyleCells()) {
+      if (!r.stance || !r.path) continue;
+      for (const race of new Set([r.race, 'Random'])) {
+        (cells[race] ||= []).push({ stance: r.stance, path: r.path, games: r.games });
+      }
+    }
+    raceCellsCache = { at: Date.now(), cells };
+  }
+  return raceCellsCache.cells;
 }
 
 // How common each first hero is within its race, for the "off meta" tag

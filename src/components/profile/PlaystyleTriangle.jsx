@@ -21,8 +21,8 @@ export const WEIGHTS = {
   "defensive|1 base": [0, 1, 0],
 };
 
-// PLACEHOLDER: averages from a 10-player sample (Dec 2026). The relay should
-// compute these over every game of the race and cache them.
+// Fallback only: averages from a 10-player sample (Dec 2026), used until the
+// relay sends sheet.raceBase (every stored game of the race, cached).
 export const RACE_AVG = {
   Human: [0.65, 0.239, 0.111],
   Orc: [0.484, 0.248, 0.268],
@@ -59,6 +59,12 @@ export function triangleAverage(sheet) {
     n += c.games;
   }
   return n ? s.map((v) => v / n) : null;
+}
+
+/** A race's average [greed, safe, aggression]: the relay's, else the fallback. */
+export function raceAverage(sheet, race) {
+  const cells = sheet?.raceBase?.[race];
+  return (cells && triangleAverage({ cells })) || RACE_AVG[race] || null;
 }
 
 /** "Greedy" when one corner holds at least 45%, else "Balanced". */
@@ -145,7 +151,7 @@ function RaceMark({ race, at, r, you }) {
 const words = (w) => STYLES.map((s, i) => `${s.word} ${pct(w[i])}`).join(", ");
 
 export default function PlaystyleTriangle({ sheet, name }) {
-  const parts = triangleParts(sheet).map((p) => ({ ...p, avg: triangleAverage(p), base: RACE_AVG[p.race] })).filter((p) => p.avg);
+  const parts = triangleParts(sheet).map((p) => ({ ...p, avg: triangleAverage(p), base: raceAverage(sheet, p.race) })).filter((p) => p.avg);
   if (!parts.length) return null;
   const multi = parts.length > 1;
   const rr = 12;
@@ -191,16 +197,16 @@ export default function PlaystyleTriangle({ sheet, name }) {
 }
 
 /** "72% greed, Human average 65%": the headline corner against the race. */
-export function triangleCompare(sheet) {
-  const avg = triangleAverage(sheet);
+export function triangleCompare(sheet, part = sheet) {
+  const avg = triangleAverage(part);
   const head = triangleHeadline(avg);
   if (!head) return null;
-  const race = RACE_AVG[sheet.race];
+  const race = raceAverage(sheet, part.race);
   const i = head.index;
   return {
     style: head.style,
     text: `${pct(avg[i])} ${STYLES[i].word.toLowerCase()}`,
-    race: race ? `${sheet.race} average ${pct(race[i])}` : null,
+    race: race ? `${part.race} average ${pct(race[i])}` : null,
     base: race ? pct(race[i]) : null,
   };
 }

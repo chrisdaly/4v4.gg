@@ -2325,6 +2325,17 @@ export function getPlayerPlaystyleRows(battleTag, limit = 60) {
   `).all(battleTag, limit);
 }
 
+/** Games by race, stance and path over every stored game: the triangle's race averages. */
+export function getRacePlaystyleCells() {
+  return db.prepare(`
+    SELECT rp.race, json_extract(b.playstyle, '$.stance') AS stance, json_extract(b.playstyle, '$.path') AS path, count(*) AS games
+    FROM replay_player_builds b
+    JOIN replay_players rp ON rp.replay_id = b.replay_id AND rp.player_id = b.player_id
+    WHERE b.playstyle IS NOT NULL AND b.playstyle != '' AND rp.race IS NOT NULL
+    GROUP BY 1, 2, 3
+  `).all();
+}
+
 /** Every game's first hero and units, for how common each opener is within its race. */
 export function getAllFirstHeroes() {
   return db.prepare("SELECT first_hero, units FROM replay_player_builds WHERE first_hero IS NOT NULL AND first_hero != ''").all();

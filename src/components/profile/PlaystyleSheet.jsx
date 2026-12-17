@@ -63,7 +63,7 @@ export default function PlaystyleSheet({ sheet, lead = null, name = null }) {
   if (!sheet || sheet.games < SHEET_MIN_GAMES) return null;
   const parts = triangleParts(sheet);
   const multi = parts.length > 1;
-  const tri = triangleCompare(parts[0]);
+  const tri = triangleCompare(sheet, parts[0]);
   const side = sideClause(sheet);
   const s = sheet.surprise;
   return (
@@ -76,7 +76,7 @@ export default function PlaystyleSheet({ sheet, lead = null, name = null }) {
         {multi ? (
           <span className="pst-rows">
             {parts.map((p) => {
-              const t = triangleCompare(p);
+              const t = triangleCompare(sheet, p);
               if (!t) return null;
               return (
                 <span className="pst-row" key={p.race} title={`${p.games} games as ${p.race}`}>
