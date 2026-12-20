@@ -41,6 +41,13 @@ else
   fi
 fi
 
+# A local install provides both names; superfly/flyctl-actions/setup-flyctl
+# only puts `flyctl` on PATH, so the Action failed on a bare `fly`.
+FLY="$(command -v fly || command -v flyctl)" || {
+  echo "[deploy] neither fly nor flyctl is on PATH" >&2
+  exit 127
+}
+
 # --ha=false is not optional: a second machine forks the database.
-exec fly deploy . --config fly.toml -a 4v4gg-chat-relay --ha=false \
+exec "$FLY" deploy . --config fly.toml -a 4v4gg-chat-relay --ha=false \
   --env GIT_SHA="$SHA" "$@"
