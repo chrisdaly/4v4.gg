@@ -61,10 +61,27 @@ const BlogPost = () => {
       .catch(() => {});
   };
 
-  // Legacy component post
+  // Component post. The header is rendered here rather than inside each post,
+  // so a component post and a markdown one carry the same furniture.
   if (legacyPost && PostComponent) {
     return (
       <PageLayout maxWidth="1200px" bare>
+        <div className="bl-content">
+          <Link to="/blog" className="bl-back">&larr; Blog</Link>
+          {legacyPost.tags?.length > 0 && (
+            <div className="bl-card-tags" style={{ marginBottom: "var(--space-4)" }}>
+              {legacyPost.tags.map((tag) => (
+                <span key={tag} className="bl-card-tag">{tag}</span>
+              ))}
+            </div>
+          )}
+          {/* description is the index card's summary, not a standfirst: on the
+              page the headline and the lede already carry it */}
+          <h1 className="bl-article-title">{legacyPost.title}</h1>
+          <div style={{ marginBottom: "var(--space-6)" }}>
+            <span className="bl-card-tag">{legacyPost.date}</span>
+          </div>
+        </div>
         <Suspense
           fallback={
             <div className="page-loader fade-in">
@@ -109,7 +126,6 @@ const BlogPost = () => {
           ))}
         </div>
         <h1 className="bl-article-title">{dbPost.title}</h1>
-        {dbPost.description && <p className="bl-article-lead">{dbPost.description}</p>}
         <div style={{ marginBottom: "var(--space-6)" }}>
           <span className="bl-card-tag">{dbPost.date}</span>
           {isAdmin && (

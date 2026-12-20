@@ -48,14 +48,6 @@ const DesignLab = () => {
     <div className="bl-section reveal" style={{ "--delay": "0.06s" }}>
       <div className="bl-content">
 
-        <div className="bl-card-tags" style={{ marginBottom: 16 }}>
-          <span className="bl-card-tag">dataviz</span>
-          <span className="bl-card-tag">design</span>
-          <span className="bl-card-tag">wc3</span>
-        </div>
-        <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(2rem, 5vw, 3.2rem)", color: "var(--gold)", lineHeight: 1.1, margin: "0 0 16px 0", fontWeight: "normal", textShadow: "0 2px 16px rgba(0,0,0,0.8)" }}>Dots, Not Numbers</h1>
-        <div style={{ marginBottom: 24 }}><span className="bl-card-tag">February 2025</span></div>
-
         <p>
           The loading screen shows eight numbers. Four on your team, four on theirs. You have maybe five seconds to figure out if this is going to be one-sided.
         </p>

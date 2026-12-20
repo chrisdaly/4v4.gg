@@ -333,6 +333,15 @@ a.mg-inline-name:hover {
   padding-top: var(--space-4);
 }
 
+/* Story quotes: rendered like the /chat stream (ChatMessage feed variant)
+   with avatars, so a reader can see who is talking at a glance. */
+.mg-story-quotes {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: var(--space-4);
+}
+
 .mg-stories-col {
   display: flex;
   flex-direction: column;

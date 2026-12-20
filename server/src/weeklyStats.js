@@ -549,6 +549,12 @@ export function stacksFrom(matches, weeklyPlayerMap, { minGames = RULES.stackGam
     });
 }
 
+/** True when a stored "mmr,mmr,mmr,mmr" list has a rating for every player. */
+const allRated = (mmrs) => {
+  const list = String(mmrs || '').split(',').filter((x) => x !== '');
+  return list.length > 0 && list.every((x) => Number(x) > 0);
+};
+
 /** The widest MMR gap a losing side overturned. */
 export function upsetFrom(matches, { minGap = 100 } = {}) {
   let best = null;
@@ -556,6 +562,11 @@ export function upsetFrom(matches, { minGap = 100 } = {}) {
     const one = Number(m.team1_avg_mmr) || 0;
     const two = Number(m.team2_avg_mmr) || 0;
     if (!one || !two) continue;
+    // Arranged-team players come back from W3C with no MMR, and the stored
+    // average skips them, so one solo player's rating stood in for a whole
+    // 3-stack (Nov 30: a "415 MMR upset" that W3C scored as a favourite's
+    // +3). Only compare teams where every player has a rating.
+    if (!allRated(m.team1_mmrs) || !allRated(m.team2_mmrs)) continue;
     const underdogIsOne = one < two;
     const wonAsUnderdog = underdogIsOne === Boolean(m.team1_won);
     if (!wonAsUnderdog) continue;

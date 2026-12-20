@@ -58,6 +58,7 @@ const CardOverlayLab  = lazy(() => import("./pages/overlay/CardOverlayLab"));
 const StyleReference = lazy(() => import("./pages/StyleReference"));
 const IconDemo = lazy(() => import("./pages/IconDemo"));
 const Assets = lazy(() => import("./pages/Assets"));
+const SoloCrossover = lazy(() => import("./pages/SoloCrossover"));
 const Admin = lazy(() => import("./pages/Admin"));
 const DevTools = lazy(() => import("./pages/DevTools"));
 const Themes = lazy(() => import("./pages/Themes"));
@@ -147,6 +148,7 @@ const Router = () => (
                 <Route path="/style" component={StyleReference} />
                 <Route path="/icons" component={IconDemo} />
                 <Route path="/assets" component={Assets} />
+                <Route path="/solo-crossover" component={SoloCrossover} />
                 <Route path="/search" component={ChatSearch} />
                 <Route path="/clips" component={Clips} />
                 <Route path="/themes" component={Themes} />
